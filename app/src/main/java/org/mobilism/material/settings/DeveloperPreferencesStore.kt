@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class DeveloperPreferences(val enabled: Boolean = false, val verboseLogging: Boolean = false,
     val debridEnabled: Boolean = true,
-    val markdownSyntax: Boolean = false, val manualNoticeChecks: Boolean = false) {
+    val markdownSyntax: Boolean = false, val manualNoticeChecks: Boolean = false,
+    val batchDownloads: Boolean = false) {
     val markdownSyntaxActive: Boolean get() = enabled && markdownSyntax
 }
 
@@ -17,12 +18,17 @@ class DeveloperPreferencesStore(context: Context) {
         verboseLogging = enabled && preferences.getBoolean("verbose-logging", false),
         debridEnabled = preferences.getBoolean("debrid-enabled", true),
         markdownSyntax = preferences.getBoolean("markdown-syntax", false),
-        manualNoticeChecks = enabled && preferences.getBoolean("manual-notice-checks", false)))
+        manualNoticeChecks = enabled && preferences.getBoolean("manual-notice-checks", false),
+        batchDownloads = enabled && preferences.getBoolean("batch-downloads", false)))
     val state = mutableState.asStateFlow()
 
     fun unlock() = save(mutableState.value.copy(enabled = true))
 
-    fun disable() = save(mutableState.value.copy(enabled = false, verboseLogging = false, manualNoticeChecks = false))
+    fun disable() = save(mutableState.value.copy(enabled = false, verboseLogging = false, manualNoticeChecks = false, batchDownloads = false))
+
+    fun setBatchDownloads(enabled: Boolean) {
+        if (mutableState.value.enabled) save(mutableState.value.copy(batchDownloads = enabled))
+    }
 
     fun setVerboseLogging(enabled: Boolean) {
         if (mutableState.value.enabled) save(mutableState.value.copy(verboseLogging = enabled))
@@ -44,6 +50,7 @@ class DeveloperPreferencesStore(context: Context) {
         preferences.edit().remove("unlocked").putBoolean("enabled", value.enabled)
             .putBoolean("verbose-logging", value.verboseLogging).putBoolean("debrid-enabled", value.debridEnabled)
             .putBoolean("markdown-syntax", value.markdownSyntax)
+            .putBoolean("batch-downloads", value.batchDownloads)
             .putBoolean("manual-notice-checks", value.manualNoticeChecks).apply()
         mutableState.value = value
     }

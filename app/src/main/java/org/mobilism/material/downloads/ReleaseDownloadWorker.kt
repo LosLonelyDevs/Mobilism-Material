@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.Context
+import android.text.format.Formatter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -64,6 +65,27 @@ internal object ReleaseDownloads {
     private val completed = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val completions = completed.asSharedFlow()
 
+    suspend fun enqueueUpdates(context: Context, releases: List<Release>, owner: String, folder: String, extract: Boolean) = withContext(Dispatchers.IO) {
+        queueLock.withLock {
+            val manager = WorkManager.getInstance(context)
+            val ownerTag = FollowedUpdateDownloads.accountTag(owner)
+            val existing = FollowedUpdateDownloads.byRelease(manager.getWorkInfosByTagFlow(ownerTag).first())
+            val encryptedOwner = links.encrypt(owner)
+            val attempt = FollowedUpdateDownloads.attemptTag()
+            val requests = releases.distinctBy { it.id }.filter { FollowedUpdateDownloads.eligible(existing[it.id]) }.map { release ->
+                val title = ReleaseTitles.parse(release.title, release.section)
+                OneTimeWorkRequestBuilder<ReleaseDownloadWorker>()
+                    .addTag(TAG).addTag(ownerTag).addTag(FollowedUpdateDownloads.BATCH).addTag(attempt).addTag(FollowedUpdateDownloads.topicTag(release.id))
+                    .setInputData(workDataOf(FollowedUpdateDownloads.RELEASE_ID to release.id, "owner" to encryptedOwner,
+                        "folder" to folder, "extract" to extract, "title" to release.title.take(120),
+                        "notificationTitle" to title.downloadNotificationTitle(context.getString(R.string.download_title))))
+                    .build()
+            }
+            // A WorkManager chain would cancel later releases after a failure.
+            if (requests.isNotEmpty()) manager.enqueue(requests).await()
+        }
+    }
+
     fun announceCompletion(context: Context, title: String) {
         val message = context.getString(R.string.download_completed_title, title)
         if (completed.subscriptionCount.value == 0 || !completed.tryEmit(message)) {
@@ -77,6 +99,11 @@ internal object ReleaseDownloads {
             val permits = context.downloadPermission()
             if (!permits(owner, original)) throw DownloadProblem(context.getString(R.string.download_premium_required))
             val manager = WorkManager.getInstance(context)
+            val ownerTag = FollowedUpdateDownloads.accountTag(owner)
+            val topicTag = FollowedUpdateDownloads.topicTag(release.id)
+            if (manager.getWorkInfosByTagFlow(topicTag).first().any {
+                ownerTag in it.tags && FollowedUpdateDownloads.BATCH in it.tags && !it.state.isFinished
+            }) return@withLock false
             val digest = MessageDigest.getInstance("SHA-256").digest(original.toByteArray())
             val key = TAG + digest.joinToString("") { "%02x".format(it) }
             if (manager.getWorkInfosForUniqueWorkFlow(key).first().any { !it.state.isFinished }) return@withLock false
@@ -88,7 +115,7 @@ internal object ReleaseDownloads {
                 throw DownloadProblem(context.getString(R.string.download_link_needs_browser))
             val title = ReleaseTitles.parse(release.title, release.section)
             val request = OneTimeWorkRequestBuilder<ReleaseDownloadWorker>()
-                .addTag(TAG)
+                .addTag(TAG).addTag(ownerTag).addTag(topicTag)
                 .setInputData(workDataOf("link" to links.encrypt(url), "owner" to links.encrypt(owner),
                     "original" to links.encrypt(original), "folder" to folder, "extract" to extract,
                     "title" to release.title.take(120), "notificationTitle" to title.downloadNotificationTitle(context.getString(R.string.download_title))))
@@ -99,7 +126,10 @@ internal object ReleaseDownloads {
     }
 }
 
-class ReleaseDownloadWorker internal constructor(context: Context, params: WorkerParameters, private val http: OkHttpClient) :
+class ReleaseDownloadWorker internal constructor(context: Context, params: WorkerParameters, private val http: OkHttpClient,
+    private val resolveUpdate: suspend (Long, String, String) -> FollowedUpdateDownloads.Resolved = { id, owner, folder ->
+        FollowedUpdateDownloads.resolve(context.applicationContext as MobilismApplication, id, owner, folder)
+    }) :
     CoroutineWorker(context, params) {
     constructor(context: Context, params: WorkerParameters) : this(context, params, releaseFileClient(context))
     private val releaseTitle get() = inputData.getString("title").orEmpty()
@@ -124,20 +154,29 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
                 rollback()
                 if (runAttemptCount > 0) throw DownloadProblem(applicationContext.getString(R.string.download_interrupted))
                 val owner = inputData.getString("owner")?.let(ReleaseDownloads.links::decrypt).orEmpty()
-                val original = inputData.getString("original")?.let(ReleaseDownloads.links::decrypt).orEmpty()
+                val folderUri = requireNotNull(inputData.getString("folder"))
+                val tree = Uri.parse(folderUri)
+                val folder = ReleaseFolder(applicationContext, tree)
+                folder.requireWritable()
+                val updateId = inputData.getLong(FollowedUpdateDownloads.RELEASE_ID, 0)
+                val update = if (updateId > 0L) {
+                    setForeground(notification(applicationContext.getString(R.string.batch_resolving), -1))
+                    resolveUpdate(updateId, owner, folderUri)
+                } else null
+                val original = update?.original ?: inputData.getString("original")?.let(ReleaseDownloads.links::decrypt).orEmpty()
                 val permits = applicationContext.downloadPermission()
                 suspend fun requireAccount() {
                     if (!permits(owner, original)) throw DownloadProblem(applicationContext.getString(R.string.download_premium_required))
                 }
                 requireAccount()
-                val tree = Uri.parse(requireNotNull(inputData.getString("folder")))
-                val folder = ReleaseFolder(applicationContext, tree)
-                folder.requireWritable()
                 setForeground(notification(applicationContext.getString(R.string.download_downloading), -1))
-                val url = ReleaseDownloads.links.decrypt(requireNotNull(inputData.getString("link")))
+                val url = update?.direct ?: ReleaseDownloads.links.decrypt(requireNotNull(inputData.getString("link")))
+                val parsed = url.toHttpUrlOrNull()
+                if (parsed == null || !parsed.isHttps || parsed.username.isNotEmpty() || parsed.password.isNotEmpty())
+                    throw DownloadProblem(applicationContext.getString(R.string.download_link_needs_browser))
                 val name = fetch(url, stage)
                 requireAccount()
-                status(applicationContext.getString(R.string.download_saving), -1, true)
+                setForeground(notification(applicationContext.getString(R.string.download_saving), -1))
                 val job = currentCoroutineContext().job
                 fun save(filename: String, input: InputStream) {
                     job.ensureActive()
@@ -168,6 +207,7 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
                     "name" to displayName, "multiple" to (created.size > 1))
                 check(journal.edit().remove(id.toString()).commit())
                 created.clear()
+                if (update != null) (applicationContext as? MobilismApplication)?.library?.downloaded(update.release, true)
                 notifyResult(message, target, tree)
                 Result.success(result)
             }
@@ -224,10 +264,9 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
                 if (mime == "text/html" || mime == "application/xhtml+xml" || preview.startsWith("<!doctype html", true)
                     || preview.startsWith("<html", true))
                     throw DownloadProblem(applicationContext.getString(R.string.download_host_webpage))
-                val downloading = applicationContext.getString(R.string.download_downloading)
                 val expected = body.contentLength()
                 val bytes = stage.outputStream().use { out -> copy(body.byteStream(), out, job) { n ->
-                    status(downloading, if (expected > 0) (n.toDouble() * 100 / expected).toInt().coerceIn(0, 100) else -1)
+                    transferProgress(n, expected)
                 } }
                 if (bytes == 0L || (expected >= 0 && bytes != expected)) throw DownloadProblem(applicationContext.getString(R.string.download_incomplete))
                 name
@@ -249,10 +288,15 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
         }
     }
 
-    private fun status(text: String, percent: Int, force: Boolean = false) {
+    private fun transferProgress(bytes: Long, expected: Long) {
         val now = SystemClock.elapsedRealtime()
-        if (!force && now - lastUpdate < 1000) return
+        if (now - lastUpdate < 1000) return
         lastUpdate = now
+        val context = applicationContext
+        val received = Formatter.formatShortFileSize(context, bytes)
+        val percent = if (expected > 0) (bytes.toDouble() * 100 / expected).toInt().coerceIn(0, 100) else -1
+        val text = if (percent >= 0) context.getString(R.string.download_transfer_progress, percent, received,
+            Formatter.formatShortFileSize(context, expected)) else context.getString(R.string.download_transferred, received)
         setForegroundAsync(notification(text, percent))
     }
 
@@ -266,7 +310,7 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
 
     private fun notification(text: String, percent: Int): ForegroundInfo {
         val notification = notificationBuilder()
-            .setContentText(if (percent >= 0) applicationContext.getString(R.string.download_percent, text, percent) else text)
+            .setContentText(text)
             .setProgress(100, percent.coerceAtLeast(0), percent < 0)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOnlyAlertOnce(true).setOngoing(true)
@@ -277,7 +321,7 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
 
     private fun notifyResult(message: String, target: Uri? = null, folderTree: Uri? = null) {
         val context = applicationContext
-        if (target == null) showDownloadToast(context, message, long = true)
+        if (target == null) showDownloadToast(context, context.getString(R.string.download_named_failure, notificationTitle, message), long = true)
         else ReleaseDownloads.announceCompletion(context, notificationTitle)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return

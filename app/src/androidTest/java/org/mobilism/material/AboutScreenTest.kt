@@ -49,6 +49,7 @@ class AboutScreenTest {
                 else if (page == "developer") org.mobilism.material.ui.DeveloperOptionsScreen(state,
                     developer::setVerboseLogging, developer::disable,
                     onBack = { page = "settings" }, onManualNoticeChecks = developer::setManualNoticeChecks,
+                    onBatchDownloads = developer::setBatchDownloads,
                     onCheckNotices = { manualChecks++; R.string.updates_no_notices })
                 else SettingsScreen(DebridState(), repository, onAppearance = {}, onDownloads = {}, onBack = {},
                     onAbout = { page = "about" }, developer = state, onDeveloperOptions = { page = "developer" })
@@ -101,8 +102,13 @@ class AboutScreenTest {
         compose.onNodeWithText(action).assertDoesNotExist()
         compose.onNodeWithText(gate).performClick()
         compose.onNodeWithText("Experimental premium services").assertDoesNotExist()
+        val batch = compose.activity.getString(R.string.dev_batch_downloads)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(batch))
+        compose.onNodeWithText(batch).assertIsOff().performClick().assertIsOn()
+        compose.runOnIdle { assertTrue(org.mobilism.material.settings.DeveloperPreferencesStore(compose.activity).state.value.batchDownloads) }
         compose.onNodeWithText("Diagnostic logs").assertDoesNotExist()
-        compose.onNodeWithText("Developer mode").performScrollTo().assertIsOn().performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Developer mode"))
+        compose.onNodeWithText("Developer mode").assertIsOn().performClick()
         compose.onNodeWithText("Settings").assertIsDisplayed()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("About Mobilism Material"))
         compose.onNodeWithText("Developer options").assertDoesNotExist()
@@ -111,6 +117,7 @@ class AboutScreenTest {
             assertFalse(restored.enabled)
             assertFalse(restored.verboseLogging)
             assertFalse(restored.manualNoticeChecks)
+            assertFalse(restored.batchDownloads)
             assertTrue(restored.debridEnabled)
         }
         compose.onNodeWithText("About Mobilism Material").performClick()

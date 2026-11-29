@@ -121,9 +121,16 @@ class NativeReleaseDownloadTest {
             .eventListener(object : okhttp3.EventListener() {
                 override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { hostFailure = ioe }
             }).build()
+        val broken = Release(901, "Broken Reader v2", "", null, 0, 0, 0)
+        val working = broken.copy(id = 902, title = "Working Reader v2")
+        lateinit var resolvedBatchUrl: String
         val factory = object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                if (workerClassName == ReleaseDownloadWorker::class.java.name) ReleaseDownloadWorker(appContext, workerParameters, client) else null
+                if (workerClassName == ReleaseDownloadWorker::class.java.name) ReleaseDownloadWorker(appContext, workerParameters, client) { id, _, _ ->
+                    if (id == broken.id) throw DownloadProblem(context.getString(R.string.batch_resolve_failed))
+                    check(id == working.id)
+                    FollowedUpdateDownloads.Resolved(working, "https://files.example/batch.apk", resolvedBatchUrl)
+                } else null
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setWorkerFactory(factory).build(),
             WorkManagerTestInitHelper.ExecutorsMode.PRESERVE_EXECUTORS)
@@ -141,11 +148,14 @@ class NativeReleaseDownloadTest {
                 .joinToString("<br>") { "<a href='$it'>File</a>" }
             val release = Release(81, "Pocket Reader v1.2.3 [Premium]", "Fixture", null, 0, 0, 0, contentHtml = html)
             var settings by mutableStateOf(true)
+            var batch by mutableStateOf(false)
+            var openedFailure by mutableLongStateOf(0L)
             compose.setContent { MobilismTheme(reduceMotion = reduceMotion) {
                 DownloadCompletionHost {
                     val prefs by store.state.collectAsState()
                     val debrid by repository.state.collectAsState()
-                    if (settings) DownloadSettingsScreen(prefs, store, repository, onBack = {}, auth = forumUser)
+                    if (batch) org.mobilism.material.ui.BatchDownloadControls(listOf(broken, working), forumUser.username, prefs) { openedFailure = it }
+                    else if (settings) DownloadSettingsScreen(prefs, store, repository, onBack = {}, auth = forumUser)
                     else ReleaseScreen(ReleaseState(release, busy = false), debrid, prefs, onBack = {}, onRetry = {}, auth = forumUser,
                         onResolveDownload = { server.url(requireNotNull(Uri.parse(it).path)).toString() },
                         onMoreComments = {}, watched = false, downloaded = false, onWatch = {}, onDownloaded = {},
@@ -278,6 +288,9 @@ class NativeReleaseDownloadTest {
                 }
                 val progress = requireNotNull(advancing())
                 assertEquals("Pocket Reader v1.2.3", progress.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+                val progressText = progress.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+                assertTrue(progressText.contains("${progress.notification.extras.getInt(Notification.EXTRA_PROGRESS)}%"))
+                assertTrue(progressText.contains(android.text.format.Formatter.formatShortFileSize(context, 1_024_000L)))
                 progress.notification.actions.single { it.title == "Cancel" }.actionIntent.send()
                 compose.waitUntil(10_000) { notifications.activeNotifications.none { it.key == progress.key } }
                 compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -304,6 +317,20 @@ class NativeReleaseDownloadTest {
                 assertTrue(request.getHeader("User-Agent").orEmpty().contains("MobilismMaterial/"))
                 assertNull(request.getHeader("Authorization"))
                 assertNull(request.getHeader("Cookie"))
+                preferencesContext.getSharedPreferences("release-host-cooldowns", Context.MODE_PRIVATE).edit().clear().commit()
+                resolvedBatchUrl = server.url("/batch.apk").toString()
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/vnd.android.package-archive")
+                    .setBody(Buffer().write(apk)))
+                compose.runOnIdle { batch = true }
+                compose.onNodeWithText("Download all").performClick()
+                compose.waitUntil(30_000) { compose.onAllNodesWithText("1 saved").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("1 failed").performClick()
+                compose.onNodeWithText("Broken Reader").performClick()
+                compose.runOnIdle { assertEquals(broken.id, openedFailure) }
+                assertEquals(6, server.requestCount)
+                resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)!!.use {
+                    assertEquals("Good update was saved despite the other failure", 4, it.count)
+                }
             } finally {
                 runBlocking {
                     repository.removeKey(DebridProvider.Mobilism)

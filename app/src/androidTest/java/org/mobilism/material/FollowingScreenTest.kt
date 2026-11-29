@@ -14,6 +14,7 @@ import org.junit.Test
 import org.mobilism.material.data.ApiRequestLimits
 import org.mobilism.material.data.AppLibraryStore
 import org.mobilism.material.data.LibraryEntry
+import org.mobilism.material.data.InstalledVersion
 import org.mobilism.material.data.Release
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.following.*
@@ -24,28 +25,31 @@ import org.mobilism.material.ui.ScreenError
 class FollowingScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun filterMatchesFollowedNamesLocallyAndChecksExpansionPersists() {
+    @Test fun searchAndUpdateFilterUseInstalledVersionAndIntervalSelectionPersists() {
         val activity = compose.activity
         val settings = FollowingPreferences(activity)
-        val original = settings.state.value.checksExpanded
+        val original = settings.state.value.intervalHours
         val library = AppLibraryStore(activity)
         val notifications = FollowingNotifications(activity)
         val entries = listOf("Reader v1.0", "Camera v2.0").mapIndexed { index, title ->
-            LibraryEntry(Release(index.toLong() + 1, title, "Sample", null, 0, 0, 0), watched = true)
+            val release = Release(index.toLong() + 1, title, "Sample", null, 0, 0, 0)
+            LibraryEntry(release, watched = true, latest = if (index == 0) release.copy(id = 3, title = "Reader v3.0") else null)
         }
         var refreshes = 0
         try {
-            settings.checksExpanded(true)
+            settings.interval(0)
             compose.setContent {
                 val preferences by settings.state.collectAsState()
                 MobilismTheme(reduceMotion = true) {
-                    FollowingScreen(entries, emptyList(), FollowCheckState(), null, preferences, settings, notifications,
+                    FollowingScreen(entries, listOf(InstalledVersion("fixture.reader", "Reader", "2.0", 20)), FollowCheckState(), null, preferences, settings, notifications,
                         library, onRefresh = { refreshes++ }, onCheck = { error("Filter triggered a check") },
                         onLink = { _, _ -> }, onRelease = {}, onBack = {})
                 }
             }
-            compose.onNodeWithText(activity.getString(R.string.follow_update_checks)).performClick()
-            compose.runOnIdle { assertEquals(false, FollowingPreferences(activity).state.value.checksExpanded) }
+            compose.onNodeWithText("Automatic").performClick()
+            compose.onNodeWithText("Every 6 hours").performClick()
+            compose.onNodeWithText("6 hours").assertIsDisplayed()
+            compose.runOnIdle { assertEquals(6L, FollowingPreferences(activity).state.value.intervalHours) }
             val baseline = compose.runOnIdle { refreshes }
             val field = compose.onNodeWithText(activity.getString(R.string.follow_filter))
             field.performTextInput("  REad ")
@@ -55,9 +59,17 @@ class FollowingScreenTest {
             compose.onNodeWithText(activity.getString(R.string.follow_no_matches)).assertExists()
             field.performTextClearance()
             compose.onNodeWithText("Camera").assertExists()
+            compose.onNodeWithContentDescription("Following filters").performClick()
+            compose.onNodeWithText("Update available").performClick()
+            compose.onNodeWithText("Camera").assertDoesNotExist()
+            compose.onNodeWithText("Installed: 2.0 (build 20)").assertExists()
+            compose.onNodeWithText("Latest: v3.0").assertExists()
+            compose.onNodeWithText("View update").assertExists()
+            field.performTextInput("Camera")
+            compose.onNodeWithText(activity.getString(R.string.follow_no_matches)).assertExists()
             compose.runOnIdle { assertEquals(baseline, refreshes) }
         } finally {
-            settings.checksExpanded(original)
+            settings.interval(original)
         }
     }
 
@@ -82,7 +94,7 @@ class FollowingScreenTest {
                     limits = ApiRequestLimits.Defaults.copy(followPullToRefreshEnabled = pullEnabled))
             }
         }
-        compose.onNodeWithText("Every 6 hours").assertIsDisplayed()
+        compose.onNodeWithText("6 hours").assertIsDisplayed()
         compose.onNodeWithText("Check now").assertDoesNotExist()
         compose.onNodeWithText("Android may delay", substring = true).assertDoesNotExist()
         compose.onNodeWithText("One alert per version", substring = true).assertDoesNotExist()
@@ -92,7 +104,7 @@ class FollowingScreenTest {
         compose.runOnIdle { assertEquals(0, calls); pullEnabled = true }
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.onNodeWithText("Every 6 hours").assertIsDisplayed()
+        compose.onNodeWithText("6 hours").assertIsDisplayed()
         compose.onNodeWithTag("feed-refresh-indicator").assertDoesNotExist()
         val beforeRetry = compose.runOnIdle {
             assertEquals(0, calls)

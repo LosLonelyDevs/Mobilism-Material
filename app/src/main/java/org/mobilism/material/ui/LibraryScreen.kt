@@ -37,6 +37,18 @@ import org.mobilism.material.designsystem.ExpressiveCard
 import org.mobilism.material.designsystem.LoadingState
 import org.mobilism.material.designsystem.LocalAppTheme
 
+private enum class AppType(val label: Int, val system: Boolean?) {
+    User(R.string.library_user_apps, false),
+    System(R.string.library_system_apps, true),
+    All(R.string.library_all_apps, null),
+}
+
+private enum class TrackingFilter(val label: Int, val tracked: Boolean?) {
+    All(R.string.library_any_tracking, null),
+    Tracked(R.string.library_tracked_only, true),
+    Untracked(R.string.library_untracked_only, false),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
@@ -46,7 +58,8 @@ fun LibraryScreen(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
-    var showSystem by rememberSaveable { mutableStateOf(false) }
+    var appType by rememberSaveable { mutableStateOf(AppType.User) }
+    var tracking by rememberSaveable { mutableStateOf(TrackingFilter.All) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val theme = LocalAppTheme.current
@@ -56,6 +69,14 @@ fun LibraryScreen(
     fun linkedPackages(follows: List<LibraryEntry>) = follows.asSequence().filter { it.watched }
         .mapNotNull { FollowingVersions.matchingInstalled(it, versions)?.packageName }.toSet()
     val linked = remember(entries, versions) { linkedPackages(entries) }
+    val apps = remember(installed.apps, query, appType, tracking, linked) {
+        val search = query.trim()
+        installed.apps.filter { app ->
+            (appType.system == null || app.system == appType.system) &&
+                (tracking.tracked == null || (app.packageName in linked) == tracking.tracked) &&
+                (app.label.contains(search, true) || app.packageName.contains(search, true))
+        }
+    }
     val names = remember(installed.apps) { installed.apps.groupingBy { latestAppKey(it.label) }.eachCount() }
     var catalog by remember(hideAdult) { mutableStateOf<InstalledReleaseCatalog?>(null) }
     val currentScroll = if (tab == 0) installedScroll else downloadedScroll
@@ -90,26 +111,26 @@ fun LibraryScreen(
                     Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(label)) })
                 }
             }
-            if (tab == 0) OutlinedTextField(query, { query = it; installedScroll.requestScrollToItem(0) },
+            if (tab == 0) Row(
                 Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                singleLine = true, label = { Text(stringResource(R.string.library_filter)) },
-                shape = MaterialTheme.shapes.extraLarge, leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = { if (query.isNotEmpty()) AppIconButton(Icons.Outlined.Close, stringResource(R.string.library_clear_filter), {
-                    query = ""; installedScroll.requestScrollToItem(0)
-                }) })
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(query, { query = it; installedScroll.requestScrollToItem(0) }, Modifier.weight(1f),
+                    singleLine = true, label = { Text(stringResource(R.string.library_filter)) },
+                    shape = MaterialTheme.shapes.extraLarge, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) AppIconButton(Icons.Outlined.Close, stringResource(R.string.library_clear_filter), {
+                        query = ""; installedScroll.requestScrollToItem(0)
+                    }) })
+                InstalledFilters(appType, tracking,
+                    onType = { appType = it; installedScroll.requestScrollToItem(0) },
+                    onTracking = { tracking = it; installedScroll.requestScrollToItem(0) })
+            }
             if (tab == 0 && catalog == null) LinearProgressIndicator(Modifier.widthIn(max = 840.dp).fillMaxWidth())
             LazyColumn(state = currentScroll,
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) {
-                    item(key = "installed-controls") {
-                        FilterChip(showSystem, { showSystem = !showSystem; installedScroll.requestScrollToItem(0) },
-                            label = { Text(stringResource(R.string.library_system_apps)) }, shape = MaterialTheme.shapes.large,
-                            leadingIcon = { Icon(if (showSystem) Icons.Outlined.Check else Icons.Outlined.PhoneAndroid, null, Modifier.size(18.dp)) })
-                    }
-                    val apps = Alphabetical.sorted(installed.apps) { it.label }.filter { (showSystem || !it.system) &&
-                        (it.label.contains(query, true) || it.packageName.contains(query, true)) }
                     if (installed.busy) item { LoadingState(stringResource(R.string.library_reading), Modifier.fillMaxWidth()) }
                     installed.error?.let { item { ErrorPanel(it, onRetry = onRefresh) } }
                     items(apps, key = { it.packageName }) { app ->
@@ -178,6 +199,22 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun InstalledFilters(
+    type: AppType, tracking: TrackingFilter, onType: (AppType) -> Unit, onTracking: (TrackingFilter) -> Unit,
+) {
+    val summary = stringResource(R.string.library_filter_summary, stringResource(type.label), stringResource(tracking.label))
+    AppListFilterMenu(R.string.library_filters, summary) { dismiss ->
+        AppType.entries.forEach { option ->
+            AppListFilterOption(option.label, option == type) { onType(option); dismiss() }
+        }
+        HorizontalDivider()
+        TrackingFilter.entries.forEach { option ->
+            AppListFilterOption(option.label, option == tracking) { onTracking(option); dismiss() }
         }
     }
 }

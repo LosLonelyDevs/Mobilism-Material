@@ -165,6 +165,10 @@
     <string name="follow_unfollowed">App unfollowed</string>
     <string name="action_undo">Undo</string>
     <string name="follow_automatic">Automatic</string>
+    <plurals name="follow_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
     <plurals name="follow_every_hours">
         <item quantity="one">Every hour</item>
         <item quantity="other">Every %1$d hours</item>
@@ -186,6 +190,33 @@
     <string name="follow_no_newer_release">No newer matching release found · %1$s</string>
     <string name="follow_checked_at">Last checked %1$s</string>
     <string name="follow_filter">Filter followed apps</string>
+    <string name="follow_filters">Following filters</string>
+    <string name="dev_batch_downloads">Premium batch downloads</string>
+    <string name="batch_download_all">Download all</string>
+    <string name="batch_choose_folder">Choose an internal download folder in Settings.</string>
+    <string name="batch_disabled">Batch downloads are turned off.</string>
+    <string name="batch_choose_link">Open the release to choose a compatible Premium link.</string>
+    <string name="batch_resolving">Finding a Premium download</string>
+    <string name="batch_resolve_failed">The Premium link could not be resolved.</string>
+    <string name="batch_queue_error">Couldn\'t queue updates. Try again.</string>
+    <string name="batch_failed_updates">Failed updates</string>
+    <plurals name="batch_pending">
+        <item quantity="one">%1$d pending</item>
+        <item quantity="other">%1$d pending</item>
+    </plurals>
+    <plurals name="batch_saved">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
+    <plurals name="batch_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <string name="download_named_failure">%1$s: %2$s</string>
+    <string name="follow_all">All followed apps</string>
+    <string name="follow_updates_only">Update available</string>
+    <string name="follow_followed_version">Followed: %1$s</string>
+    <string name="follow_version_build">%1$s (build %2$s)</string>
     <string name="follow_no_matches">No matching apps</string>
     <string name="follow_find_app">Find an app</string>
     <string name="follow_match_automatically">Match automatically</string>
@@ -246,7 +277,8 @@
     <string name="download_link_needs_browser">This link needs a browser.</string>
     <string name="download_queued">Queued</string>
     <string name="download_downloading">Downloading</string>
-    <string name="download_percent">%1$s · %2$d%%</string>
+    <string name="download_transfer_progress">%1$d%% · %2$s of %3$s</string>
+    <string name="download_transferred">%1$s downloaded</string>
     <string name="download_saving">Saving files</string>
     <string name="download_saved">Saved to your folder</string>
     <plurals name="download_extracted_files">
@@ -418,14 +450,21 @@
     <string name="library_downloaded">Downloaded</string>
     <string name="library_filter">Find an installed app</string>
     <string name="library_clear_filter">Clear app filter</string>
-    <string name="library_system_apps">Include system apps</string>
+    <string name="library_filters">Installed app filters</string>
+    <string name="library_filter_summary">%1$s, %2$s</string>
+    <string name="library_system_apps">System apps only</string>
+    <string name="library_user_apps">User-installed only</string>
+    <string name="library_all_apps">All app types</string>
+    <string name="library_any_tracking">Any tracking status</string>
+    <string name="library_tracked_only">Tracked only</string>
+    <string name="library_untracked_only">Untracked only</string>
     <string name="library_already_following">Already following</string>
     <string name="library_cached_release">Open cached release</string>
     <string name="library_back_to_top">Back to top</string>
     <string name="library_reading">Reading installed apps…</string>
     <string name="library_no_version">Version unavailable</string>
     <string name="library_find">Find releases</string>
-    <string name="library_no_matches">No matching apps. Try including system apps.</string>
+    <string name="library_no_matches">No matching apps</string>
     <string name="library_empty_downloads">Releases you mark as downloaded appear here.</string>
     <string name="library_remove_download">Remove %1$s from downloaded</string>
     <string name="library_download_cleared">Downloaded mark cleared</string>

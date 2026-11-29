@@ -26,7 +26,7 @@ import org.mobilism.material.settings.DeveloperPreferences
 fun DeveloperOptionsScreen(state: DeveloperPreferences, onVerboseLogging: (Boolean) -> Unit,
     onDisable: () -> Unit, onBack: () -> Unit,
     onMarkdownSyntax: (Boolean) -> Unit = {}, onManualNoticeChecks: (Boolean) -> Unit = {},
-    onCheckNotices: suspend () -> Int? = { null }) {
+    onCheckNotices: suspend () -> Int? = { null }, onBatchDownloads: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var noticeStatus by remember(state.manualNoticeChecks) { mutableStateOf<Int?>(null) }
     Scaffold(topBar = {
@@ -57,6 +57,10 @@ fun DeveloperOptionsScreen(state: DeveloperPreferences, onVerboseLogging: (Boole
                     })
             }
             item { SettingsSectionLabel(stringResource(R.string.settings_experiments)) }
+            item {
+                SettingsToggleRow(stringResource(R.string.dev_batch_downloads), null,
+                    null, state.batchDownloads, onCheckedChange = onBatchDownloads)
+            }
             item {
                 SettingsToggleRow(stringResource(R.string.dev_markdown), stringResource(R.string.dev_markdown_summary),
                     null, state.markdownSyntax, onCheckedChange = onMarkdownSyntax)

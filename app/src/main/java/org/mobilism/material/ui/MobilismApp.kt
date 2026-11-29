@@ -43,6 +43,7 @@ import org.mobilism.material.data.AuthState
 import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.DebridState
 import org.mobilism.material.data.forForumUser
+import org.mobilism.material.data.hasPremiumAccount
 import org.mobilism.material.data.DiscussionCategory
 import org.mobilism.material.data.DiscussionTopic
 import org.mobilism.material.data.FeedFilters
@@ -373,9 +374,12 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val error by followingModel.error.collectAsStateWithLifecycle()
             val preferences by followingModel.preferences.state.collectAsStateWithLifecycle()
             val limits by followingModel.limits.collectAsStateWithLifecycle()
+            val premium = premiumForScreen(model.debrid.state, auth, developer.debridEnabled)
             FollowingScreen(library, installed, check, error, preferences, followingModel.preferences,
                 app.followNotifications, model.library, followingModel::refresh, followingModel::checkNow, followingModel::link,
-                onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() }, limits = limits)
+                onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() }, limits = limits,
+                batchDownloads = if (developer.enabled && developer.batchDownloads && auth is AuthState.SignedIn && premium.hasPremiumAccount(auth))
+                    { updates -> BatchDownloadControls(updates, auth.username, downloads, nav::openReleaseTopic) } else null)
         }
         composable("discussions") { entry ->
             val discussions: DiscussionsViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
@@ -470,6 +474,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 onDisable = model.developer::disable, onBack = { nav.popBackStack() },
                 onMarkdownSyntax = model.developer::setMarkdownSyntax,
                 onManualNoticeChecks = model.developer::setManualNoticeChecks,
+                onBatchDownloads = model.developer::setBatchDownloads,
                 onCheckNotices = {
                     app.remoteControl.refresh(force = true)
                     when {

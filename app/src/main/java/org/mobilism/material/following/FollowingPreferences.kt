@@ -6,13 +6,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.mobilism.material.data.ApiRequestLimits
 import org.mobilism.material.data.latestAppKey
 
-data class FollowPreferences(val intervalHours: Long = 0, val checksExpanded: Boolean = true)
+data class FollowPreferences(val intervalHours: Long = 0)
 
 class FollowingPreferences(context: Context) {
     private val preferences = context.getSharedPreferences("following-settings", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(FollowPreferences(
         preferences.getLong("hours", 0).takeIf { it in intervals } ?: 0,
-        preferences.getBoolean("checks-expanded", true)
     ))
     val state = mutableState.asStateFlow()
 
@@ -61,10 +60,6 @@ class FollowingPreferences(context: Context) {
         require(hours in intervals)
         preferences.edit().putLong("hours", hours).apply()
         mutableState.value = state.value.copy(intervalHours = hours)
-    }
-    fun checksExpanded(expanded: Boolean) {
-        preferences.edit().putBoolean("checks-expanded", expanded).apply()
-        mutableState.value = state.value.copy(checksExpanded = expanded)
     }
     companion object { val intervals = listOf(0L, 1L, 6L, 12L, 24L) }
 }

@@ -31,7 +31,7 @@ class InstalledLibraryTest {
         store.linkPackage(9, "org.local.1")
         store.watch(watched.copy(id = 10, title = "App 04 v1.0"), true)
         val apps = (1..30).map { i -> InstalledApp("org.local.$i", "App ${i.toString().padStart(2, '0')}", "1",
-            ColorDrawable(Color.BLUE), false) }
+            ColorDrawable(Color.BLUE), i == 30) }
         val searched = mutableListOf<String>()
         val opened = mutableListOf<Long>()
         var reads = 0
@@ -55,6 +55,22 @@ class InstalledLibraryTest {
         compose.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToIndex(20)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.library_back_to_top)).performClick()
         compose.onNodeWithText("App 01").assertIsDisplayed()
+        fun selectFilter(label: String) {
+            compose.onNodeWithContentDescription("Installed app filters").performClick()
+            compose.onNodeWithText(label).performClick()
+        }
+        selectFilter("Tracked only")
+        compose.onNodeWithText("App 01").assertIsDisplayed()
+        compose.onNodeWithText("App 04").assertIsDisplayed()
+        compose.onNodeWithText("App 02").assertDoesNotExist()
+        selectFilter("System apps only")
+        compose.onNodeWithText("No matching apps").assertIsDisplayed()
+        selectFilter("Untracked only")
+        compose.onNodeWithText("App 30").assertIsDisplayed()
+        selectFilter("All app types")
+        compose.onNode(hasSetTextAction()).performTextInput("org.local.2")
+        compose.onNodeWithText("App 02").assertIsDisplayed()
+        compose.onNodeWithText("App 01").assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, reads); assertEquals(1, searched.size) }
     }
 }

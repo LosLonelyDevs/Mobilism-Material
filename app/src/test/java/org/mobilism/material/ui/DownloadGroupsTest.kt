@@ -10,6 +10,24 @@ import org.mobilism.material.settings.CpuArchitecture
 import org.mobilism.material.settings.DownloadPreferences
 
 class DownloadGroupsTest {
+    @Test fun batchChoosesSupportedCompatibleVariantAndLeavesAmbiguousReleasesForManualSelection() {
+        val first = "https://files.example/reader.apk"
+        val second = "https://files.example/other.apk"
+        val account = DebridState(listOf(DebridAccount(DebridProvider.Mobilism, configured = true, validated = true,
+            hostsVerified = true, hosts = listOf(SupportedHost("files.example", "Files")))))
+        fun select(vararg variants: Pair<String, String>, premium: DebridState = account): String? {
+            val html = "<b>Download Instructions:</b><br>" + variants.joinToString("<br>") { (label, url) ->
+                "<b>$label:</b><br><a href='$url'>Download</a>"
+            }
+            val release = org.mobilism.material.data.Release(1, "Reader v2", "", null, 0, 0, 0, contentHtml = html)
+            return org.mobilism.material.downloads.FollowedUpdateDownloads.selectLink(release, DownloadPreferences(), premium, listOf("arm64-v8a"))
+        }
+        assertEquals(first, select("arm64-v8a" to first, "x86" to second))
+        assertNull(select("x86" to second))
+        assertNull(select("arm64-v8a" to first, premium = DebridState()))
+        assertNull(select("Original icon" to first, "Alternate icon" to second))
+    }
+
     @Test fun keepsNonCpuVariantsAndSupportLabelsDistinct() {
         val links = listOf(DownloadLink("https://files.example.org/a", "arm64 / Original icon"),
             DownloadLink("https://files.example.org/b", "arm64 / Alternate icon"),
