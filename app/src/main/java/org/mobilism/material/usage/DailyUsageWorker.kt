@@ -60,10 +60,14 @@ object DailyUsageSchedule {
     val configured: Boolean get() = !BuildConfig.DEBUG && BuildConfig.DAILY_USAGE_ENDPOINT.isNotBlank()
 
     suspend fun recordForegroundUse(context: Context) = withContext(Dispatchers.IO) {
-        val store = (context.applicationContext as MobilismApplication).dailyUsage
+        val app = context.applicationContext as MobilismApplication
+        val store = app.dailyUsage
         if (!configured || !store.enabled.value) return@withContext
         val day = LocalDate.now(ZoneOffset.UTC)
-        store.report(day) ?: return@withContext
+        store.report(day) {
+            preferenceCountsSnapshot(app.appearance.savedSelection(), app.developer.state.value.enabled,
+                app.contentPreferences.customCategoriesEnabled.value)
+        } ?: return@withContext
         val work = OneTimeWorkRequestBuilder<DailyUsageWorker>()
             // The durable report can exceed WorkManager's 10 KiB data limit.
             .setInputData(workDataOf("day" to day.toString())).addTag(TAG)

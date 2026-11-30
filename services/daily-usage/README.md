@@ -102,6 +102,8 @@ Add `group=period` to aggregate device details and endpoint totals across the se
 
 ## What a report means
 
+**Appearance and features** follows the selected UTC day, including when exploring a date range. It counts installations by selected theme and font, plus installations with in-app Developer options, compact feed, reduced motion, or custom categories enabled. These are settings at first activity that day. Older clients omit them. Zero means the setting was reported and nobody enabled it.
+
 - One report per installation per active UTC date. Opening or keeping the app visible records activity, including midnight rollover. Background update checks alone do not count as activity.
 - A random UUID is created for each date. The exact payload is saved before scheduling and reused after process death, app updates, offline retries, and opt-out/re-enable within that date. The first observed app/device details represent that date.
 - WorkManager queues unique work per date and requires a network connection. Failed delivery uses exponential backoff. A report is complete only after the endpoint acknowledges its date and UUID. Reports expire after seven days.
@@ -111,6 +113,8 @@ Add `group=period` to aggregate device details and endpoint totals across the se
 ## Data handling
 
 Reports contain schema version, UTC date, random daily UUID, app version/code, Android API level, manufacturer, and model. The optional requestTraffic field adds completed-day counters by allowlisted endpoint group, method, outcome, and app version, plus summed response-header time. Each daily counter batch has a random retry ID. There are no account details, URLs, release IDs, search terms, message contents, request bodies, advertising IDs, Android IDs, serial numbers, location, or permanent installation IDs. Unknown fields are rejected.
+
+The optional `settings` field accepts built-in theme and font choices and four boolean settings. Imported themes and fonts count as Custom. The database stores each choice as a separate daily total, without device or account fields. Turning off Anonymous usage removes settings from pending reports.
 
 Daily UUIDs are stored separately from aggregate dimensions, for eight UTC dates including today. Aggregates are retained for 365 dates. Usage collection does not read or store IP addresses, user agents, or raw request bodies. Dashboard sign-in stores keyed hashes of client addresses and account identities for throttling. Dashboard accounts store usernames, password hashes, encrypted authenticator keys, roles, page grants, and credential versions. Raw addresses, passwords, and codes are not stored in the database or application logs. Vercel and network providers still receive network metadata; review their logging and retention settings before enabling production collection.
 

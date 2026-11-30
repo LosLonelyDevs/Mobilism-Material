@@ -38,6 +38,13 @@ class AppearanceStore(private val context: Context) {
     private val mutableState = MutableStateFlow(AppearanceState(releaseTextCleanup = restoreReleaseTextCleanup()))
     val state = mutableState.asStateFlow()
 
+    internal fun savedSelection() = AppearanceState(
+        themeId = preferences.getString("theme", ThemeCatalog.default.id) ?: ThemeCatalog.default.id,
+        font = AppFont.entries.firstOrNull { it.name == preferences.getString("font", null) } ?: AppFont.Geist,
+        reduceMotion = preferences.getBoolean("reduce-motion", false),
+        compactFeed = preferences.getBoolean("compact-feed", false),
+    )
+
     suspend fun load() = withContext(Dispatchers.IO) {
         val themes = directory.listFiles().orEmpty().filter { it.extension == "json" && it.length() <= 64 * 1024 }
             .mapNotNull { file -> runCatching { ThemeCatalog.parse(file.readText()) }.getOrNull() }
@@ -45,15 +52,13 @@ class AppearanceStore(private val context: Context) {
             ?.takeIf { it.matches(Regex("font-[a-zA-Z0-9-]+\\.font")) }
             ?.let { File(fontDirectory, it) }
             ?.takeIf { it.isFile && it.length() in 1..MAX_FONT_BYTES && validFont(it) }
-        val savedFont = AppFont.entries.firstOrNull { it.name == preferences.getString("font", null) } ?: AppFont.Geist
-        mutableState.update { it.copy(
-            themeId = preferences.getString("theme", ThemeCatalog.default.id) ?: ThemeCatalog.default.id,
-            font = if (savedFont == AppFont.Custom && customFont == null) AppFont.Geist else savedFont,
-            reduceMotion = preferences.getBoolean("reduce-motion", false),
+        val selected = savedSelection()
+        mutableState.update { selected.copy(
+            releaseTextCleanup = it.releaseTextCleanup,
+            font = if (selected.font == AppFont.Custom && customFont == null) AppFont.Geist else selected.font,
             customThemes = themes,
             customFontFile = customFont,
             customFontName = preferences.getString("font-name", null).takeIf { customFont != null },
-            compactFeed = preferences.getBoolean("compact-feed", false),
         ) }
     }
 

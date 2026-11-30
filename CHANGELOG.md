@@ -5,6 +5,7 @@
 - Filter installed apps by type and tracking, or followed apps by available updates.
 - Compare current and latest versions and change the check interval from one row.
 - Download notifications show transferred file sizes.
+- Anonymous usage includes appearance and feature settings.
 
 ## 0.1.28
 

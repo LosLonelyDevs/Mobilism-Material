@@ -3,6 +3,7 @@ import { compareVersions } from '../public/audience.js';
 import { cacheLabels, groupRequestTraffic, requestTrafficMinimumVersion } from '../public/request-traffic.js';
 import { mountUsageCalendar, offsetDay } from './usage-calendar';
 import { mountUsageTable } from './usage-table.js';
+import { dailySettingsRows } from '../public/settings-counts.js';
 import './usage.css';
 export function mountUsage(root, onExpired) {
 const $ = id => id === 'dashboard' ? root : root.querySelector('#' + id);
@@ -51,6 +52,11 @@ const cacheTable = mountUsageTable($('cache-table'), [
   { label: 'Hit rate', value: r => r.hitRate, display: r => shareLabel(r.hitRate) },
 ], 1);
 const calendar = mountUsageCalendar(root, today, loadReport);
+const settingsTable = mountUsageTable($('settings-counts'), [
+  { label: 'Setting', text: true, value: row => row.label },
+  { label: 'Selection', text: true, value: row => row.selection },
+  countColumn('Installations', row => BigInt(row.devices)),
+], 2);
 async function loadReport(selection) {
   controller?.abort();
   const request = new AbortController(); controller = request;
@@ -229,6 +235,11 @@ function selectDay() {
   $('chart-slider').setAttribute('aria-valuetext', `${dateLabel(point.day)}, ${number(point.devices)} ${unit}`);
   [...$('chart').children].forEach((node, index) => node.classList.toggle('is-current', index === selected));
   selectedDay = point.day;
+  const settingsRows = dailySettingsRows((data.settingsCounts || []).filter(row => row.day === point.day));
+  settingsTable.setRows(settingsRows);
+  $('settings-day').textContent = dateLabel(point.day) + ' UTC';
+  $('settings-empty').hidden = settingsRows.length > 0;
+  $('settings-counts').hidden = !settingsRows.length;
   if (!rangeView) renderSnapshot();
 }
 function exploreDay() {

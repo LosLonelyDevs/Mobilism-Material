@@ -321,7 +321,7 @@
     <string name="settings_premium_summary">Manage verified Premium accounts.</string>
     <string name="settings_privacy">Privacy and diagnostics</string>
     <string name="settings_usage">Anonymous usage</string>
-    <string name="settings_usage_summary">No account or personal data shared. Device diagnostics for debugging.</string>
+    <string name="settings_usage_summary">Device and settings counts</string>
     <string name="settings_app">App</string>
     <string name="settings_developer_summary">Diagnostics and experimental features.</string>
     <string name="settings_about">About Mobilism Material</string>

@@ -8,6 +8,7 @@ import { createHandler as statsHandler } from '../api/stats.js';
 import { createHandler as cleanupHandler } from '../api/cleanup.js';
 import { recordReport } from '../lib/database.js';
 import { DAY, utcDay, validateReport } from '../lib/protocol.js';
+import { dailySettingsRows } from '../public/settings-counts.js';
 
 let db;
 const query = async (sql, values) => (await db.query(sql, values)).rows;
@@ -31,7 +32,7 @@ before(async () => {
   db = new PGlite();
   await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
 });
-beforeEach(async () => { await db.exec('TRUNCATE usage_receipts, daily_usage, request_receipts, daily_requests'); });
+beforeEach(async () => { await db.exec('TRUNCATE usage_receipts, daily_usage, daily_setting_counts, request_receipts, daily_requests'); });
 after(async () => { await db.close(); });
 
 test('concurrent duplicate requests count one device and acknowledge every retry', async () => {
@@ -48,6 +49,30 @@ test('different daily IDs count separately, with no cross-day identifier', async
   await recordReport(query, report());
   await recordReport(query, report({ day: dateAgo(1) }));
   assert.deepEqual((await query('SELECT devices::text FROM daily_usage ORDER BY day')).map(row => row.devices), ['1', '2']);
+});
+
+test('settings count the first daily receipt and distinguish disabled from unreported', async () => {
+  const oldDay = dateAgo(1);
+  const body = report({ settings: { developerOptions: true, theme: 'custom', font: 'Custom' } });
+  await Promise.all(Array.from({ length: 4 }, () => call(pingHandler(query), { body })));
+  await call(pingHandler(query), { body: { ...body, settings: { theme: 'dracula', developerOptions: false } } });
+  await recordReport(query, report());
+  await recordReport(query, report({ day: oldDay, settings: { developerOptions: false } }));
+  const stats = statsHandler(query, () => token, () => new Date(), () => false, async () => ({ versions: [] }));
+  for (const suffix of ['', '&group=period']) {
+    const result = await call(stats, { method: 'GET', url: `/api/stats?from=${oldDay}&to=${today()}${suffix}`,
+      headers: { authorization: `Bearer ${token}` } });
+    assert.equal(result.statusCode, 200);
+    const forDay = day => dailySettingsRows(result.body.settingsCounts.filter(row => row.day === day));
+    assert.deepEqual(forDay(today()), [
+      { label: 'Developer options', selection: 'Enabled', devices: '1' },
+      { label: 'Theme', selection: 'Custom theme', devices: '1' },
+      { label: 'Font', selection: 'Custom font', devices: '1' },
+    ]);
+    assert.deepEqual(forDay(oldDay), [{ label: 'Developer options', selection: 'Enabled', devices: '0' }]);
+    assert.deepEqual(forDay(dateAgo(2)), []);
+    assert.equal(result.body.daily.at(-1).devices, '2');
+  }
 });
 
 test('a retried daily report carries observations without counting the installation twice', async () => {
@@ -84,7 +109,9 @@ test('invalid, oversized, future, expired, and unexpected identity fields never 
   const invalid = [null, [], {}, report({ schema: 2 }), report({ pingId: 'permanent-device-id' }),
     report({ day: '2026-02-30' }), report({ day: dateAgo(-1) }), report({ day: dateAgo(8) }),
     report({ androidApi: 25 }), report({ versionCode: 1.5 }), report({ model: 'x'.repeat(121) }),
-    report({ manufacturer: 'test\nheader' }), report({ accountId: '123' })];
+    report({ manufacturer: 'test\nheader' }), report({ accountId: '123' }),
+    ...[null, [], {}, { developerOptions: 1 }, { compactFeed: 'true' }, { theme: 'private-theme' },
+      { font: 'local-file.ttf' }, { username: 'example' }, { theme: 'constructor' }].map(settings => report({ settings }))];
   for (const body of invalid) {
     assert.equal((await call(pingHandler(noDatabase), { body })).statusCode, 400);
   }
@@ -127,10 +154,12 @@ test('retention keeps all still-retryable IDs and prevents counting expired repl
   const boundary = report({ day: dateAgo(7) });
   await recordReport(query, boundary);
   await query(`INSERT INTO daily_usage VALUES ($1, 'old', 1, 26, 'Old', 'Phone', 1)`, [dateAgo(365)]);
+  await query("INSERT INTO daily_setting_counts VALUES ($1, 'theme', 'dracula', 1)", [dateAgo(365)]);
   const handler = cleanupHandler(query, () => token);
   assert.equal((await call(handler, { method: 'GET' })).statusCode, 401);
   const result = await call(handler, { method: 'GET', headers: { authorization: `Bearer ${token}` } });
   assert.deepEqual(result.body, { receipts: 1, aggregates: 1 });
+  assert.equal((await query('SELECT count(*)::int AS n FROM daily_setting_counts'))[0].n, 0);
   assert.deepEqual(await query('SELECT day::text, devices::text FROM archived_usage_record'), [{ day: dateAgo(365), devices: '1' }]);
   assert.equal(await recordReport(query, boundary), false);
   assert.equal((await call(pingHandler(query), { body: expired })).statusCode, 400);

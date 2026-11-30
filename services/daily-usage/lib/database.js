@@ -27,6 +27,11 @@ export async function recordReport(query, report) {
     ON CONFLICT (day, app_version, version_code, android_api, manufacturer, model)
     DO UPDATE SET devices = daily_usage.devices + 1
     RETURNING devices
+    ), setting_counts AS (
+      INSERT INTO daily_setting_counts (day, setting, choice, devices)
+      SELECT receipt.day, item.key, item.value, 1 FROM receipt
+      CROSS JOIN jsonb_each_text($9::jsonb) item ORDER BY item.key
+      ON CONFLICT (day, setting, choice) DO UPDATE SET devices = daily_setting_counts.devices + 1
     ), traffic_input AS (
       SELECT * FROM jsonb_to_recordset($8::jsonb)
         AS input(day date, id uuid, "appVersion" text, "versionCode" integer, metrics jsonb, caches jsonb)
@@ -64,7 +69,7 @@ export async function recordReport(query, report) {
         duration_ms = daily_requests.duration_ms + EXCLUDED.duration_ms
       RETURNING day
     ) SELECT (SELECT count(*) FROM usage)::int AS inserted`, [report.day, report.pingId, report.appVersion, report.versionCode,
-      report.androidApi, report.manufacturer, report.model, JSON.stringify(report.requestTraffic || [])]);
+      report.androidApi, report.manufacturer, report.model, JSON.stringify(report.requestTraffic || []), JSON.stringify(report.settings ?? {})]);
   return rows[0]?.inserted > 0;
 }
 
@@ -85,6 +90,8 @@ export function cleanReports(query, now = Math.floor(Date.now() / 1000)) {
     DELETE FROM daily_requests WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364 RETURNING day
   ), cache_usage AS (
     DELETE FROM daily_cache_usage WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
+  ), setting_counts AS (
+    DELETE FROM daily_setting_counts WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
   ), follow_usage AS (
     DELETE FROM daily_followed_apps WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
   ), lookup_receipts AS (

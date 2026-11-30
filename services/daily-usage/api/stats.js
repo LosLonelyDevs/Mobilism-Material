@@ -67,11 +67,13 @@ export function createHandler(database = query, token = () => process.env.STATS_
         AND cache NOT IN ('FollowingBackground', 'FollowingManual')
         GROUP BY ${period ? 'cache' : 'day, cache'} ORDER BY cache`, [from, to]) : [];
       let record;
+      const settingsCounts = await database(`SELECT day::text, setting, choice, devices::text FROM daily_setting_counts
+        WHERE day BETWEEN $1::date AND $2::date ORDER BY day, setting, choice`, [from, to]);
       if (params.get('record') === '1') {
         const [best, runnerUp] = await database(usageRecord);
         record = best ? { ...best, previous: runnerUp?.devices ?? null } : null;
       }
-      return respond(res, 200, { from, to, daily, breakdown, record, latestStable: latestStableVersion(releases), trafficAvailable, requestTraffic, cacheUsage });
+      return respond(res, 200, { from, to, daily, breakdown, record, latestStable: latestStableVersion(releases), trafficAvailable, requestTraffic, cacheUsage, settingsCounts });
     } catch { return respond(res, 503, { error: 'Statistics unavailable' }); }
   };
 }

@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS request_receipts (
     PRIMARY KEY (day, ping_id)
 );
 
+CREATE TABLE IF NOT EXISTS daily_setting_counts (
+    day date NOT NULL,
+    setting varchar(24) NOT NULL,
+    choice varchar(32) NOT NULL,
+    devices bigint NOT NULL CHECK (devices > 0),
+    PRIMARY KEY (day, setting, choice)
+);
+
 CREATE TABLE IF NOT EXISTS archived_usage_record (
     singleton boolean PRIMARY KEY CHECK (singleton),
     day date NOT NULL,

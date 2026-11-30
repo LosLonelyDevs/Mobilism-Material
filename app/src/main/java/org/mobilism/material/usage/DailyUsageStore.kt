@@ -10,8 +10,18 @@ import java.time.LocalDate
 import java.util.UUID
 import java.time.ZoneOffset
 import org.mobilism.material.data.RequestTraffic
+import org.mobilism.material.designsystem.MaterialYou
+import org.mobilism.material.designsystem.ThemeCatalog
+import org.mobilism.material.settings.AppearanceState
 
-class DailyUsageStore(context: Context) {
+internal fun preferenceCountsSnapshot(appearance: AppearanceState, developerOptions: Boolean, customCategories: Boolean): JSONObject {
+    val theme = appearance.themeId.takeIf { id -> id == MaterialYou.id || ThemeCatalog.builtIn.any { it.id == id } }
+    return JSONObject().put("theme", theme ?: "custom").put("font", appearance.font.name)
+        .put("developerOptions", developerOptions).put("compactFeed", appearance.compactFeed)
+        .put("reduceMotion", appearance.reduceMotion).put("customCategories", customCategories)
+}
+
+class DailyUsageStore(context: Context, private val clearAppObservations: () -> Unit) {
     private val preferences = context.getSharedPreferences("daily-usage", Context.MODE_PRIVATE)
     private val mutableEnabled = MutableStateFlow(preferences.getBoolean("enabled", true))
     val enabled = mutableEnabled.asStateFlow()
@@ -30,11 +40,11 @@ class DailyUsageStore(context: Context) {
         preferences.edit().putBoolean("enabled", enabled).apply()
         mutableEnabled.value = enabled
         if (!enabled) {
-            (context.applicationContext as org.mobilism.material.MobilismApplication).clearAppObservations()
+            clearAppObservations()
             androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag(DailyUsageSchedule.TAG)
             traffic.clear()
             storage.keys().filter { it.startsWith("report-") }.forEach { key ->
-                runCatching { JSONObject(storage.get(key)!!).apply { remove("requestTraffic") } }
+                runCatching { JSONObject(storage.get(key)!!).apply { remove("requestTraffic"); remove("settings") } }
                     .getOrNull()?.let { storage.put(key, it.toString()) }
             }
         }
@@ -50,12 +60,14 @@ class DailyUsageStore(context: Context) {
 
     internal fun storedReport(day: LocalDate): String? = storage.get("report-$day")
 
-    @Synchronized internal fun report(day: LocalDate): String? {
+    @Synchronized internal fun report(day: LocalDate, settings: () -> JSONObject): String? {
+        if (!enabled.value) return null
         return journal.prepare(day) {
             JSONObject().put("schema", 1).put("day", day.toString()).put("pingId", UUID.randomUUID().toString())
                 .put("appVersion", BuildConfig.VERSION_NAME).put("versionCode", BuildConfig.VERSION_CODE)
                 .put("androidApi", Build.VERSION.SDK_INT).put("manufacturer", Build.MANUFACTURER.take(80))
                 .put("model", Build.MODEL.take(120)).apply {
+                    put("settings", settings())
                     val completed = traffic.closedDays(day)
                     if (completed.length() > 0) put("requestTraffic", completed)
                 }.toString()

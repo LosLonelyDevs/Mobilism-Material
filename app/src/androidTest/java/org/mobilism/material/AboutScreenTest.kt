@@ -151,6 +151,12 @@ class AboutScreenTest {
                     onAbout = { about = true })
             }
         }
+        val summary = compose.activity.getString(R.string.settings_usage_summary)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(summary))
+        val usageLayout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText(summary, useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(usageLayout) }
+        assertEquals(1, usageLayout.single().lineCount)
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("About Mobilism Material"))
         compose.onAllNodesWithText("v${BuildConfig.VERSION_NAME}").assertCountEquals(1)
         val titleLayout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()

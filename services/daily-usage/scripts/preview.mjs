@@ -34,6 +34,10 @@ for (let days = 0; days < 90; days++) {
   const day = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
   await query(`INSERT INTO daily_usage VALUES ($1, $2, $3, 36, 'Google', 'Pixel 9 Pro', $4)`, [day, stable.version, stable.versionCode, 12 + days % 13]);
   await query(`INSERT INTO daily_usage VALUES ($1, '0.1.17', 18, 35, 'Samsung', 'Galaxy S25 Ultra', $2)`, [day, 5 + days % 7]);
+  if (days < 7) await query(`INSERT INTO daily_setting_counts VALUES
+    ($1, 'developerOptions', 'true', $2), ($1, 'developerOptions', 'false', 8),
+    ($1, 'theme', 'tokyo-night', 8), ($1, 'theme', 'custom', $2),
+    ($1, 'font', 'Geist', 8), ($1, 'font', 'Custom', $2), ($1, 'compactFeed', 'false', 8)`, [day, 1 + days % 3]);
 }
 const session = sessionHandler({ database: query, env });
 const dashboardPreview = process.argv.includes('--dashboard');

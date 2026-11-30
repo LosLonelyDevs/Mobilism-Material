@@ -23,6 +23,7 @@ import org.mobilism.material.settings.DeveloperPreferencesStore
 import org.mobilism.material.settings.DiagnosticLogStore
 import org.mobilism.material.messages.*
 import org.mobilism.material.data.AuthState
+import org.mobilism.material.usage.DailyUsageStore
 
 class MobilismApplication : Application(), org.mobilism.material.data.UserAgentPolicyProvider,
     org.mobilism.material.data.RequestTrafficProvider, coil3.SingletonImageLoader.Factory {
@@ -49,7 +50,7 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
             if ((repository.auth.value as? AuthState.SignedIn)?.username == account && messageAlerts.enabled.value &&
                 message.messageId !in messageReads.forAccount(account)) messageNotifications.post(account, message) else false
         }, cancelRead = messageNotifications::cancelRead, policy = messageAlerts.polls) }
-    val dailyUsage by lazy { org.mobilism.material.usage.DailyUsageStore(this) }
+    val dailyUsage: DailyUsageStore by lazy { DailyUsageStore(this, ::clearAppObservations) }
     val contentPreferences by lazy { org.mobilism.material.data.ContentPreferencesStore(this) }
     val developer by lazy { DeveloperPreferencesStore(this) }
     val diagnostics by lazy { DiagnosticLogStore(java.io.File(filesDir, "diagnostics"),
