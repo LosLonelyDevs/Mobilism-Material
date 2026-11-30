@@ -30,13 +30,24 @@ val verifyAppHttp by tasks.registering {
 tasks.named("preBuild") { dependsOn(verifyAppHttp) }
 
 val signingPath = providers.environmentVariable("KEYSTORE_FILE").orNull
-val dailyUsageEndpoint = providers.environmentVariable("DAILY_USAGE_ENDPOINT").orElse(providers.provider {
+fun buildSetting(name: String): String = providers.environmentVariable(name).orElse(providers.provider {
     val localConfig = rootProject.file(".env")
     if (localConfig.isFile) localConfig.useLines { lines ->
-        lines.firstOrNull { it.substringBefore('=').trim() == "DAILY_USAGE_ENDPOINT" }
+        lines.firstOrNull { it.substringBefore('=').trim() == name }
             ?.substringAfter('=')?.trim()?.removeSurrounding("\"")?.removeSurrounding("'").orEmpty()
     } else ""
 }).get().trim()
+val dailyUsageEndpoint = buildSetting("DAILY_USAGE_ENDPOINT")
+
+fun referralLink(name: String, host: String): String {
+    val value = buildSetting(name).ifBlank { "https://$host/" }
+    val uri = runCatching { URI(value) }.getOrNull()
+    require(uri != null && uri.scheme?.lowercase() in setOf("http", "https") &&
+        uri.host?.lowercase() in setOf(host, "www.$host") && uri.userInfo == null && uri.port == -1) {
+        "$name must be a link to $host"
+    }
+    return "https:" + value.substringAfter(':')
+}
 if (dailyUsageEndpoint.isNotEmpty()) {
     val endpoint = URI(dailyUsageEndpoint)
     require(endpoint.scheme == "https" && !endpoint.host.isNullOrBlank() && endpoint.userInfo == null &&
@@ -62,6 +73,8 @@ android {
         targetSdk = 36
         versionCode = 29
         versionName = "0.1.28"
+        buildConfigField("String", "TORBOX_REFERRAL_LINK", referralLink("TORBOX_REFERRAL_LINK", "torbox.app").buildConfigString())
+        buildConfigField("String", "REAL_DEBRID_REFERRAL_LINK", referralLink("REAL_DEBRID_REFERRAL_LINK", "real-debrid.com").buildConfigString())
         val encodedEndpoint = Base64.getEncoder().encodeToString(dailyUsageEndpoint.toByteArray(Charsets.UTF_8))
         buildConfigField("String", "DAILY_USAGE_ENDPOINT",
             "new String(java.util.Base64.getDecoder().decode(${encodedEndpoint.buildConfigString()}), java.nio.charset.StandardCharsets.UTF_8)")

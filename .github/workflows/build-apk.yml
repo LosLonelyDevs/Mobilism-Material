@@ -57,6 +57,8 @@ jobs:
       - name: Build
         env:
           DAILY_USAGE_ENDPOINT: ${{ vars.DAILY_USAGE_ENDPOINT }}
+          TORBOX_REFERRAL_LINK: ${{ vars.TORBOX_REFERRAL_LINK }}
+          REAL_DEBRID_REFERRAL_LINK: ${{ vars.REAL_DEBRID_REFERRAL_LINK }}
           BUILD_TYPE: ${{ inputs.build_type }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

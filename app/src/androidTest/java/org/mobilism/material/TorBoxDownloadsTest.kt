@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.atomic.AtomicInteger
@@ -104,6 +105,14 @@ class TorBoxDownloadsTest {
             }
         }
         instrumentation.addMonitor(monitor)
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("premiumScreenshots") != "true") return
+            compose.waitForIdle()
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(compose.activity.getExternalFilesDir(null), "$name.png").outputStream().use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
         try {
             var showRow by mutableStateOf(false)
             compose.setContent { MobilismTheme(reduceMotion = true) {
@@ -113,9 +122,35 @@ class TorBoxDownloadsTest {
             } }
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Premium"))
             compose.onNodeWithText("Premium").performClick()
+            compose.onNodeWithContentDescription("Log in (Mobilism Premium)").assertIsDisplayed()
+            capture("premium-providers")
+            for ((service, expected) in listOf(
+                DebridProvider.Mobilism to "https://mblservices.org/amember/signup",
+                DebridProvider.MegaDebrid to "https://www.mega-debrid.eu/",
+                DebridProvider.RealDebrid to BuildConfig.REAL_DEBRID_REFERRAL_LINK,
+                DebridProvider.TorBox to BuildConfig.TORBOX_REFERRAL_LINK,
+            )) {
+                val add = hasContentDescription((if (service.usesApiKey) "Add API key" else "Log in") + " (${service.label})")
+                val get = hasContentDescription("Get Premium (${service.label})")
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(add)
+                compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+                val left = compose.onNode(add).fetchSemanticsNode().boundsInRoot
+                val right = compose.onNode(get).fetchSemanticsNode().boundsInRoot
+                assertEquals(left.center.y, right.center.y, 1f)
+                assertTrue(left.right <= right.left)
+                compose.onNode(get).performClick()
+                assertTrue(opened.getAndSet(null)?.dataString == expected)
+            }
+            compose.onNodeWithContentDescription("Add API key (TorBox)").performClick()
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("TorBox API key"))
+            val field = compose.onNodeWithText("TorBox API key").fetchSemanticsNode().boundsInRoot
+            val verify = compose.onNodeWithContentDescription("Verify and save")
+            verify.assertIsNotEnabled()
+            val icon = verify.fetchSemanticsNode().boundsInRoot
+            assertTrue(field.right <= icon.left && icon.center.y in field.top..field.bottom)
+            capture("premium-api-key")
             compose.onNodeWithText("TorBox API key").performTextInput(key)
-            compose.onNode(hasText("Verify and save") and isEnabled()).performScrollTo().performClick()
+            verify.assertIsEnabled().performScrollTo().performClick()
             compose.waitUntil(15_000) { repo.state.value.supporting(source).isNotEmpty() }
             val stored = context.getSharedPreferences("material-debrid-keys", 0).getString("TorBox", "").orEmpty()
             assertTrue(stored.isNotEmpty() && !stored.contains(key))

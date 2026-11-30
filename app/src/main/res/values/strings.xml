@@ -328,7 +328,14 @@
     <string name="settings_version">v%1$s</string>
     <string name="settings_hide_adult">Hide 18+ content</string>
     <string name="settings_hide_adult_summary">Hide adult releases while browsing.</string>
-    <string name="premium_support_summary">Checkmarks show Premium support.</string>
+    <string name="premium_login">Log in</string>
+    <string name="premium_mobilism_description">Downloads from Mobilism’s supported hosts.</string>
+    <string name="premium_megadebrid_description">Unlocks file hosts with your MegaDebrid login.</string>
+    <string name="premium_realdebrid_description">Turns supported links into direct downloads.</string>
+    <string name="premium_torbox_description">Prepares cloud downloads you can resume later.</string>
+    <string name="premium_add_key">Add API key</string>
+    <string name="premium_get">Get Premium</string>
+    <string name="premium_provider_action">%1$s (%2$s)</string>
     <string name="premium_update_error">The account could not be updated. Please try again.</string>
     <string name="premium_verified">Account verified</string>
     <string name="premium_needs_verification">Account needs verification</string>
@@ -338,7 +345,6 @@
     <string name="premium_mobilism_password">Mobilism Premium password</string>
     <string name="premium_password">%1$s password</string>
     <string name="premium_sign_in">Sign in to %1$s</string>
-    <string name="premium_no_key">No key saved</string>
     <string name="premium_api_key">%1$s API key</string>
     <string name="premium_key_hint">Enter your API key</string>
     <string name="premium_verify_save">Verify and save</string>

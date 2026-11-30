@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,11 +17,18 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -38,7 +46,9 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import org.mobilism.material.designsystem.AppSurface
 import androidx.compose.material3.Text
@@ -51,23 +61,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.mobilism.material.R
+import org.mobilism.material.BuildConfig
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
@@ -162,7 +175,6 @@ private fun PremiumSettingsScreen(state: DebridState, repository: DebridReposito
     }) { insets ->
         SettingsList(Modifier.padding(insets)) {
             item { SettingsSectionLabel(stringResource(R.string.premium_accounts)) }
-            item { SettingsSubtitle(stringResource(R.string.premium_support_summary), Modifier.padding(horizontal = 16.dp)) }
             items(Alphabetical.sorted(state.accounts) { it.provider.label }
                 .sortedBy { it.provider != DebridProvider.Mobilism }, key = { it.provider }) { account ->
                 DebridAccountCard(account, repository, state, preferredHosts)
@@ -174,16 +186,16 @@ private fun PremiumSettingsScreen(state: DebridState, repository: DebridReposito
 @Composable
 private fun DebridAccountCard(account: DebridAccount, repository: DebridRepository, debrid: DebridState, preferredHosts: Set<String>) {
     val resources = LocalResources.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val theme = LocalAppTheme.current
-    var key by remember(account.provider) { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val username = remember { TextFieldState() }
+    val credential = remember { TextFieldState() }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<ScreenError?>(null) }
-    var signingInAgain by remember(account.provider) { mutableStateOf(false) }
+    var editing by rememberSaveable(account.provider, account.configured) { mutableStateOf(false) }
     val busy = working || account.busy
     fun perform(block: suspend () -> Unit) {
         if (busy) return
@@ -199,7 +211,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
             finally { working = false }
         }
     }
-    AppSurface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    AppSurface(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (account.configured) Icon(
@@ -209,61 +221,98 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
                     modifier = Modifier.padding(end = 12.dp).size(24.dp),
                 )
                 Box(Modifier.weight(1f)) {
-                    SettingsTitle(account.provider.label)
+                    SettingsTitle(account.provider.label, style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    ))
                 }
             }
-            if (!account.configured || signingInAgain) {
-              if (!account.provider.usesApiKey) {
+            if (!account.configured && !editing) {
+                SettingsSubtitle(stringResource(when (account.provider) {
+                    DebridProvider.Mobilism -> R.string.premium_mobilism_description
+                    DebridProvider.MegaDebrid -> R.string.premium_megadebrid_description
+                    DebridProvider.RealDebrid -> R.string.premium_realdebrid_description
+                    DebridProvider.TorBox -> R.string.premium_torbox_description
+                }))
+                val connect = stringResource(if (account.provider.usesApiKey) R.string.premium_add_key else R.string.premium_login)
+                val purchase = stringResource(R.string.premium_get)
+                val connectLabel = stringResource(R.string.premium_provider_action, connect, account.provider.label)
+                val purchaseLabel = stringResource(R.string.premium_provider_action, purchase, account.provider.label)
+                val labelStyle = MaterialTheme.typography.labelMedium
+                val buttonHeight = with(LocalDensity.current) { maxOf(36.dp, labelStyle.lineHeight.toDp() * 2 + 4.dp) }
+                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val actionModifier = Modifier.weight(1f).minimumInteractiveComponentSize().heightIn(max = buttonHeight)
+                    val actionPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ExpressiveButton({ editing = true; error = null },
+                        actionModifier.semantics { contentDescription = connectLabel }, enabled = !busy, compact = true,
+                        minHeight = 36.dp, contentPadding = actionPadding,
+                    ) { Text(connect, style = labelStyle) }
+                    ExpressiveButton({
+                        val url = when (account.provider) {
+                            DebridProvider.Mobilism -> "https://mblservices.org/amember/signup"
+                            DebridProvider.MegaDebrid -> "https://www.mega-debrid.eu/"
+                            DebridProvider.RealDebrid -> BuildConfig.REAL_DEBRID_REFERRAL_LINK
+                            DebridProvider.TorBox -> BuildConfig.TORBOX_REFERRAL_LINK
+                        }
+                        if (!openForumBrowser(context, url)) error = ScreenError(resources.getString(R.string.updates_no_browser))
+                    }, actionModifier.semantics { contentDescription = purchaseLabel }, compact = true,
+                        minHeight = 36.dp, contentPadding = actionPadding,
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                    ) { Text(purchase, style = labelStyle) }
+                }
+            } else if (editing) {
                 val mobilism = account.provider == DebridProvider.Mobilism
                 val service = if (mobilism) stringResource(R.string.mobilism_name) else account.provider.label
-                SettingsSubtitle(if (mobilism) stringResource(R.string.premium_mobilism_summary)
-                    else stringResource(R.string.premium_other_summary))
-                OutlinedTextField(
-                    value = username, onValueChange = { if (it.length <= 256) username = it },
-                    label = { Text(stringResource(R.string.premium_username, service)) }, singleLine = true, enabled = !busy,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
-                    shape = MaterialTheme.shapes.large,
-                )
-                OutlinedTextField(
-                    value = password, onValueChange = { if (it.length <= 4096) password = it },
-                    label = { Text(if (mobilism) stringResource(R.string.premium_mobilism_password) else stringResource(R.string.premium_password, service)) }, singleLine = true, enabled = !busy,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-                    shape = MaterialTheme.shapes.large,
-                )
-                ExpressiveButton(
-                    onClick = { perform {
-                        if (mobilism) repository.connectMobilism(username, password)
-                        else repository.connectMegaDebrid(username, password)
-                        username = ""
-                        password = ""
-                        signingInAgain = false
-                    } },
-                    enabled = username.isNotBlank() && password.isNotEmpty() && !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.premium_sign_in, account.provider.label)) }
-              } else {
-              Text(stringResource(R.string.premium_no_key), color = MaterialTheme.colorScheme.onSurfaceVariant)
-              OutlinedTextField(
-                value = key, onValueChange = { if (it.length <= 4096) key = it },
-                label = { Text(stringResource(R.string.premium_api_key, account.provider.label)) },
-                placeholder = { Text(stringResource(R.string.premium_key_hint)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-            )
-              ExpressiveButton(
-                onClick = { perform { repository.saveKey(account.provider, key); key = "" } },
-                enabled = key.isNotBlank() && !busy,
-                modifier = Modifier.fillMaxWidth(),
-              ) { Text(stringResource(R.string.premium_verify_save)) }
-              }
+                val usesKey = account.provider.usesApiKey
+                val fieldStyle = MaterialTheme.typography.bodyMedium
+                val fieldHeight = with(LocalDensity.current) { maxOf(48.dp, fieldStyle.lineHeight.toDp() + 24.dp) }
+                val fieldPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                if (!usesKey) {
+                    SettingsSubtitle(stringResource(if (mobilism) R.string.premium_mobilism_summary else R.string.premium_other_summary))
+                    OutlinedTextField(
+                        state = username, inputTransformation = InputTransformation.maxLength(256),
+                        label = { Text(stringResource(R.string.premium_username, service)) },
+                        lineLimits = TextFieldLineLimits.SingleLine, enabled = !busy, textStyle = fieldStyle, contentPadding = fieldPadding,
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = fieldHeight).semantics { contentType = ContentType.Username },
+                        shape = MaterialTheme.shapes.large,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedSecureTextField(
+                        state = credential, inputTransformation = InputTransformation.maxLength(4096),
+                        label = { Text(when {
+                            usesKey -> stringResource(R.string.premium_api_key, service)
+                            mobilism -> stringResource(R.string.premium_mobilism_password)
+                            else -> stringResource(R.string.premium_password, service)
+                        }) },
+                        placeholder = if (usesKey) {{ Text(stringResource(R.string.premium_key_hint)) }} else null,
+                        enabled = !busy, textObfuscationMode = TextObfuscationMode.Hidden,
+                        textStyle = fieldStyle, contentPadding = fieldPadding,
+                        modifier = Modifier.weight(1f).heightIn(max = fieldHeight).semantics { if (!usesKey) contentType = ContentType.Password },
+                        shape = MaterialTheme.shapes.large,
+                    )
+                    FilledTonalIconButton(onClick = { perform {
+                        when {
+                            usesKey -> repository.saveKey(account.provider, credential.text.toString())
+                            mobilism -> repository.connectMobilism(username.text.toString(), credential.text.toString())
+                            else -> repository.connectMegaDebrid(username.text.toString(), credential.text.toString())
+                        }
+                        credential.clearText()
+                        username.clearText()
+                        editing = false
+                    } }, modifier = Modifier.size(40.dp),
+                        enabled = !busy && (if (usesKey) credential.text.isNotBlank() else username.text.isNotBlank() && credential.text.isNotEmpty()),
+                    ) {
+                        Icon(Icons.Outlined.Check, if (usesKey) stringResource(R.string.premium_verify_save)
+                            else stringResource(R.string.premium_sign_in, account.provider.label))
+                    }
+                }
             }
-            if (account.configured && !account.validated && account.provider == DebridProvider.MegaDebrid && !signingInAgain) {
-                ExpressiveButton({ signingInAgain = true }, enabled = !busy) { Text(stringResource(R.string.premium_sign_in_again)) }
+            if (account.configured && !account.validated && account.provider == DebridProvider.MegaDebrid && !editing) {
+                ExpressiveButton({ editing = true }, enabled = !busy, compact = true, minHeight = 40.dp) {
+                    Text(stringResource(R.string.premium_sign_in_again), style = MaterialTheme.typography.labelMedium)
+                }
             }
             if (account.configured) Row(
                 Modifier.fillMaxWidth(),
@@ -272,7 +321,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
             ) {
                 FilledTonalIconButton(
                     onClick = { perform { repository.refresh(account.provider) } },
-                    modifier = Modifier.size(48.dp), enabled = !busy,
+                    modifier = Modifier.size(40.dp), enabled = !busy,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -282,8 +331,8 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
                 }
                 DebridHostMenu(account, debrid, preferredHosts, Modifier.weight(1f))
                 FilledTonalIconButton(
-                    onClick = { perform { repository.removeKey(account.provider); key = "" } },
-                    modifier = Modifier.size(48.dp), enabled = !busy,
+                    onClick = { perform { repository.removeKey(account.provider); credential.clearText(); username.clearText(); editing = false } },
+                    modifier = Modifier.size(40.dp), enabled = !busy,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,8 +366,8 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
         ExpressiveButton(
             { expanded = !expanded },
             Modifier.fillMaxWidth().semantics { stateDescription = expansionLabel },
-            compact = true,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            compact = true, minHeight = 40.dp,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

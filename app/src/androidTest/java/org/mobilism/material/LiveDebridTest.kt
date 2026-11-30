@@ -70,25 +70,32 @@ class LiveDebridTest {
                 compose.waitUntil(30_000) { exists(hasContentDescription("Open navigation drawer")) }
                 compose.onNodeWithContentDescription("Open navigation drawer").performClick()
                 compose.onNodeWithText("Settings", useUnmergedTree = false).performClick()
+                scrollTo("Premium")
+                compose.onNodeWithText("Premium").performClick()
+                val action = if (provider.usesApiKey) "Add API key" else "Log in"
+                val connect = hasContentDescription("$action (${provider.label})")
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(connect)
+                compose.onNode(connect).performClick()
                 if (provider == DebridProvider.RealDebrid) {
                     scrollTo("Real-Debrid API key")
                     compose.onNodeWithText("Real-Debrid API key").performTextInput(credentials.getString("realToken"))
-                    compose.onNodeWithText("Verify and save").performScrollTo().performClick()
+                    compose.onNodeWithContentDescription("Verify and save").performScrollTo().performClick()
                 } else if (provider == DebridProvider.MegaDebrid) {
                     scrollTo("MegaDebrid username")
                     compose.onNodeWithText("MegaDebrid username").performTextInput(credentials.getString("megaUsername"))
                     compose.onNodeWithText("MegaDebrid password").performScrollTo().performTextInput(credentials.getString("megaPassword"))
-                    compose.onNodeWithText("Sign in to MegaDebrid").performScrollTo().performClick()
+                    compose.onNodeWithContentDescription("Sign in to MegaDebrid").performScrollTo().performClick()
                 } else {
                     scrollTo("Mobilism username")
                     compose.onNodeWithText("Mobilism username").performTextInput(credentials.getString("mobilismUsername"))
                     compose.onNodeWithText("Mobilism Premium password").performScrollTo().performTextInput(credentials.getString("mobilismPassword"))
-                    compose.onNodeWithText("Sign in to Mobilism Premium").performScrollTo().performClick()
+                    compose.onNodeWithContentDescription("Sign in to Mobilism Premium").performScrollTo().performClick()
                 }
                 compose.waitUntil(75_000) {
                     app.debrid.state.value.accounts.single { it.provider == provider }.let { it.validated && it.hostsVerified && !it.busy }
                 }
                 assertEquals(listOf(provider), app.debrid.state.value.supporting(credentials.getString("sourceUrl")).map { it.provider })
+                compose.onNodeWithContentDescription("Back").performClick()
                 compose.onNodeWithContentDescription("Back").performClick()
                 opened.set(null)
                 scenario.onActivity { activity ->

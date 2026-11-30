@@ -86,10 +86,17 @@ class PremiumSettingsTest {
     }
 
     @Test fun mobilismSignInRendersVerifiesPersistsEncryptedAndRemoves() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = java.util.UUID.randomUUID().toString()
+        val context = object : ContextWrapper(base) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) = base.getSharedPreferences(prefix + name, mode)
+        }
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
-            val body = if (request.url.host == "forum.mobilism.org") {
+            val body = if (request.url.encodedPath.endsWith("/auth/login")) {
+                """{"access_token":"fixture-token"}"""
+            } else if (request.url.host == "forum.mobilism.org") {
                 """<supported-filehosts><host url="send.now"/></supported-filehosts>"""
             } else {
                 assertEquals("mblservices.org", request.url.host)
@@ -101,8 +108,8 @@ class PremiumSettingsTest {
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(body.toResponseBody()).build()
         }.build()
+        DefaultMobilismRepository(context, client = client).signIn("ForumUser", "fixture")
         val repository = DebridRepository(context, client)
-        repository.removeKey(DebridProvider.Mobilism)
         try {
             compose.setContent { MobilismTheme(reduceMotion = true) {
                 val state by repository.state.collectAsState()
@@ -110,10 +117,11 @@ class PremiumSettingsTest {
             } }
             scrollTo("Premium")
             compose.onNodeWithText("Premium").performClick()
+            compose.onNodeWithContentDescription("Log in (Mobilism Premium)").performClick()
             scrollTo("Mobilism username")
             compose.onNodeWithText("Mobilism username").performTextInput("sample-user")
             compose.onNodeWithText("Mobilism Premium password").performScrollTo().performTextInput("sample-password")
-            compose.onNodeWithText("Sign in to Mobilism Premium").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Sign in to Mobilism Premium").performScrollTo().performClick()
             compose.waitUntil(15_000) { repository.state.value.supporting("https://send.now/file").isNotEmpty() }
             scrollTo("1 Mobilism host")
             compose.onNodeWithContentDescription("Account verified").assertExists()
@@ -173,10 +181,7 @@ class PremiumSettingsTest {
         } }
         scrollTo("Premium")
         compose.onNodeWithText("Premium").performClick()
-        val subtitleLayouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNodeWithText("Checkmarks show Premium support.")
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(subtitleLayouts) }
-        assertEquals(1, subtitleLayouts.single().lineCount)
+        compose.onNodeWithText("Checkmarks show Premium support.").assertDoesNotExist()
         scrollTo("2 Mobilism hosts")
         val label = compose.onNodeWithText("2 Mobilism hosts")
         val bounds = label.fetchSemanticsNode().boundsInRoot
