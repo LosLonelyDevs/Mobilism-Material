@@ -12,6 +12,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import kotlinx.coroutines.runBlocking
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -224,6 +225,35 @@ class PremiumSettingsTest {
         compose.onNodeWithText("Apply filters").performClick()
         compose.waitUntil(5_000) { selected != null }
         assertEquals(setOf(20L), selected)
+    }
+
+    @Test fun torBoxCatalogCountsSitesScrollsFindsAliasesAndDismissesOutside() {
+        val hosts = (1..156).map { SupportedHost("site$it.example", "Site %03d".format(java.util.Locale.ROOT, it)) } +
+            SupportedHost("alias.example", "Site 156")
+        val state = DebridState(listOf(DebridAccount(DebridProvider.TorBox, configured = true, validated = true,
+            hostsVerified = true, hosts = hosts)))
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            SettingsScreen(state, DebridRepository(compose.activity), {}, {}, {})
+        } }
+        scrollTo("Premium")
+        compose.onNodeWithText("Premium").performClick()
+        val button = compose.onNodeWithText("156 TorBox sites")
+        button.performClick()
+        val dialogList = compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(isDialog()))
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Site 001").fetchSemanticsNodes().isNotEmpty() }
+        dialogList.performScrollToIndex(155)
+        compose.onNodeWithText("Site 156").assertIsDisplayed()
+        compose.onNodeWithText("TorBox file hosts and streaming sites").assertIsDisplayed()
+        // Tap the actual window gutter beside the list, where a full-width dialog used to swallow touches.
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.click(4, device.displayHeight / 2)
+        compose.waitUntil(3_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        button.performClick()
+        compose.onNodeWithText("Find a site or domain").performTextInput("alias.example")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Site 156").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Site 001").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
     }
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))

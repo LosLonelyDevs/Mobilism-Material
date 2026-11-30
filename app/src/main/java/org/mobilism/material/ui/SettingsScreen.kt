@@ -3,6 +3,12 @@ package org.mobilism.material.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +35,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -75,7 +83,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +92,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
+import org.mobilism.material.data.SupportedHost
+import org.mobilism.material.designsystem.AppSearchField
 import org.mobilism.material.data.DebridAccount
 import org.mobilism.material.data.Alphabetical
 import org.mobilism.material.data.DebridProvider
@@ -351,11 +363,9 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferredHosts: Set<String>, modifier: Modifier = Modifier) {
-    val hosts = HostOrder.sorted(account.hosts, preferredHosts, debrid, { it.domain }) { it.name }
-        .distinctBy { it.name.lowercase(java.util.Locale.ROOT) }
-    val catalog = if (account.provider == DebridProvider.TorBox) account.provider.label else stringResource(R.string.mobilism_name)
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val menuWidth = (windowWidth - 24.dp).coerceIn(0.dp, 560.dp)
+    val count = remember(account.hosts) { account.hostNames.size }
+    val torBox = account.provider == DebridProvider.TorBox
+    val catalog = stringResource(R.string.mobilism_name)
     var expanded by remember(account.provider) { mutableStateOf(false) }
     val rotation by animateFloatAsState(
         if (expanded) 180f else 0f,
@@ -373,8 +383,9 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         ) {
-            val count = hosts.size
-            Text(pluralStringResource(R.plurals.premium_mobilism_hosts, count, count, catalog), Modifier.weight(1f, fill = false),
+            val countLabel = if (torBox) pluralStringResource(R.plurals.premium_torbox_sites, count, count)
+                else pluralStringResource(R.plurals.premium_mobilism_hosts, count, count, catalog)
+            Text(countLabel, Modifier.weight(1f, fill = false),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Outlined.ExpandMore, null, Modifier.padding(start = 4.dp).size(20.dp).rotate(rotation))
         }
@@ -382,30 +393,59 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
             onDismissRequest = { expanded = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            AppSurface(
-                Modifier.width(menuWidth).heightIn(max = 360.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ) {
-                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
-                    item { Text(
-                        stringResource(R.string.premium_supported_hosts, catalog), Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                    ) }
-                    if (hosts.isEmpty()) item { Text(
-                        stringResource(if (account.busy) R.string.premium_loading_hosts else R.string.premium_hosts_empty),
-                        Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    ) }
-                    items(hosts, key = { it.domain }) { host ->
-                        val name = host.name
-                        val domains = account.hosts.filter { it.name.equals(name, ignoreCase = true) }.map { it.domain }
-                        RoundedMenuItem(
-                            label = name, onClick = { expanded = false }, accent = MaterialTheme.colorScheme.primary,
-                            supportLabel = debrid.accounts.filter { other ->
-                                other.configured && other.hosts.any { it.domain in domains }
-                            }.map { it.provider.label }.takeIf { it.isNotEmpty() }?.joinToString(" · "),
-                            singleLine = true,
-                        )
+            HostCatalogDialog(account, debrid, preferredHosts,
+                title = if (torBox) stringResource(R.string.premium_torbox_catalog)
+                    else stringResource(R.string.premium_supported_hosts, catalog),
+                onDismiss = { expanded = false })
+        }
+    }
+}
+
+@Composable
+private fun HostCatalogDialog(account: DebridAccount, debrid: DebridState, preferredHosts: Set<String>,
+    title: String, onDismiss: () -> Unit) {
+    val sites by produceState<List<List<SupportedHost>>?>(null, account.hosts, debrid, preferredHosts) {
+        value = withContext(Dispatchers.Default) {
+            HostOrder.sorted(account.hosts, preferredHosts, debrid, { it.domain }) { it.name }
+                .groupBy { it.name.lowercase(java.util.Locale.ROOT) }.values.toList()
+        }
+    }
+    val providerDomains = remember(debrid.accounts) {
+        debrid.accounts.filter { it.configured }.associate { it.provider.label to it.hosts.map { host -> host.domain }.toSet() }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = remember(sites, query) {
+        val term = query.trim()
+        sites.orEmpty().filter { aliases -> aliases.first().name.contains(term, ignoreCase = true) ||
+            aliases.any { it.domain.contains(term, ignoreCase = true) } }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Spacer(Modifier.matchParentSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } })
+        AppSurface(Modifier.width((maxWidth - 32.dp).coerceIn(0.dp, 560.dp)).height(minOf(540.dp, maxHeight * 0.85f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Column {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    AppIconButton(Icons.Outlined.Close, stringResource(R.string.forum_comment_close), onDismiss)
+                }
+                AppSearchField(query, { query = it }, stringResource(R.string.premium_search_sites),
+                    searchIcon = Icons.Outlined.Search, modifier = Modifier.padding(horizontal = 12.dp))
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+                    if (matches.isEmpty()) item {
+                        val message = when {
+                            sites == null || (account.busy && account.hosts.isEmpty()) -> R.string.premium_loading_hosts
+                            account.hosts.isEmpty() -> R.string.premium_hosts_empty
+                            else -> R.string.premium_no_matching_sites
+                        }
+                        Text(stringResource(message), Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                    items(matches, key = { it.first().domain }) { aliases ->
+                        val providers = providerDomains.filterValues { domains -> aliases.any { it.domain in domains } }.keys
+                        RoundedMenuItem(label = aliases.first().name, onClick = onDismiss, accent = MaterialTheme.colorScheme.primary,
+                            supportLabel = providers.takeIf { it.isNotEmpty() }?.joinToString(" · "), singleLine = true)
                     }
                 }
             }

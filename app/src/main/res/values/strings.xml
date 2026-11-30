@@ -353,6 +353,13 @@
     <string name="premium_remove">Remove account</string>
     <string name="premium_checking">Checking account and hosts…</string>
     <string name="premium_supported_hosts">Supported %1$s hosts</string>
+    <string name="premium_torbox_catalog">TorBox file hosts and streaming sites</string>
+    <string name="premium_search_sites">Find a site or domain</string>
+    <string name="premium_no_matching_sites">No matching sites.</string>
+    <plurals name="premium_torbox_sites">
+        <item quantity="one">%1$d TorBox site</item>
+        <item quantity="other">%1$d TorBox sites</item>
+    </plurals>
     <string name="premium_loading_hosts">Loading hosts…</string>
     <string name="premium_hosts_empty">No matching hosts. Try Refresh hosts.</string>
     <plurals name="premium_mobilism_hosts">

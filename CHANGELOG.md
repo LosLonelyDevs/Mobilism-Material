@@ -3,10 +3,10 @@
 ## Unreleased
 
 - Filter installed apps by type or tracking, and followed apps by updates.
-- Compare versions and adjust update checks inline.
+- Compare versions and adjust update checks.
 - Download notifications show transferred sizes.
 - Anonymous usage counts appearance and feature settings.
-- Get Premium from provider settings. Resume TorBox downloads.
+- Search Premium sites, get Premium, and resume TorBox downloads.
 
 ## 0.1.28
 
