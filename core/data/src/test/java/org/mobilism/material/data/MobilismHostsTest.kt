@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MobilismHostsTest {
+    @Test fun eachProviderDisplaysOnlySupportedPostingHostsAndCountsMobilismEntries() {
+        val supported = listOf(
+            SupportedHost("rapidgator.net", "RG"), SupportedHost("rg.to", "Alias"),
+            SupportedHost("send.now", "Send"), SupportedHost("sendit.cloud", "Send"),
+            SupportedHost("katfile.cloud", "KatFile"), SupportedHost("filedot.sc", "Filedot"),
+            SupportedHost("youtube.com", "Streaming site"), SupportedHost("fake-rg.to", "Rapidgator"),
+        )
+        for (provider in DebridProvider.entries) {
+            val account = DebridAccount(provider, hosts = supported)
+            assertEquals(listOf("Filedot", "KatFile", "Rapidgator", "Send.now", "Sendit.cloud"), account.hostNames)
+            assertEquals(supported.take(6).map { it.domain }, account.postingHosts.map { it.domain })
+        }
+        assertEquals(14, MobilismHosts.postingDomains.values.distinct().size)
+        assertTrue(MobilismHosts.debridDomains.containsAll(MobilismHosts.postingDomains.keys))
+    }
+
     @Test fun bundledDirectoryContainsValidUniqueDomainsAndAliases() {
         val domains = MobilismHosts.domains
         assertTrue(domains.isNotEmpty())

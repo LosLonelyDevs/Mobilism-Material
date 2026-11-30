@@ -36,8 +36,11 @@ data class DebridAccount(
     val hostsVerified: Boolean = false,
     val forumOwner: String? = null,
 ) {
+    val postingHosts: List<SupportedHost> by lazy {
+        hosts.mapNotNull { host -> MobilismHosts.postingDomains[host.domain]?.let { SupportedHost(host.domain, it) } }
+    }
     val hostNames: List<String>
-        get() = Alphabetical.sorted(hosts.map { it.name }.distinctBy { it.lowercase(java.util.Locale.ROOT) }) { it }
+        get() = Alphabetical.sorted(postingHosts.map { it.name }.distinct()) { it }
 }
 
 data class DebridState(val accounts: List<DebridAccount> = DebridProvider.entries.map { DebridAccount(it) },
@@ -86,12 +89,12 @@ object HostMatcher {
             matches(url, "1fichier.com") -> "1fichier"
             matches(url, "upfilesgo.com") || matches(url, "upfiles.com") -> "UpFiles"
             matches(url, "uploadrar.com") || matches(url, "uploadrar.net") -> "Uploadrar"
-            matches(url, "filedot.to") || matches(url, "filedot.pw") -> "Filedot"
+            matches(url, "filedot.to") || matches(url, "filedot.pw") || matches(url, "filedot.sc") -> "Filedot"
             matches(url, "zincdrive.com") || matches(url, "zdrive.to") -> "ZincDrive"
             matches(url, "devuploads.com") -> "DevUploads"
             matches(url, "send.now") -> "Send.now"
             matches(url, "sendit.cloud") -> "Sendit.cloud"
-            matches(url, "katfile.com") -> "KatFile"
+            matches(url, "katfile.com") || matches(url, "katfile.cloud") -> "KatFile"
             matches(url, "send.cm") -> "Send"
             matches(url, "uploady.io") -> "Uploady"
             else -> host
@@ -296,7 +299,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 requireEnabled()
                 requireForumUser(owner)
                 val hosts = Alphabetical.sorted(if (provider == DebridProvider.Mobilism || provider == DebridProvider.TorBox) providerHosts
-                    else MobilismHosts.shortlist(MobilismHosts.domains, providerHosts)) { it.name }
+                    else MobilismHosts.shortlist(MobilismHosts.debridDomains, providerHosts)) { it.name }
                 // A blocked public catalog can reuse the first result, so a refresh alone cannot renew its age.
                 val catalogAt = if (provider == DebridProvider.Mobilism) checkNotNull(mobilismCatalogStartedAt)
                     else System.currentTimeMillis()

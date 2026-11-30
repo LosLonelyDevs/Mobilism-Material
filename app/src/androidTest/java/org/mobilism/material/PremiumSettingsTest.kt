@@ -227,9 +227,11 @@ class PremiumSettingsTest {
         assertEquals(setOf(20L), selected)
     }
 
-    @Test fun torBoxCatalogCountsSitesScrollsFindsAliasesAndDismissesOutside() {
-        val hosts = (1..156).map { SupportedHost("site$it.example", "Site %03d".format(java.util.Locale.ROOT, it)) } +
-            SupportedHost("alias.example", "Site 156")
+    @Test fun torBoxShowsOnlyMobilismHostsScrollsFindsAliasesAndDismissesOutside() {
+        val hosts = listOf("10drives.com", "cloudfam.io", "devuploads.com", "filedot.sc", "katfile.cloud",
+            "rapidgator.net", "rg.to", "send.now", "sendit.cloud", "up-4ever.net", "upfilesgo.com",
+            "uploadrar.com", "vikingfile.com", "zincdrive.com", "zdrive.to", "zipyshare.com", "youtube.com")
+            .map { SupportedHost(it, it) }
         val state = DebridState(listOf(DebridAccount(DebridProvider.TorBox, configured = true, validated = true,
             hostsVerified = true, hosts = hosts)))
         compose.setContent { MobilismTheme(reduceMotion = true) {
@@ -237,21 +239,21 @@ class PremiumSettingsTest {
         } }
         scrollTo("Premium")
         compose.onNodeWithText("Premium").performClick()
-        val button = compose.onNodeWithText("156 TorBox sites")
+        val button = compose.onNodeWithText("14 Mobilism hosts")
         button.performClick()
         val dialogList = compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(isDialog()))
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Site 001").fetchSemanticsNodes().isNotEmpty() }
-        dialogList.performScrollToIndex(155)
-        compose.onNodeWithText("Site 156").assertIsDisplayed()
-        compose.onNodeWithText("TorBox file hosts and streaming sites").assertIsDisplayed()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("10drives.com").fetchSemanticsNodes().isNotEmpty() }
+        dialogList.performScrollToIndex(13)
+        compose.onNodeWithText("zipyshare.com").assertIsDisplayed()
+        compose.onNodeWithText("Supported Mobilism hosts").assertIsDisplayed()
         // Tap the actual window gutter beside the list, where a full-width dialog used to swallow touches.
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.click(4, device.displayHeight / 2)
         compose.waitUntil(3_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         button.performClick()
-        compose.onNodeWithText("Find a site or domain").performTextInput("alias.example")
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Site 156").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Site 001").assertDoesNotExist()
+        compose.onNodeWithText("Find a site or domain").performTextInput("rg.to")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Rapidgator").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("10drives.com").assertDoesNotExist()
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
     }

@@ -364,7 +364,6 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
 @Composable
 private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferredHosts: Set<String>, modifier: Modifier = Modifier) {
     val count = remember(account.hosts) { account.hostNames.size }
-    val torBox = account.provider == DebridProvider.TorBox
     val catalog = stringResource(R.string.mobilism_name)
     var expanded by remember(account.provider) { mutableStateOf(false) }
     val rotation by animateFloatAsState(
@@ -383,8 +382,7 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         ) {
-            val countLabel = if (torBox) pluralStringResource(R.plurals.premium_torbox_sites, count, count)
-                else pluralStringResource(R.plurals.premium_mobilism_hosts, count, count, catalog)
+            val countLabel = pluralStringResource(R.plurals.premium_mobilism_hosts, count, count, catalog)
             Text(countLabel, Modifier.weight(1f, fill = false),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Outlined.ExpandMore, null, Modifier.padding(start = 4.dp).size(20.dp).rotate(rotation))
@@ -394,8 +392,7 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             HostCatalogDialog(account, debrid, preferredHosts,
-                title = if (torBox) stringResource(R.string.premium_torbox_catalog)
-                    else stringResource(R.string.premium_supported_hosts, catalog),
+                title = stringResource(R.string.premium_supported_hosts, catalog),
                 onDismiss = { expanded = false })
         }
     }
@@ -406,12 +403,12 @@ private fun HostCatalogDialog(account: DebridAccount, debrid: DebridState, prefe
     title: String, onDismiss: () -> Unit) {
     val sites by produceState<List<List<SupportedHost>>?>(null, account.hosts, debrid, preferredHosts) {
         value = withContext(Dispatchers.Default) {
-            HostOrder.sorted(account.hosts, preferredHosts, debrid, { it.domain }) { it.name }
-                .groupBy { it.name.lowercase(java.util.Locale.ROOT) }.values.toList()
+            HostOrder.sorted(account.postingHosts, preferredHosts, debrid, { it.domain }) { it.name }
+                .groupBy { it.name }.values.toList()
         }
     }
-    val providerDomains = remember(debrid.accounts) {
-        debrid.accounts.filter { it.configured }.associate { it.provider.label to it.hosts.map { host -> host.domain }.toSet() }
+    val providerHosts = remember(debrid.accounts) {
+        debrid.accounts.filter { it.configured }.associate { it.provider.label to it.hostNames.toSet() }
     }
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(sites, query) {
@@ -435,15 +432,15 @@ private fun HostCatalogDialog(account: DebridAccount, debrid: DebridState, prefe
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
                     if (matches.isEmpty()) item {
                         val message = when {
-                            sites == null || (account.busy && account.hosts.isEmpty()) -> R.string.premium_loading_hosts
-                            account.hosts.isEmpty() -> R.string.premium_hosts_empty
+                            sites == null || (account.busy && account.postingHosts.isEmpty()) -> R.string.premium_loading_hosts
+                            account.postingHosts.isEmpty() -> R.string.premium_hosts_empty
                             else -> R.string.premium_no_matching_sites
                         }
                         Text(stringResource(message), Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                             style = MaterialTheme.typography.bodyMedium)
                     }
                     items(matches, key = { it.first().domain }) { aliases ->
-                        val providers = providerDomains.filterValues { domains -> aliases.any { it.domain in domains } }.keys
+                        val providers = providerHosts.filterValues { aliases.first().name in it }.keys
                         RoundedMenuItem(label = aliases.first().name, onClick = onDismiss, accent = MaterialTheme.colorScheme.primary,
                             supportLabel = providers.takeIf { it.isNotEmpty() }?.joinToString(" · "), singleLine = true)
                     }
