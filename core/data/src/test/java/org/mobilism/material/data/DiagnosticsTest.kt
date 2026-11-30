@@ -41,4 +41,18 @@ class DiagnosticsTest {
         assertEquals(DiagnosticFailure.Network, events.last().failure)
         assertFalse(events.toString().contains("private"))
     }
+
+    @Test fun torBoxRequestLinkLogsOnlyProviderOperationAndStatus() {
+        val events = mutableListOf<DiagnosticEvent>()
+        val client = OkHttpClient.Builder().addInterceptor(DiagnosticInterceptor { events += it })
+            .addInterceptor { chain -> Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body("private-signed-url".toResponseBody()).build() }.build()
+        client.newCall(Request.Builder().url("https://api.torbox.app/v1/api/webdl/requestdl?token=private-key&web_id=7")
+            .build()).execute().close()
+        assertEquals(DiagnosticSource.TorBox, events.last().source)
+        assertEquals(DiagnosticOperation.Resolve, events.last().operation)
+        assertEquals(200, events.last().httpStatus)
+        assertFalse(events.toString().contains("private"))
+        assertFalse(events.toString().contains("web_id"))
+    }
 }

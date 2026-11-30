@@ -346,12 +346,12 @@
     <string name="premium_refresh">Verify account and refresh hosts</string>
     <string name="premium_remove">Remove account</string>
     <string name="premium_checking">Checking account and hosts…</string>
-    <string name="premium_supported_hosts">Supported Mobilism hosts</string>
+    <string name="premium_supported_hosts">Supported %1$s hosts</string>
     <string name="premium_loading_hosts">Loading hosts…</string>
     <string name="premium_hosts_empty">No matching hosts. Try Refresh hosts.</string>
     <plurals name="premium_mobilism_hosts">
-        <item quantity="one">%1$d Mobilism host</item>
-        <item quantity="other">%1$d Mobilism hosts</item>
+        <item quantity="one">%1$d %2$s host</item>
+        <item quantity="other">%1$d %2$s hosts</item>
     </plurals>
     <string name="about_whats_new">What\'s new</string>
     <string name="changelog_fallback">Various improvements and bug fixes</string>

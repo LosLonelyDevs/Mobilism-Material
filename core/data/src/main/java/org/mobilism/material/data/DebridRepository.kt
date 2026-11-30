@@ -1,9 +1,13 @@
 package org.mobilism.material.data
 
 import android.content.Context
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -16,8 +20,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class DebridProvider(val label: String) {
-    RealDebrid("Real-Debrid"), MegaDebrid("MegaDebrid"), Mobilism("Mobilism Premium"),
+enum class DebridProvider(val label: String, val usesApiKey: Boolean = false) {
+    RealDebrid("Real-Debrid", true), MegaDebrid("MegaDebrid"), Mobilism("Mobilism Premium"), TorBox("TorBox", true),
 }
 
 data class SupportedHost(val domain: String, val name: String)
@@ -105,6 +109,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
     private val downloadAccess = PremiumDownloadAccess(context)
     private val forumSession = SessionStore(context)
     private val cache = context.getSharedPreferences("material-debrid-hosts", Context.MODE_PRIVATE)
+    private val torBoxJobs = context.getSharedPreferences("material-torbox-jobs", Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private val loading = Mutex()
     @Volatile private var lastLoad: Long? = null
@@ -182,7 +187,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
     suspend fun saveKey(provider: DebridProvider, value: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
             requireEnabled()
-            if (provider != DebridProvider.RealDebrid) {
+            if (!provider.usesApiKey) {
                 throw DebridException(resources.getString(R.string.debrid_connect_account, provider.label), true)
             }
             update(provider) { it.copy(busy = true, error = null) }
@@ -192,6 +197,10 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 requireEnabled()
                 requireForumUser(owner)
                 downloadAccess.revoke(provider)
+                if (provider == DebridProvider.TorBox &&
+                    (keys.read(provider) != value.trim() || !owner.equals(keys.owner(provider), true))) {
+                    torBoxJobs.edit().clear().commit()
+                }
                 keys.write(provider, value.trim(), owner)
                 update(provider) { it.copy(configured = true, validated = true, hostsVerified = false, forumOwner = owner, error = null) }
             } finally {
@@ -224,6 +233,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
             keys.remove(provider)
             if (provider == DebridProvider.Mobilism) forgetMobilismCatalog()
             downloadAccess.revoke(provider)
+            if (provider == DebridProvider.TorBox) torBoxJobs.edit().clear().commit()
             if (provider == DebridProvider.MegaDebrid) cache.edit().remove("mega-premium-until").apply()
             cache.edit().remove(provider.name).remove(provider.name + "-updated")
                 .remove(provider.name + "-format").apply()
@@ -285,7 +295,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 val providerHosts = withAccount(provider, owner) { key -> api.availableHosts(provider, key, catalogDomains) }
                 requireEnabled()
                 requireForumUser(owner)
-                val hosts = Alphabetical.sorted(if (provider == DebridProvider.Mobilism) providerHosts
+                val hosts = Alphabetical.sorted(if (provider == DebridProvider.Mobilism || provider == DebridProvider.TorBox) providerHosts
                     else MobilismHosts.shortlist(MobilismHosts.domains, providerHosts)) { it.name }
                 // A blocked public catalog can reuse the first result, so a refresh alone cannot renew its age.
                 val catalogAt = if (provider == DebridProvider.Mobilism) checkNotNull(mobilismCatalogStartedAt)
@@ -310,6 +320,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                         DebridProvider.RealDebrid -> DiagnosticSource.RealDebrid
                         DebridProvider.MegaDebrid -> DiagnosticSource.MegaDebrid
                         DebridProvider.Mobilism -> DiagnosticSource.MobilismPremium
+                        DebridProvider.TorBox -> DiagnosticSource.TorBox
                     },
                     DiagnosticOperation.Hosts, DiagnosticPhase.Failed, failure = DiagnosticFailure.Unexpected))
                 update(provider) { it.copy(busy = false, error =
@@ -339,6 +350,16 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
         var fileUnavailable = false
         for (provider in candidates) {
             requireEnabled()
+            if (provider == DebridProvider.TorBox) {
+                try {
+                    return@withContext resolveTorBox(url, owner)
+                } catch (failure: DebridException) {
+                    requireEnabled()
+                    fileUnavailable = fileUnavailable || failure.fileUnavailable
+                    failures += "${provider.label}: ${failure.message}"
+                }
+                continue
+            }
             mutex.withLock {
                 requireForumUser(owner)
                 applyCatalogPolicy()
@@ -362,6 +383,65 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
         }
         throw DebridException(failures.joinToString("\n\n").ifEmpty { resources.getString(R.string.debrid_account_changed) },
             fileUnavailable = fileUnavailable)
+    }
+
+    private suspend fun resolveTorBox(url: String, owner: String): String {
+        val provider = DebridProvider.TorBox
+        val key = mutex.withLock {
+            requireForumUser(owner)
+            keys.read(provider).takeIf { owner.equals(keys.owner(provider), true) }
+        } ?: throw DebridException(resources.getString(R.string.debrid_account_changed))
+        val jobKey = MessageDigest.getInstance("SHA-256").digest("${owner.lowercase(java.util.Locale.ROOT)}\u0000$key\u0000$url".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        // Lock only during each API step. Other downloads and account removal can run between polls.
+        suspend fun <T> step(action: () -> T): T = mutex.withLock {
+            currentCoroutineContext().ensureActive()
+            requireEnabled()
+            requireForumUser(owner)
+            applyCatalogPolicy()
+            if (!owner.equals(keys.owner(provider), true) || keys.read(provider) != key ||
+                state.value.forForumUser(AuthState.SignedIn(owner)).supporting(url).none { it.provider == provider }) {
+                throw DebridException(resources.getString(R.string.debrid_no_host_account))
+            }
+            try {
+                action().also {
+                    requireEnabled()
+                    requireForumUser(owner)
+                }
+            } catch (failure: DebridException) {
+                requireEnabled()
+                if (failure.invalidatesAccount) {
+                    downloadAccess.revoke(provider)
+                    update(provider) { it.copy(validated = false, error = failure.message) }
+                }
+                throw failure
+            }
+        }
+        val job = step {
+            val existing = torBoxJobs.getLong(jobKey, -1L)
+            if (existing >= 0) existing else api.torBox.create(key, url).also {
+                check(torBoxJobs.edit().putLong(jobKey, it).commit())
+            }
+        }
+        repeat(25) { attempt ->
+            val direct = step {
+                when (val status = api.torBox.status(key, job)) {
+                    TorBoxStatus.Waiting -> null
+                    TorBoxStatus.Missing, TorBoxStatus.Failed -> {
+                        // A newly created job can take a polling interval to appear.
+                        if (status == TorBoxStatus.Missing && attempt < 2) return@step null
+                        if (torBoxJobs.getLong(jobKey, -1L) == job) torBoxJobs.edit().remove(jobKey).commit()
+                        throw DebridException(resources.getString(R.string.torbox_failed))
+                    }
+                    is TorBoxStatus.Ready -> api.torBox.download(key, job, status.fileId, url).also {
+                        if (torBoxJobs.getLong(jobKey, -1L) == job) torBoxJobs.edit().remove(jobKey).commit()
+                    }
+                }
+            }
+            if (direct != null) return direct
+            if (attempt < 24) delay(5_000)
+        }
+        throw DebridException(resources.getString(R.string.torbox_pending))
     }
 
     private fun <T> withAccount(provider: DebridProvider, owner: String, block: (String) -> T): T =

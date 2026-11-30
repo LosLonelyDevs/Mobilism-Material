@@ -15,9 +15,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -214,7 +213,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
                 }
             }
             if (!account.configured || signingInAgain) {
-              if (account.provider != DebridProvider.RealDebrid) {
+              if (!account.provider.usesApiKey) {
                 val mobilism = account.provider == DebridProvider.Mobilism
                 val service = if (mobilism) stringResource(R.string.mobilism_name) else account.provider.label
                 SettingsSubtitle(if (mobilism) stringResource(R.string.premium_mobilism_summary)
@@ -305,6 +304,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
 private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferredHosts: Set<String>, modifier: Modifier = Modifier) {
     val hosts = HostOrder.sorted(account.hosts, preferredHosts, debrid, { it.domain }) { it.name }
         .distinctBy { it.name.lowercase(java.util.Locale.ROOT) }
+    val catalog = if (account.provider == DebridProvider.TorBox) account.provider.label else stringResource(R.string.mobilism_name)
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val menuWidth = (windowWidth - 24.dp).coerceIn(0.dp, 560.dp)
     var expanded by remember(account.provider) { mutableStateOf(false) }
@@ -325,7 +325,7 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
             ),
         ) {
             val count = hosts.size
-            Text(pluralStringResource(R.plurals.premium_mobilism_hosts, count, count), Modifier.weight(1f, fill = false),
+            Text(pluralStringResource(R.plurals.premium_mobilism_hosts, count, count, catalog), Modifier.weight(1f, fill = false),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Outlined.ExpandMore, null, Modifier.padding(start = 4.dp).size(20.dp).rotate(rotation))
         }
@@ -337,17 +337,17 @@ private fun DebridHostMenu(account: DebridAccount, debrid: DebridState, preferre
                 Modifier.width(menuWidth).heightIn(max = 360.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                    Text(
-                        stringResource(R.string.premium_supported_hosts), Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
+                    item { Text(
+                        stringResource(R.string.premium_supported_hosts, catalog), Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                    )
-                    if (hosts.isEmpty()) Text(
-                        if (account.busy) stringResource(R.string.premium_loading_hosts) else stringResource(R.string.premium_hosts_empty),
+                    ) }
+                    if (hosts.isEmpty()) item { Text(
+                        stringResource(if (account.busy) R.string.premium_loading_hosts else R.string.premium_hosts_empty),
                         Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.bodyMedium,
-                    )
-                    hosts.forEach { host ->
+                    ) }
+                    items(hosts, key = { it.domain }) { host ->
                         val name = host.name
                         val domains = account.hosts.filter { it.name.equals(name, ignoreCase = true) }.map { it.domain }
                         RoundedMenuItem(

@@ -33,7 +33,7 @@ export const limitFields = [
   ['followCacheManualCooldownMs', 'Manual cache check cooldown (ms)', 300000, 60000, 3600000],
 ];
 
-export const cacheResetTargets = ['Latest', 'Top', 'RealDebrid', 'MegaDebrid', 'Mobilism'];
+export const cacheResetTargets = ['Latest', 'Top', 'RealDebrid', 'MegaDebrid', 'Mobilism', 'TorBox'];
 export const defaultStorage = { capacity: 1000, retentionHours: 0 };
 export function validStorage(value) {
   return value && Object.keys(value).length === 2 && Number.isInteger(value.capacity) &&

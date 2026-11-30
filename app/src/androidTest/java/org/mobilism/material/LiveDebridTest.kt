@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class LiveDebridTest {
     @get:Rule val compose = createEmptyComposeRule()
+    private val fixtureProviders = listOf(DebridProvider.RealDebrid, DebridProvider.MegaDebrid, DebridProvider.Mobilism)
 
     @Test fun settingsToReleaseToBrowserWithEachLiveProvider() = runBlocking<Unit> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -45,7 +46,7 @@ class LiveDebridTest {
         app.developer.unlock()
         app.developer.setDebridEnabled(true)
         app.developer.setVerboseLogging(false)
-        for (provider in DebridProvider.entries) app.debrid.removeKey(provider)
+        for (provider in fixtureProviders) app.debrid.removeKey(provider)
         app.debrid.load()
         val opened = AtomicReference<Uri?>()
         val monitor = object : Instrumentation.ActivityMonitor() {
@@ -65,7 +66,7 @@ class LiveDebridTest {
                 exists(hasText("Continue as guest")) || exists(hasContentDescription("Open navigation drawer"))
             }
             if (exists(hasText("Continue as guest"))) compose.onNodeWithText("Continue as guest").performClick()
-            for (provider in DebridProvider.entries) {
+            for (provider in fixtureProviders) {
                 compose.waitUntil(30_000) { exists(hasContentDescription("Open navigation drawer")) }
                 compose.onNodeWithContentDescription("Open navigation drawer").performClick()
                 compose.onNodeWithText("Settings", useUnmergedTree = false).performClick()
@@ -133,7 +134,7 @@ class LiveDebridTest {
         } finally {
             credentialsFile.delete()
             instrumentation.removeMonitor(monitor)
-            for (provider in DebridProvider.entries) app.debrid.removeKey(provider)
+            for (provider in fixtureProviders) app.debrid.removeKey(provider)
             app.developer.disable()
             try {
                 // ActivityScenario matches lifecycle events against the original launch intent.

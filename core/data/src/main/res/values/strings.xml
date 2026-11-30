@@ -69,4 +69,13 @@
     <string name="premium_service_unavailable">Mobilism Premium is unavailable. Try again later.</string>
     <string name="premium_unreachable">Could not reach Mobilism Premium. Check your connection and try again.</string>
     <string name="premium_invalid_response">Mobilism Premium returned an unrecognized response. Try another host or open the original link.</string>
+    <string name="torbox_paid">TorBox web downloads require a paid plan.</string>
+    <string name="torbox_expired">The TorBox paid plan has expired.</string>
+    <string name="torbox_key_rejected">The TorBox API key was rejected. Update it in Settings.</string>
+    <string name="torbox_auth_error">TorBox could not verify the account. Try again later.</string>
+    <string name="torbox_unsupported">TorBox cannot download this link. Try another host.</string>
+    <string name="torbox_limit">The TorBox account reached a download limit. Check your TorBox dashboard.</string>
+    <string name="torbox_host_unavailable">This TorBox host is temporarily unavailable.</string>
+    <string name="torbox_failed">The TorBox transfer failed or expired. Retry or open the original host.</string>
+    <string name="torbox_pending">TorBox is still preparing this download. Try again to resume the same transfer.</string>
 </resources>

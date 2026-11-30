@@ -32,7 +32,7 @@ export default function DeviceCaches({ limits, published, change, reset, save, b
       </Card>
       <Card title="Premium host lists" headerEnd={<Help label="About Premium host lists">Zero keeps a catalog until a refresh or reset. Reset clears only the selected provider’s hosts. Its saved login stays connected.</Help>}>
         {duration('premiumHostCacheTtlMs', 'Maximum age (hours)', 3600000, 168, 'Until refreshed')}
-        <div className="cache-provider-actions">{[['RealDebrid', 'Real-Debrid'], ['MegaDebrid', 'MegaDebrid'], ['Mobilism', 'Mobilism Premium']]
+        <div className="cache-provider-actions">{[['RealDebrid', 'Real-Debrid'], ['MegaDebrid', 'MegaDebrid'], ['Mobilism', 'Mobilism Premium'], ['TorBox', 'TorBox']]
           .map(([target, label]) => <span key={target}>{resetButton(target, label)}</span>)}</div>
       </Card>
     </div>

@@ -6,7 +6,7 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 
-enum class DiagnosticSource { App, Forum, RealDebrid, MegaDebrid, MobilismPremium, Vercel }
+enum class DiagnosticSource { App, Forum, RealDebrid, MegaDebrid, MobilismPremium, Vercel, TorBox }
 enum class DiagnosticOperation { Startup, Settings, Export, Login, Categories, Releases, Search, Comments, Messages, Reaction, Account, Hosts, Resolve, SessionRenewal, NoticeDisplay, DeviceNotification, FollowingCheck, CacheLookup, CacheContribution, Other }
 enum class DiagnosticPhase { Started, Completed, Failed, Retrying, Rendered, Posted, Dismissed }
 enum class DiagnosticFailure { Timeout, Network, Cancelled, ProviderRejected, Unrestricting, Unexpected,
@@ -58,6 +58,7 @@ internal class DiagnosticInterceptor(private val logger: DiagnosticLogger) : Int
         val source = when (request.url.host) {
             "api.real-debrid.com" -> DiagnosticSource.RealDebrid
             "www.mega-debrid.eu" -> DiagnosticSource.MegaDebrid
+            "api.torbox.app" -> DiagnosticSource.TorBox
             "mblservices.org" -> DiagnosticSource.MobilismPremium
             else -> DiagnosticSource.Forum
         }
@@ -85,6 +86,11 @@ internal class DiagnosticInterceptor(private val logger: DiagnosticLogger) : Int
         val path = request.url.encodedPath
         return when (source) {
             DiagnosticSource.MobilismPremium -> DiagnosticOperation.Resolve
+            DiagnosticSource.TorBox -> when {
+                path.endsWith("/user/me") -> DiagnosticOperation.Account
+                path.endsWith("/webdl/hosters") -> DiagnosticOperation.Hosts
+                else -> DiagnosticOperation.Resolve
+            }
             DiagnosticSource.RealDebrid -> when {
                 path.endsWith("/user") -> DiagnosticOperation.Account
                 "/hosts" in path -> DiagnosticOperation.Hosts

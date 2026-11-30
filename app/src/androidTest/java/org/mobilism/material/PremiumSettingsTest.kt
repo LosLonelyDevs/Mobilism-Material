@@ -186,7 +186,7 @@ class PremiumSettingsTest {
         assertEquals(left.height, bounds.height, 1f)
         assertEquals(right.height, bounds.height, 1f)
         label.performClick()
-        val providers = compose.onNodeWithText("Real-Debrid · MegaDebrid · Mobilism Premium", useUnmergedTree = true)
+        val providers = compose.onNodeWithText("Real-Debrid · MegaDebrid · Mobilism Premium · TorBox", useUnmergedTree = true)
         providers.assertIsDisplayed()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         providers.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }

@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-- Filter installed apps by type and tracking, or followed apps by available updates.
-- Compare current and latest versions and change the check interval from one row.
-- Download notifications show transferred file sizes.
-- Anonymous usage includes appearance and feature settings.
+- Filter installed apps by type or tracking and followed apps by available updates.
+- Compare versions and adjust update checks inline.
+- Download notifications show transferred sizes.
+- Anonymous usage counts appearance and feature settings.
+- Connect TorBox for resumable Premium downloads.
 
 ## 0.1.28
 
