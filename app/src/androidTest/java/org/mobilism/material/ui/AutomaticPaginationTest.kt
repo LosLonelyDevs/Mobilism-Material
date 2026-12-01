@@ -25,7 +25,7 @@ class AutomaticPaginationTest {
                 calls++
                 state = state.copy(page = state.page + 1, awaitingMore = calls < 3, canLoadMore = calls < 3,
                     items = if (calls < 3) emptyList() else listOf(release))
-            }, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
+            }, {}, {}, {}, {}, {}, CategoryState(), {}, {})
         } }
         compose.runOnIdle { assertEquals(0, calls) }
         repeat(3) {

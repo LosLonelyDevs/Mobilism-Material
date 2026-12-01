@@ -90,7 +90,7 @@ class QuietConnectionRecoveryTest {
                         state = FeedState(items = page.items, canLoadMore = page.canLoadMore)
                     } catch (failure: Exception) { state = FeedState(error = failure.forScreen()) }
                 }
-                FeedScreen(state, AuthState.Guest, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
+                FeedScreen(state, AuthState.Guest, {}, {}, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
             }
         } }
         compose.waitUntil(15_000) { requests.size == 2 && !state.busy }

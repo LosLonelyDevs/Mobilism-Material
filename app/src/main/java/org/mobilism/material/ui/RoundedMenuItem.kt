@@ -29,17 +29,19 @@ internal fun RoundedMenuItem(
     icon: ImageVector? = null, supportLabel: String? = null,
     singleLine: Boolean = false,
 ) {
+    val colors = MaterialTheme.colorScheme
     DropdownMenuItem(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
-            .background(lerp(MaterialTheme.colorScheme.surfaceContainerHighest, accent, 0.12f))
+            .background(if (supportLabel == null) lerp(colors.surfaceContainerHighest, accent, 0.12f) else colors.surface)
             .heightIn(min = 56.dp),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = MaterialTheme.typography.titleSmall,
+                    color = if (supportLabel != null) accent else Color.Unspecified,
                     maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                 supportLabel?.let { Text(it, style = if (singleLine) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.tertiary,
                     maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis) }
             }
         },

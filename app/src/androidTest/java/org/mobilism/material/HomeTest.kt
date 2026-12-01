@@ -49,7 +49,7 @@ class HomeTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (short) 1.5f else 1f)) {
                 Box(Modifier.fillMaxWidth().height(if (short) 320.dp else 800.dp).testTag("drawer-frame")) {
                     FeedScreen(FeedState(), if (guest) AuthState.Guest else AuthState.SignedIn("Reader"),
-                        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
+                        {}, {}, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
                 }
             }
         } }
@@ -302,7 +302,7 @@ class HomeTest {
         compose.setContent { MobilismTheme(reduceMotion = true) {
             FeedScreen(FeedState(items = state.latest.items, order = feedOrder, busy = refreshing, refreshing = refreshing),
                 AuthState.Guest, onSection = {}, onOrder = {}, onRefresh = { feedRefreshes += feedOrder; refreshing = true },
-                onMore = {}, onRelease = {}, onSettings = {}, onSearch = {}, onLibrary = {}, onFollowing = {}, onSignOut = {},
+                onMore = {}, onRelease = {}, onSettings = {}, onSearch = {}, onLibrary = {}, onSignOut = {},
                 categories = CategoryState(), onLoadCategories = {}, onFilters = {}, tab = tab,
                 onTab = { tab = it; if (it != BrowseTab.Home) feedOrder = if (it == BrowseTab.Top) FeedOrder.Top else FeedOrder.Latest },
                 onHomeRefresh = { homeRefreshes++; refreshing = true }, homeRefreshing = refreshing,
@@ -434,7 +434,7 @@ class HomeTest {
     @Composable
     private fun HomeHost(state: HomeState, content: @Composable () -> Unit) {
         FeedScreen(FeedState(section = state.section, items = state.latest.items), AuthState.Guest,
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {}, tab = BrowseTab.Home,
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {}, tab = BrowseTab.Home,
             homeRefreshing = state.refreshing, homeBusy = state.busy, homeContent = { content() })
     }
 

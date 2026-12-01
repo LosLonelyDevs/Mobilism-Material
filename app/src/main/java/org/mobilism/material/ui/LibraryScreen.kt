@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,14 +50,19 @@ private enum class TrackingFilter(val label: Int, val tracked: Boolean?) {
     Untracked(R.string.library_untracked_only, false),
 }
 
+internal enum class LibraryTab(val label: Int) {
+    Installed(R.string.library_installed), Downloaded(R.string.library_downloaded), Following(R.string.drawer_following),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(
+internal fun LibraryScreen(
     entries: List<LibraryEntry>, installed: InstalledState, store: AppLibraryStore,
-    onRefresh: () -> Unit, onSearch: (String) -> Unit, onFollowing: () -> Unit, onRelease: (Long) -> Unit, onBack: () -> Unit,
+    onRefresh: () -> Unit, onSearch: (String) -> Unit, onRelease: (Long) -> Unit, onBack: () -> Unit,
     hideAdult: Boolean, loadCatalog: suspend (Boolean) -> InstalledReleaseCatalog,
+    tab: LibraryTab, onTab: (LibraryTab) -> Unit, following: @Composable (SnackbarHostState) -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val tabState = rememberSaveableStateHolder()
     var query by rememberSaveable { mutableStateOf("") }
     var appType by rememberSaveable { mutableStateOf(AppType.User) }
     var tracking by rememberSaveable { mutableStateOf(TrackingFilter.All) }
@@ -79,11 +85,11 @@ fun LibraryScreen(
     }
     val names = remember(installed.apps) { installed.apps.groupingBy { latestAppKey(it.label) }.eachCount() }
     var catalog by remember(hideAdult) { mutableStateOf<InstalledReleaseCatalog?>(null) }
-    val currentScroll = if (tab == 0) installedScroll else downloadedScroll
+    val currentScroll = if (tab == LibraryTab.Installed) installedScroll else downloadedScroll
     val showTop by remember(currentScroll) { derivedStateOf { currentScroll.firstVisibleItemIndex > 0 } }
     val reducedMotion = org.mobilism.material.designsystem.LocalReducedMotion.current
     LifecycleResumeEffect(tab, hideAdult) {
-        val job = if (tab == 0) {
+        val job = if (tab == LibraryTab.Installed) {
             onRefresh()
             scope.launch {
                 catalog = try { loadCatalog(hideAdult) }
@@ -94,24 +100,27 @@ fun LibraryScreen(
         onPauseOrDispose { job?.cancel() }
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, floatingActionButton = {
-        if (showTop) SmallFloatingActionButton(onClick = { scope.launch {
+        if (tab != LibraryTab.Following && showTop) SmallFloatingActionButton(onClick = { scope.launch {
             if (reducedMotion) currentScroll.scrollToItem(0) else currentScroll.animateScrollToItem(0)
         } }) { Icon(Icons.Outlined.VerticalAlignTop, stringResource(R.string.library_back_to_top)) }
     }, topBar = { TopAppBar(
         title = { AppHeading(stringResource(R.string.drawer_library), HeadingLevel.Page, style = MaterialTheme.typography.titleLarge) },
         navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) },
         actions = {
-            AppIconButton(Icons.Outlined.Bookmarks, stringResource(R.string.drawer_following), onFollowing)
-            if (tab == 0) AppIconButton(Icons.Outlined.Refresh, stringResource(R.string.library_refresh), onRefresh)
+            if (tab == LibraryTab.Installed) AppIconButton(Icons.Outlined.Refresh, stringResource(R.string.library_refresh), onRefresh)
         },
     ) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            PrimaryTabRow(tab, modifier = Modifier.widthIn(max = 840.dp)) {
-                listOf(R.string.library_installed, R.string.library_downloaded).forEachIndexed { index, label ->
-                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(label)) })
+            PrimaryTabRow(tab.ordinal, modifier = Modifier.widthIn(max = 840.dp)) {
+                LibraryTab.entries.forEach { item ->
+                    Tab(selected = tab == item, onClick = { onTab(item) }, text = { Text(stringResource(item.label)) })
                 }
             }
-            if (tab == 0) Row(
+            if (tab == LibraryTab.Following) {
+                tabState.SaveableStateProvider(tab.name) { following(snackbar) }
+                return@Column
+            }
+            if (tab == LibraryTab.Installed) Row(
                 Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -125,12 +134,12 @@ fun LibraryScreen(
                     onType = { appType = it; installedScroll.requestScrollToItem(0) },
                     onTracking = { tracking = it; installedScroll.requestScrollToItem(0) })
             }
-            if (tab == 0 && catalog == null) LinearProgressIndicator(Modifier.widthIn(max = 840.dp).fillMaxWidth())
+            if (tab == LibraryTab.Installed && catalog == null) LinearProgressIndicator(Modifier.widthIn(max = 840.dp).fillMaxWidth())
             LazyColumn(state = currentScroll,
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (tab == 0) {
+                if (tab == LibraryTab.Installed) {
                     if (installed.busy) item { LoadingState(stringResource(R.string.library_reading), Modifier.fillMaxWidth()) }
                     installed.error?.let { item { ErrorPanel(it, onRetry = onRefresh) } }
                     items(apps, key = { it.packageName }) { app ->

@@ -197,7 +197,10 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             openComment(linkedPost, notificationRelease)
             onNotificationHandled()
         } else notificationRelease?.takeIf { it > 0 }?.let { id ->
-            if (fromNotification) nav.navigate("following") { launchSingleTop = true }
+            if (fromNotification) {
+                nav.navigate("library") { launchSingleTop = true }
+                nav.currentBackStackEntry?.savedStateHandle?.set("libraryTab", LibraryTab.Following)
+            }
             if (id == org.mobilism.material.data.DownloadHelp.TOPIC_ID) nav.navigate("download-help") { launchSingleTop = true }
             else nav.openReleaseTopic(id)
             onNotificationHandled()
@@ -280,7 +283,6 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 onSettings = { nav.navigate("settings") { launchSingleTop = true } },
                 onSearch = { nav.navigate("search") { launchSingleTop = true } },
                 onLibrary = { nav.navigate("library") { launchSingleTop = true } },
-                onFollowing = { nav.navigate("following") { launchSingleTop = true } },
                 onMessages = { nav.navigate("messages") { launchSingleTop = true } },
                 onDiscussions = { nav.navigate("discussions") { launchSingleTop = true } },
                 onAnnouncements = { nav.navigate("announcements") { launchSingleTop = true } },
@@ -359,27 +361,27 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 initializer { LibraryViewModel(context) }
             })
             val installed by libraryModel.installed.collectAsStateWithLifecycle()
+            val selectedTab by entry.savedStateHandle.getStateFlow("libraryTab", LibraryTab.Installed).collectAsStateWithLifecycle()
             LibraryScreen(library, installed, model.library, hideAdult = hideAdult, loadCatalog = app::installedCatalog,
                 onRefresh = libraryModel::refreshInstalled,
                 onSearch = { nav.navigate("search?query=${android.net.Uri.encode(it)}") },
-                onFollowing = { nav.navigate("following") },
-                onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() })
-        }
-        composable("following") { entry ->
-            val followingModel: FollowingViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
-                initializer { FollowingViewModel(app) }
-            })
-            val installed by followingModel.installed.collectAsStateWithLifecycle()
-            val check by followingModel.check.collectAsStateWithLifecycle()
-            val error by followingModel.error.collectAsStateWithLifecycle()
-            val preferences by followingModel.preferences.state.collectAsStateWithLifecycle()
-            val limits by followingModel.limits.collectAsStateWithLifecycle()
-            val premium = premiumForScreen(model.debrid.state, auth, developer.debridEnabled)
-            FollowingScreen(library, installed, check, error, preferences, followingModel.preferences,
-                app.followNotifications, model.library, followingModel::refresh, followingModel::checkNow, followingModel::link,
-                onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() }, limits = limits,
-                batchDownloads = if (developer.enabled && developer.batchDownloads && auth is AuthState.SignedIn && premium.hasPremiumAccount(auth))
-                    { updates -> BatchDownloadControls(updates, auth.username, downloads, nav::openReleaseTopic) } else null)
+                onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() },
+                tab = selectedTab, onTab = { entry.savedStateHandle["libraryTab"] = it }) { snackbar ->
+                val followingModel: FollowingViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
+                    initializer { FollowingViewModel(app) }
+                })
+                val installed by followingModel.installed.collectAsStateWithLifecycle()
+                val check by followingModel.check.collectAsStateWithLifecycle()
+                val error by followingModel.error.collectAsStateWithLifecycle()
+                val preferences by followingModel.preferences.state.collectAsStateWithLifecycle()
+                val limits by followingModel.limits.collectAsStateWithLifecycle()
+                val premium = premiumForScreen(model.debrid.state, auth, developer.debridEnabled)
+                FollowingScreen(library, installed, check, error, preferences, followingModel.preferences,
+                    app.followNotifications, model.library, followingModel::refresh, followingModel::checkNow, followingModel::link,
+                    onRelease = nav::openReleaseTopic, snackbar = snackbar, limits = limits,
+                    batchDownloads = if (developer.enabled && developer.batchDownloads && auth is AuthState.SignedIn && premium.hasPremiumAccount(auth))
+                        { updates -> BatchDownloadControls(updates, auth.username, downloads, nav::openReleaseTopic) } else null)
+            }
         }
         composable("discussions") { entry ->
             val discussions: DiscussionsViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {

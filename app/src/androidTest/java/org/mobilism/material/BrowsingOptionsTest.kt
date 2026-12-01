@@ -68,7 +68,7 @@ class BrowsingOptionsTest {
             MobilismTheme(reduceMotion = true) {
                 FeedScreen(feed.value, AuthState.Guest, onSection = {},
                     onOrder = { feed.value = feed.value.copy(order = it) }, onRefresh = {}, onMore = {},
-                    onRelease = {}, onSettings = {}, onSearch = {}, onLibrary = {}, onFollowing = {}, onSignOut = {},
+                    onRelease = {}, onSettings = {}, onSearch = {}, onLibrary = {}, onSignOut = {},
                     categories = CategoryState(), onLoadCategories = {}, onFilters = {},
                     compact = appearance.compactFeed, onCompact = store::compactFeed)
             }

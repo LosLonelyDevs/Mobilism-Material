@@ -89,7 +89,7 @@ class ConnectionVerificationTest {
                         state = state.copy(busy = false, items = page.items, canLoadMore = page.canLoadMore)
                     } catch (error: Exception) { state = state.copy(busy = false, error = error.forScreen()) }
                 }
-            }, {}, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
+            }, {}, {}, {}, {}, {}, {}, CategoryState(), {}, {})
         } }
         capture("blocked-feed")
         compose.onNodeWithText("Verify connection").performClick()

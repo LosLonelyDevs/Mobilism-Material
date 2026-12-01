@@ -36,7 +36,7 @@ class BrowseScrollTest {
             NavHost(nav, startDestination = "feed") {
                 composable("feed") {
                     FeedScreen(feed, AuthState.Guest, {}, {}, {}, {}, { nav.navigate("release/$it") },
-                        {}, {}, {}, {}, {}, CategoryState(), {}, {})
+                        {}, {}, {}, {}, CategoryState(), {}, {})
                 }
                 composable("release/{id}") { entry ->
                     Detail(entry.arguments!!.getString("id")!!.toLong()) { nav.popBackStack() }

@@ -66,7 +66,7 @@ class NewReleaseBadgeTest {
         val tab = mutableStateOf(BrowseTab.Home)
         compose.setContent { MobilismTheme(reduceMotion = true) {
             FeedScreen(feed.value, AuthState.Guest, onSection = {}, onOrder = {}, onRefresh = {}, onMore = {},
-                onRelease = {}, onSettings = {}, onSearch = {}, onLibrary = {}, onFollowing = {}, onSignOut = {},
+                onRelease = {}, onSettings = {}, onSearch = {}, onLibrary = {}, onSignOut = {},
                 categories = CategoryState(), onLoadCategories = {}, onFilters = {},
                 tab = tab.value, onTab = { tab.value = it }, homeContent = { Text("Home fixture") },
                 onReleasesViewed = session::markViewed)

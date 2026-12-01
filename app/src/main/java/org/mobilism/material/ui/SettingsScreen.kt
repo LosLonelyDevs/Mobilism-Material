@@ -429,7 +429,8 @@ private fun HostCatalogDialog(account: DebridAccount, debrid: DebridState, prefe
                 }
                 AppSearchField(query, { query = it }, stringResource(R.string.premium_search_sites),
                     searchIcon = Icons.Outlined.Search, modifier = Modifier.padding(horizontal = 12.dp))
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp)) {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (matches.isEmpty()) item {
                         val message = when {
                             sites == null || (account.busy && account.postingHosts.isEmpty()) -> R.string.premium_loading_hosts

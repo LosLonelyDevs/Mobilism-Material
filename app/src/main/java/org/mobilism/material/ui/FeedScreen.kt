@@ -107,7 +107,6 @@ fun FeedScreen(
     onSettings: () -> Unit,
     onSearch: () -> Unit,
     onLibrary: () -> Unit,
-    onFollowing: () -> Unit,
     onSignOut: () -> Unit,
     categories: CategoryState,
     onLoadCategories: () -> Unit,
@@ -190,12 +189,6 @@ fun FeedScreen(
                         onClick = { scope.launch { drawer.close() }; onDiscussions() },
                         interactionSource = discussionsInteraction,
                         modifier = Modifier.padding(horizontal = 12.dp).focusOutline(discussionsInteraction),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.drawer_following)) }, selected = false,
-                        icon = { Icon(Icons.Outlined.Bookmarks, null, tint = theme.success) },
-                        onClick = { scope.launch { drawer.close() }; onFollowing() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text(stringResource(R.string.drawer_library)) }, selected = false,

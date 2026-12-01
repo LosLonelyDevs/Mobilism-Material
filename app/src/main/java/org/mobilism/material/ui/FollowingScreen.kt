@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,14 +34,14 @@ private data class FollowedAppRow(
 fun FollowingScreen(
     entries: List<LibraryEntry>, installed: List<InstalledVersion>, check: FollowCheckState, error: FollowingError?,
     preferences: FollowPreferences, settings: FollowingPreferences, notifications: FollowingNotifications, store: AppLibraryStore,
-    onRefresh: () -> Unit, onCheck: () -> Unit, onLink: (Long, String?) -> Unit, onRelease: (Long) -> Unit, onBack: () -> Unit,
+    onRefresh: () -> Unit, onCheck: () -> Unit, onLink: (Long, String?) -> Unit, onRelease: (Long) -> Unit,
+    snackbar: SnackbarHostState,
     limits: ApiRequestLimits = ApiRequestLimits.Defaults,
     batchDownloads: (@Composable (List<Release>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val sharedCache = limits.followCacheBatchSize > 0 && org.mobilism.material.BuildConfig.DAILY_USAGE_ENDPOINT.isNotBlank()
     val theme = LocalAppTheme.current
-    val snackbar = remember { SnackbarHostState() }
     val unfollowedLabel = stringResource(R.string.follow_unfollowed)
     val undoLabel = stringResource(R.string.action_undo)
     val scope = rememberCoroutineScope()
@@ -75,76 +74,71 @@ fun FollowingScreen(
     linkEntry?.let { entry -> InstalledAppSheet(installed, onDismiss = { linkEntry = null }, onChoose = { app ->
         onLink(entry.release.id, app?.packageName); linkEntry = null
     }) }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = { TopAppBar(
-        title = { AppHeading(stringResource(R.string.drawer_following), HeadingLevel.Page, style = MaterialTheme.typography.titleLarge) },
-        navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) },
-    ) }) { padding ->
-        FeedRefreshContainer(check.busy, check.busy, onCheck, modifier = Modifier.padding(padding),
-            enabled = manualCheckEnabled,
-            indicatorDescription = stringResource(R.string.follow_checking_apps)) {
-            LazyColumn(Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                item(key = "settings") {
-                    Card(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AppHeading(stringResource(R.string.follow_update_checks), HeadingLevel.Section, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Box {
-                                FilledTonalButton(onClick = { frequencyMenu = true }) {
-                                    Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                                    Text(followIntervalLabel(preferences.intervalHours, compact = true))
-                                }
-                                DropdownMenu(frequencyMenu, { frequencyMenu = false }, shape = MaterialTheme.shapes.extraLarge) {
-                                    FollowingPreferences.intervals.forEach { hours -> RoundedMenuItem(
-                                        label = followIntervalLabel(hours), accent = theme.featured,
-                                        icon = if (hours == preferences.intervalHours) Icons.Outlined.Check else Icons.Outlined.Schedule,
-                                        onClick = { settings.interval(hours); frequencyMenu = false },
-                                    ) }
-                                }
+    FeedRefreshContainer(check.busy, check.busy, onCheck,
+        enabled = manualCheckEnabled,
+        indicatorDescription = stringResource(R.string.follow_checking_apps)) {
+        LazyColumn(Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize(), contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item(key = "settings") {
+                Card(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AppHeading(stringResource(R.string.follow_update_checks), HeadingLevel.Section, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Box {
+                            FilledTonalButton(onClick = { frequencyMenu = true }) {
+                                Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                                Text(followIntervalLabel(preferences.intervalHours, compact = true))
+                            }
+                            DropdownMenu(frequencyMenu, { frequencyMenu = false }, shape = MaterialTheme.shapes.extraLarge) {
+                                FollowingPreferences.intervals.forEach { hours -> RoundedMenuItem(
+                                    label = followIntervalLabel(hours), accent = theme.featured,
+                                    icon = if (hours == preferences.intervalHours) Icons.Outlined.Check else Icons.Outlined.Schedule,
+                                    onClick = { settings.interval(hours); frequencyMenu = false },
+                                ) }
                             }
                         }
                     }
                 }
-                if (!allowed) item { TextButton(onClick = openNotificationSettings) { Text(stringResource(R.string.follow_notification_settings)) } }
-                if (check.busy) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.follow_check_progress, check.done, check.total), style = MaterialTheme.typography.bodySmall)
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
+            }
+            if (!allowed) item { TextButton(onClick = openNotificationSettings) { Text(stringResource(R.string.follow_notification_settings)) } }
+            if (check.busy) item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.follow_check_progress, check.done, check.total), style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
+                }
+            } else if (check.total > 0) item {
+                Text(if (check.failed > 0) stringResource(R.string.follow_check_failed, check.done, check.total, check.failed)
+                    else stringResource(R.string.follow_check_complete, check.done, check.total),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (check.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            error?.let { failure -> item {
+                val retry = if (failure.fromManualCheck) onCheck.takeIf { manualCheckEnabled } else onRefresh
+                ErrorPanel(failure.detail, onRetry = retry)
+            } }
+            if (batchDownloads != null && updates.isNotEmpty()) item(key = "batch-downloads") {
+                batchDownloads(updates)
+            }
+            if (followed.isNotEmpty()) item(key = "filter") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppSearchField(filter, { filter = it }, stringResource(R.string.follow_filter),
+                        searchIcon = Icons.Outlined.Search, modifier = Modifier.weight(1f))
+                    AppListFilterMenu(R.string.follow_filters, stringResource(if (updatesOnly) R.string.follow_updates_only else R.string.follow_all)) { dismiss ->
+                        AppListFilterOption(R.string.follow_all, !updatesOnly) { updatesOnly = false; dismiss() }
+                        AppListFilterOption(R.string.follow_updates_only, updatesOnly) { updatesOnly = true; dismiss() }
                     }
-                } else if (check.total > 0) item {
-                    Text(if (check.failed > 0) stringResource(R.string.follow_check_failed, check.done, check.total, check.failed)
-                        else stringResource(R.string.follow_check_complete, check.done, check.total),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (check.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                error?.let { failure -> item {
-                    val retry = if (failure.fromManualCheck) onCheck.takeIf { manualCheckEnabled } else onRefresh
-                    ErrorPanel(failure.detail, onRetry = retry)
-                } }
-                if (batchDownloads != null && updates.isNotEmpty()) item(key = "batch-downloads") {
-                    batchDownloads(updates)
-                }
-                if (followed.isNotEmpty()) item(key = "filter") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppSearchField(filter, { filter = it }, stringResource(R.string.follow_filter),
-                            searchIcon = Icons.Outlined.Search, modifier = Modifier.weight(1f))
-                        AppListFilterMenu(R.string.follow_filters, stringResource(if (updatesOnly) R.string.follow_updates_only else R.string.follow_all)) { dismiss ->
-                            AppListFilterOption(R.string.follow_all, !updatesOnly) { updatesOnly = false; dismiss() }
-                            AppListFilterOption(R.string.follow_updates_only, updatesOnly) { updatesOnly = true; dismiss() }
-                        }
+            }
+            if (followed.isEmpty()) item { Text(stringResource(R.string.follow_empty), Modifier.padding(16.dp)) }
+            else if (visible.isEmpty()) item { Text(stringResource(R.string.follow_no_matches), Modifier.padding(16.dp)) }
+            items(visible, key = { it.entry.release.id }) { (entry, device, versions) ->
+                FollowingCard(entry, device, versions, onRelease, onLink = { linkEntry = entry }, onUnfollow = {
+                    store.watch(entry.release, false)
+                    scope.launch {
+                        if (snackbar.showSnackbar(unfollowedLabel, undoLabel) == SnackbarResult.ActionPerformed)
+                            store.restore(entry)
                     }
-                }
-                if (followed.isEmpty()) item { Text(stringResource(R.string.follow_empty), Modifier.padding(16.dp)) }
-                else if (visible.isEmpty()) item { Text(stringResource(R.string.follow_no_matches), Modifier.padding(16.dp)) }
-                items(visible, key = { it.entry.release.id }) { (entry, device, versions) ->
-                    FollowingCard(entry, device, versions, onRelease, onLink = { linkEntry = entry }, onUnfollow = {
-                        store.watch(entry.release, false)
-                        scope.launch {
-                            if (snackbar.showSnackbar(unfollowedLabel, undoLabel) == SnackbarResult.ActionPerformed)
-                                store.restore(entry)
-                        }
-                    })
-                }
+                })
             }
         }
     }

@@ -1,6 +1,7 @@
 package org.mobilism.material
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ class FollowingScreenTest {
             LibraryEntry(release, watched = true, latest = if (index == 0) release.copy(id = 3, title = "Reader v3.0") else null)
         }
         var refreshes = 0
+        val snackbar = SnackbarHostState()
         try {
             settings.interval(0)
             compose.setContent {
@@ -43,7 +45,7 @@ class FollowingScreenTest {
                 MobilismTheme(reduceMotion = true) {
                     FollowingScreen(entries, listOf(InstalledVersion("fixture.reader", "Reader", "2.0", 20)), FollowCheckState(), null, preferences, settings, notifications,
                         library, onRefresh = { refreshes++ }, onCheck = { error("Filter triggered a check") },
-                        onLink = { _, _ -> }, onRelease = {}, onBack = {})
+                        onLink = { _, _ -> }, onRelease = {}, snackbar = snackbar)
                 }
             }
             compose.onNodeWithText("Automatic").performClick()
@@ -83,6 +85,7 @@ class FollowingScreenTest {
         var check by mutableStateOf(FollowCheckState())
         var failure by mutableStateOf<FollowingError?>(null)
         var localRefreshes = 0
+        val snackbar = SnackbarHostState()
         var calls = 0
         compose.setContent {
             MobilismTheme(reduceMotion = true) {
@@ -90,7 +93,7 @@ class FollowingScreenTest {
                     settings, notifications, library, onRefresh = { localRefreshes++ }, onCheck = {
                         calls++
                         check = FollowCheckState(busy = true, total = 1)
-                    }, onLink = { _, _ -> }, onRelease = {}, onBack = {},
+                    }, onLink = { _, _ -> }, onRelease = {}, snackbar = snackbar,
                     limits = ApiRequestLimits.Defaults.copy(followPullToRefreshEnabled = pullEnabled))
             }
         }

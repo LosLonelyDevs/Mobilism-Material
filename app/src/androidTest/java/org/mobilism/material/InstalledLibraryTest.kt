@@ -7,6 +7,9 @@ import android.graphics.drawable.ColorDrawable
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,6 +19,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mobilism.material.data.*
 import org.mobilism.material.designsystem.MobilismTheme
+import org.mobilism.material.following.FollowCheckState
+import org.mobilism.material.following.FollowPreferences
+import org.mobilism.material.following.FollowingNotifications
+import org.mobilism.material.following.FollowingPreferences
 import org.mobilism.material.ui.*
 
 @RunWith(AndroidJUnit4::class)
@@ -35,12 +42,18 @@ class InstalledLibraryTest {
         val searched = mutableListOf<String>()
         val opened = mutableListOf<Long>()
         var reads = 0
+        val preferences = FollowingPreferences(compose.activity)
+        val notifications = FollowingNotifications(compose.activity)
         compose.setContent { MobilismTheme(reduceMotion = true) {
             val library by store.state.collectAsState()
-            LibraryScreen(library, InstalledState(apps), store, {}, { searched += it }, {}, { opened += it }, {}, false, {
+            var tab by rememberSaveable { mutableStateOf(LibraryTab.Installed) }
+            LibraryScreen(library, InstalledState(apps), store, {}, { searched += it }, { opened += it }, {}, false, {
                 reads++
                 InstalledReleaseCatalog(listOf(CachedInstalledRelease(7, "Different store name", "2.3", "org.local.2")))
-            })
+            }, tab, { tab = it }) { snackbar ->
+                FollowingScreen(library, emptyList(), FollowCheckState(), null, FollowPreferences(), preferences,
+                    notifications, store, {}, {}, { _, _ -> }, {}, snackbar)
+            }
         } }
         compose.onNodeWithText("App 01").assertIsNotEnabled().performTouchInput { click() }
         compose.onNodeWithText("App 04").assertIsNotEnabled()
@@ -72,5 +85,13 @@ class InstalledLibraryTest {
         compose.onNodeWithText("App 02").assertIsDisplayed()
         compose.onNodeWithText("App 01").assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, reads); assertEquals(1, searched.size) }
+        compose.onNodeWithText("Following").performClick().assertIsSelected()
+        compose.onNodeWithText("Update checks").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("Fixture")
+        compose.onNodeWithText("Downloaded").performClick().assertIsSelected()
+        compose.onNodeWithText("Following").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains("Fixture")
+        compose.onNodeWithText("Installed").performClick().assertIsSelected()
+        compose.onNode(hasSetTextAction()).assertTextContains("org.local.2")
     }
 }
