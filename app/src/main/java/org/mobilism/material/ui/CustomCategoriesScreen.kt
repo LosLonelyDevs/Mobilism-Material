@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import org.mobilism.material.data.hides
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -195,8 +198,9 @@ fun CategoryAssignmentSheet(release: Release, store: CustomCategoryStore, onDism
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomCategoriesScreen(section: ContentSection, store: CustomCategoryStore, onBack: () -> Unit,
-    onRelease: (Long) -> Unit) {
+    onRelease: (Long) -> Unit, hidden: List<org.mobilism.material.data.HiddenRelease> = emptyList()) {
     val state by store.state.collectAsStateWithLifecycle()
+    val visibleItems = remember(state.items, hidden) { state.items.filterNot { hidden.hides(it.release) } }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = state.categories.firstOrNull { it.id == selectedId && it.section == section }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -228,7 +232,7 @@ fun CustomCategoriesScreen(section: ContentSection, store: CustomCategoryStore, 
             if (selected == null) {
                 item("section") { Text(stringResource(R.string.category_device_section, section.categorySectionLabel()), style = MaterialTheme.typography.bodyMedium) }
                 items(state.categories(section), key = { it.id }) { category ->
-                    val count = state.items.count { category.id in it.categoryIds }
+                    val count = visibleItems.count { category.id in it.categoryIds }
                     ExpressiveCard({ selectedId = category.id }, Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -241,7 +245,7 @@ fun CustomCategoriesScreen(section: ContentSection, store: CustomCategoryStore, 
                 }
                 if (state.categories(section).isEmpty()) item("empty") { Text(stringResource(R.string.category_empty)) }
             } else {
-                val members = Alphabetical.sorted(state.items.filter { selected.id in it.categoryIds }) {
+                val members = Alphabetical.sorted(visibleItems.filter { selected.id in it.categoryIds }) {
                     ReleaseTitles.parse(it.release.title, section).name
                 }
                 if (selected.description.isNotBlank()) item("description") {

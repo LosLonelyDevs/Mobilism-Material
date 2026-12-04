@@ -7,6 +7,9 @@ internal object BookTitles {
     private val seriesNumber = Regex("""(?i)(?:#\s*\d+(?:\.\d+)?|\b(?:book|volume|vol\.?|part)\s+\d+(?:\.\d+)?)(?:\s*[-\u2013]\s*\d+)?\s*$""")
     private val by = Regex("""(?i)\s+by\s+""")
 
+    fun seriesName(series: String?): String? = series?.replace(seriesNumber, "")
+        ?.trimEnd(' ', ',', '-', ':')?.takeIf(String::isNotBlank)
+
     fun hasBookMetadata(value: String): Boolean =
         suffix.find(value)?.groupValues?.drop(1)?.any {
             formats.matches(it.trim()) && (by.containsMatchIn(value) || it.trim().startsWith('.'))

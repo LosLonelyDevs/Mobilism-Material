@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.mobilism.material.R
 import org.mobilism.material.BuildConfig
+import org.mobilism.material.data.HiddenRelease
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -119,8 +120,28 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
     onLandingPage: (org.mobilism.material.settings.LandingPage) -> Unit = {},
     dailyUsageEnabled: Boolean = true, onDailyUsage: (Boolean) -> Unit = {}, onUpdates: () -> Unit = {},
     customCategoriesEnabled: Boolean = true, onCustomCategories: (Boolean) -> Unit = {},
+    hidden: List<HiddenRelease> = emptyList(), onUnhide: (HiddenRelease) -> Unit = {},
     messageNotifications: (@Composable () -> Unit)? = null) {
     var premiumOpen by rememberSaveable { mutableStateOf(false) }
+    var managingHidden by rememberSaveable { mutableStateOf(false) }
+    if (managingHidden && hidden.isNotEmpty()) {
+        BackHandler { managingHidden = false }
+        Scaffold(topBar = { TopAppBar(title = { AppHeading(stringResource(R.string.hidden_releases), HeadingLevel.Page) },
+            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), { managingHidden = false }) }) }) { padding ->
+            SettingsList(Modifier.padding(padding)) {
+                items(hidden, key = { it.id }) { item ->
+                    val label = item.author?.let { stringResource(R.string.hidden_book_author, item.name, it) } ?: item.name
+                    SettingsRow(label, null, null, Modifier) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            if (hidden.size == 1) managingHidden = false
+                            onUnhide(item)
+                        }) { Text(stringResource(R.string.unhide_release)) }
+                    }
+                }
+            }
+        }
+        return
+    }
     val listState = rememberLazyListState()
     LaunchedEffect(developer.debridEnabled) { if (!developer.debridEnabled) premiumOpen = false }
     BackHandler(enabled = premiumOpen) { premiumOpen = false }
@@ -139,6 +160,9 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
             messageNotifications?.let { setting -> item("message-notifications") { setting() } }
             item("landing-page") { LandingPageSetting(landingPage, onLandingPage) }
             item("content") { ContentVisibilitySetting(hideAdult, onHideAdult) }
+            if (hidden.isNotEmpty()) item("hidden-releases") {
+                SettingsNavigationRow(stringResource(R.string.hidden_releases), null, Icons.Outlined.VisibilityOff) { managingHidden = true }
+            }
             item("custom-categories") { CustomCategoriesSetting(customCategoriesEnabled, onCustomCategories) }
             item("downloads-section") { SettingsSectionLabel(stringResource(R.string.settings_downloads)) }
             item("downloads") { SettingsNavigationRow(stringResource(R.string.settings_downloads), stringResource(R.string.settings_downloads_summary),

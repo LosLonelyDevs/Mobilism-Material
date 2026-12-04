@@ -48,6 +48,7 @@ import org.mobilism.material.data.DiscussionCategory
 import org.mobilism.material.data.DiscussionTopic
 import org.mobilism.material.data.FeedFilters
 import org.mobilism.material.data.FeedOrder
+import org.mobilism.material.data.hides
 import org.mobilism.material.designsystem.LoadingState
 import org.mobilism.material.designsystem.screenMotion
 
@@ -161,7 +162,11 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
     val localCategories by model.customCategories.state.collectAsStateWithLifecycle()
     val customCategoriesEnabled by model.contentPreferences.customCategoriesEnabled.collectAsStateWithLifecycle()
     val categoryStore = model.customCategories.takeIf { customCategoriesEnabled }
-    val library by model.library.state.collectAsStateWithLifecycle()
+    val hidden by model.contentPreferences.hidden.collectAsStateWithLifecycle()
+    val allLibrary by model.library.state.collectAsStateWithLifecycle()
+    val library = remember(allLibrary, hidden) {
+        allLibrary.filterNot { hidden.hides(it.release) || it.latest?.let(hidden::hides) == true || it.update?.let(hidden::hides) == true }
+    }
     val context = LocalContext.current
     val followPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val app = context.applicationContext as MobilismApplication
@@ -246,7 +251,11 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                     observeNewReleases = model::observeNewReleases, discover = app::discoverApps) }
             })
             val loadedHome by home.state.collectAsStateWithLifecycle()
-            val homeState = remember(loadedHome, viewedArtwork) { loadedHome.withViewedArtwork(viewedArtwork) }
+            val homeState = remember(loadedHome, viewedArtwork, hidden) {
+                fun HomeShelf<org.mobilism.material.data.Release>.visible() = copy(items = items.filterNot(hidden::hides))
+                loadedHome.copy(latest = loadedHome.latest.visible(), popular = loadedHome.popular.visible(),
+                    discovery = loadedHome.discovery.visible()).withViewedArtwork(viewedArtwork)
+            }
             var tab by rememberSaveable(feed.section) { mutableStateOf(openingTab ?: BrowseTab.Home) }
             LaunchedEffect(openCategoryFeed) {
                 if (openCategoryFeed) {
@@ -274,7 +283,10 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 tab = if (order == FeedOrder.Top) BrowseTab.Top else BrowseTab.Latest
             }
             FeedScreen(
-                state = feed, auth = auth,
+                state = remember(feed, hidden) {
+                    val items = feed.items.filterNot(hidden::hides)
+                    feed.copy(items = items, awaitingMore = feed.awaitingMore || (items.isEmpty() && feed.items.isNotEmpty() && feed.canLoadMore))
+                }, auth = auth,
                 compact = appearance.compactFeed, onCompact = model.appearance::compactFeed,
                 onReleasesViewed = model::markReleasesViewed,
                 onSection = model::selectSection, onOrder = model::selectOrder,
@@ -348,7 +360,11 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val state by search.state.collectAsStateWithLifecycle()
             val searchCategories by search.categories.collectAsStateWithLifecycle()
             val recentQueries by search.recentQueries.collectAsStateWithLifecycle()
-            SearchScreen(state, search::editQuery, search::submit, search::selectScope, search::loadMore,
+            val visible = remember(state, hidden) {
+                val items = state.items.filterNot(hidden::hides)
+                state.copy(items = items, awaitingMore = state.awaitingMore || (items.isEmpty() && state.items.isNotEmpty() && state.canLoadMore))
+            }
+            SearchScreen(visible, search::editQuery, search::submit, search::selectScope, search::loadMore,
                 categories = searchCategories, onLoadCategories = search::loadCategories, onFilters = search::applyFilters,
                 recentQueries = recentQueries, onRecentQuery = search::searchRecent,
                 onRemoveRecent = search::removeRecent, onClearRecent = search::clearRecent,
@@ -362,7 +378,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             })
             val installed by libraryModel.installed.collectAsStateWithLifecycle()
             val selectedTab by entry.savedStateHandle.getStateFlow("libraryTab", LibraryTab.Installed).collectAsStateWithLifecycle()
-            LibraryScreen(library, installed, model.library, hideAdult = hideAdult, loadCatalog = app::installedCatalog,
+            LibraryScreen(library, installed, model.library, hideAdult = hideAdult, loadCatalog = app::installedCatalog, hidden = hidden,
                 onRefresh = libraryModel::refreshInstalled,
                 onSearch = { nav.navigate("search?query=${android.net.Uri.encode(it)}") },
                 onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() },
@@ -459,6 +475,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             SettingsScreen(debrid, model.debrid, onAppearance = { nav.navigate("appearance") },
                 onDownloads = { nav.navigate("download-preferences") }, onBack = { nav.popBackStack() },
                 hideAdult = hideAdult, onHideAdult = model.contentPreferences::hideAdult,
+                hidden = hidden, onUnhide = model.contentPreferences::unhide,
                 customCategoriesEnabled = customCategoriesEnabled, onCustomCategories = model.contentPreferences::setCustomCategoriesEnabled,
                 onAbout = { nav.navigate("about") }, developer = developer,
                 onDeveloperOptions = { nav.navigate("developer-options") }, diagnostics = app.diagnostics,
@@ -492,7 +509,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             }
             if (customCategoriesEnabled) CustomCategoriesScreen(
                 org.mobilism.material.data.ContentSection.valueOf(requireNotNull(entry.arguments?.getString("section"))),
-                model.customCategories, onBack = { nav.popBackStack() },
+                model.customCategories, onBack = { nav.popBackStack() }, hidden = hidden,
                 onRelease = nav::openReleaseTopic)
         }
         composable("about") {
@@ -527,7 +544,15 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val detail: ReleaseViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
                 initializer { ReleaseViewModel(id, model.repository, createSavedStateHandle()) { app.repository.openTopic(it, forum) } }
             })
-            val state by detail.state.collectAsStateWithLifecycle()
+            val loaded by detail.state.collectAsStateWithLifecycle()
+            val state = remember(loaded, catalog, feed.items) {
+                val release = loaded.release
+                if (release == null || release.section != null) loaded else {
+                    val section = catalog?.entries?.find { (_, categories) -> categories.any { it.id == release.categoryId } }?.key
+                        ?: feed.items.find { it.id == release.id }?.section
+                    loaded.copy(release = release.copy(section = section))
+                }
+            }
             LaunchedEffect(state.release) {
                 val release = state.release ?: return@LaunchedEffect
                 val images = release.galleryImages.take(4)
@@ -559,6 +584,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                     onManage = { section -> nav.navigate("categories/${section.name}") { launchSingleTop = true } })
             }
             ReleaseScreen(state, debrid, downloads, onBack = { nav.popBackStack() }, onRetry = detail::load, onMoreComments = detail::loadComments,
+                onHide = { model.contentPreferences.hide(it); nav.popBackStack() },
                 onCategories = if (categoryStore != null && state.release?.section != null) ({ assigningCategories = true }) else null,
                 onLike = detail::toggleLike, onActionMessageShown = detail::actionMessageShown,
                 onLikePostVerified = detail::likePostVerified, onDismissLikeVerification = detail::dismissLikeVerification,

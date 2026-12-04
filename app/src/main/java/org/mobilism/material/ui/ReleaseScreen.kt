@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.VisibilityOff
+import org.mobilism.material.data.HiddenRelease
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -109,6 +111,7 @@ fun ReleaseScreen(
     onDownloadHosts: (List<String>) -> Unit = {},
     onRefresh: () -> Unit = onRetry,
     onCategories: (() -> Unit)? = null,
+    onHide: ((HiddenRelease) -> Unit)? = null,
     onLikePostVerified: (Long) -> Unit = {}, onDismissLikeVerification: () -> Unit = {},
     descriptionExpanded: Boolean? = null, onDescriptionExpanded: ((Boolean) -> Unit)? = null,
 ) {
@@ -226,6 +229,18 @@ fun ReleaseScreen(
                     Box {
                         AppIconButton(Icons.Outlined.MoreVert, resources.getString(R.string.release_options), { menu = true })
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.extraLarge) {
+                            if (onHide != null) {
+                                val item = remember(it) { HiddenRelease.from(it) }
+                                RoundedMenuItem(
+                                    label = resources.getString(when (item.section) {
+                                        ContentSection.Apps -> R.string.hide_app
+                                        ContentSection.Games -> R.string.hide_game
+                                        ContentSection.Books -> if (item.series) R.string.hide_series else R.string.hide_book
+                                        null -> R.string.hide_release
+                                    }), accent = theme.featured, icon = Icons.Outlined.VisibilityOff,
+                                    onClick = { menu = false; onHide(item) },
+                                )
+                            }
                             if (onCategories != null) RoundedMenuItem(
                                 label = resources.getString(R.string.release_categories), accent = theme.featured, icon = Icons.Outlined.Category,
                                 onClick = { menu = false; onCategories() },

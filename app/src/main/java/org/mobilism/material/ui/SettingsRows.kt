@@ -78,7 +78,7 @@ internal fun SettingsTitle(title: String, modifier: Modifier = Modifier,
 }
 
 @Composable
-internal fun SettingsNavigationRow(title: String, description: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun SettingsNavigationRow(title: String, description: String?, icon: ImageVector, onClick: () -> Unit) {
     SettingsRow(title, description, icon, Modifier.clickable(role = Role.Button, onClick = onClick))
 }
 

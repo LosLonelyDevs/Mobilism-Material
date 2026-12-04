@@ -22,6 +22,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -127,7 +134,7 @@ internal fun ReleaseMetadataFooter(release: Release, expanded: Boolean = false, 
             }
             SingleLineMetadataRow(spacing, listCard, metadata) {
                 val width = if (categoryIconsOnly) 48.dp else categoryWidth
-                if (categories.isNotEmpty()) Row(Modifier.widthIn(max = width).horizontalScroll(rememberScrollState()),
+                if (categories.isNotEmpty()) Row(Modifier.widthIn(max = width).scrollCategoryChips(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) { chips() }
             }
         }
@@ -139,6 +146,23 @@ internal fun ReleaseMetadataFooter(release: Release, expanded: Boolean = false, 
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) { chips() }
         }
     }
+}
+
+@Composable
+internal fun Modifier.scrollCategoryChips(): Modifier {
+    val scroll = rememberScrollState()
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val fade = minOf(12.dp.toPx(), size.width / 3)
+        if (fade > 0 && (if (rtl) scroll.canScrollForward else scroll.canScrollBackward)) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = fade), blendMode = BlendMode.DstIn)
+        }
+        if (fade > 0 && (if (rtl) scroll.canScrollBackward else scroll.canScrollForward)) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                blendMode = BlendMode.DstIn)
+        }
+    }.horizontalScroll(scroll)
 }
 
 @Composable

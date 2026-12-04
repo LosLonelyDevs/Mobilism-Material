@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.mobilism.material.R
 import kotlinx.coroutines.launch
 import org.mobilism.material.data.AppLibraryStore
+import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.FollowingVersions
 import org.mobilism.material.data.InstalledVersion
 import org.mobilism.material.data.InstalledReleaseCatalog
@@ -60,7 +61,9 @@ internal fun LibraryScreen(
     entries: List<LibraryEntry>, installed: InstalledState, store: AppLibraryStore,
     onRefresh: () -> Unit, onSearch: (String) -> Unit, onRelease: (Long) -> Unit, onBack: () -> Unit,
     hideAdult: Boolean, loadCatalog: suspend (Boolean) -> InstalledReleaseCatalog,
-    tab: LibraryTab, onTab: (LibraryTab) -> Unit, following: @Composable (SnackbarHostState) -> Unit,
+    tab: LibraryTab, onTab: (LibraryTab) -> Unit,
+    hidden: List<org.mobilism.material.data.HiddenRelease> = emptyList(),
+    following: @Composable (SnackbarHostState) -> Unit,
 ) {
     val tabState = rememberSaveableStateHolder()
     var query by rememberSaveable { mutableStateOf("") }
@@ -75,16 +78,22 @@ internal fun LibraryScreen(
     fun linkedPackages(follows: List<LibraryEntry>) = follows.asSequence().filter { it.watched }
         .mapNotNull { FollowingVersions.matchingInstalled(it, versions)?.packageName }.toSet()
     val linked = remember(entries, versions) { linkedPackages(entries) }
-    val apps = remember(installed.apps, query, appType, tracking, linked) {
+    var catalog by remember(hideAdult) { mutableStateOf<InstalledReleaseCatalog?>(null) }
+    val names = remember(installed.apps) { installed.apps.groupingBy { latestAppKey(it.label) }.eachCount() }
+    val apps = remember(installed.apps, query, appType, tracking, linked, hidden, catalog) {
         val search = query.trim()
         installed.apps.filter { app ->
+            val match = if (hidden.isEmpty()) null else catalog?.match(app.packageName, app.label, names[latestAppKey(app.label)] == 1)
             (appType.system == null || app.system == appType.system) &&
                 (tracking.tracked == null || (app.packageName in linked) == tracking.tracked) &&
-                (app.label.contains(search, true) || app.packageName.contains(search, true))
+                (app.label.contains(search, true) || app.packageName.contains(search, true)) &&
+                hidden.none { rule ->
+                    rule.id == match?.id || ((rule.section == ContentSection.Apps || rule.section == ContentSection.Games) &&
+                        if (rule.packageName != null) rule.packageName == app.packageName
+                        else rule.name.equals(match?.name ?: app.label, true))
+                }
         }
     }
-    val names = remember(installed.apps) { installed.apps.groupingBy { latestAppKey(it.label) }.eachCount() }
-    var catalog by remember(hideAdult) { mutableStateOf<InstalledReleaseCatalog?>(null) }
     val currentScroll = if (tab == LibraryTab.Installed) installedScroll else downloadedScroll
     val showTop by remember(currentScroll) { derivedStateOf { currentScroll.firstVisibleItemIndex > 0 } }
     val reducedMotion = org.mobilism.material.designsystem.LocalReducedMotion.current

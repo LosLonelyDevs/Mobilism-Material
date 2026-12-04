@@ -9,6 +9,21 @@ class ContentPreferencesStore(context: Context) {
     private val mutableHideAdult = MutableStateFlow(preferences.getBoolean("hide-adult", false))
     val hideAdult = mutableHideAdult.asStateFlow()
 
+    private val mutableHidden = MutableStateFlow(preferences.getStringSet("hidden-releases", emptySet()).orEmpty()
+        .mapNotNull { runCatching { HiddenRelease.decode(it) }.getOrNull() }.sortedBy { it.name.lowercase() })
+    val hidden = mutableHidden.asStateFlow()
+
+    fun hide(item: HiddenRelease) {
+        if (mutableHidden.value.none { it.matches(item) }) saveHidden((mutableHidden.value + item).sortedBy { it.name.lowercase() })
+    }
+
+    fun unhide(item: HiddenRelease) = saveHidden(mutableHidden.value - item)
+
+    private fun saveHidden(items: List<HiddenRelease>) {
+        preferences.edit().putStringSet("hidden-releases", items.map { it.encode() }.toSet()).apply()
+        mutableHidden.value = items
+    }
+
     private val mutableCustomCategories = MutableStateFlow(preferences.getBoolean("custom-categories-enabled", true))
     val customCategoriesEnabled = mutableCustomCategories.asStateFlow()
 

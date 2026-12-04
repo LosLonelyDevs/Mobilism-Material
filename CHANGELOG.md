@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-- Filter installed apps by type or tracking, and followed apps by updates.
-- Compare versions and adjust update checks.
-- Download notifications show transferred sizes.
+- Hide releases across versions and editions. Unhide them in Settings.
+- Filter installed and followed apps, compare versions, and adjust checks.
+- See transferred sizes, search Premium sites, get Premium, and resume TorBox downloads.
 - Anonymous usage counts appearance and feature settings.
-- Search Premium sites, get Premium, and resume TorBox downloads.
 
 ## 0.1.28
 

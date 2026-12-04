@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="hide_app">Hide App</string>
+    <string name="hide_book">Hide Book</string>
+    <string name="hide_series">Hide Series</string>
+    <string name="hide_game">Hide Game</string>
+    <string name="hide_release">Hide Release</string>
+    <string name="hidden_releases">Hidden releases</string>
+    <string name="unhide_release">Unhide</string>
+    <string name="hidden_book_author">%1$s by %2$s</string>
     <string name="browse_tab_home">Home</string>
     <string name="browse_tab_latest">Latest</string>
     <string name="browse_tab_top">Top</string>
