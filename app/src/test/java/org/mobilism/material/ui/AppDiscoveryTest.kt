@@ -5,6 +5,18 @@ import org.junit.Test
 import org.mobilism.material.data.*
 
 class AppDiscoveryTest {
+    @Test fun downloadedAppDropsOutOfSavedPicksByNameAndPackage() {
+        val original = app(10, "Player v1.0").copy(storePackage = "com.example.player")
+        val updated = app(11, "Player v2.0")
+        val renamed = app(12, "Media Player v3.0").copy(storePackage = original.storePackage)
+        val fresh = app(13, "Radio v1.0")
+        val saved = DailySelection(listOf(updated.discoveryKey()), listOf(7L), listOf(renamed.discoveryKey()))
+        val shelves = discoverPicks(listOf(updated, renamed, fresh), listOf(LibraryEntry(original, downloaded = true)),
+            emptyList(), emptyList(), emptyList(), 3, saved = saved)
+        assertEquals(listOf(fresh), shelves.discover)
+        assertTrue(shelves.featured.isEmpty())
+    }
+
     private fun app(id: Long, title: String, category: Long = 7, posted: Long = id) =
         Release(id, title, "Member", null, posted, 0, 0, section = ContentSection.Apps, categoryId = category)
 

@@ -159,13 +159,13 @@ class ForumFormattingPreviewTest {
 
     @Test fun styledModInfoExpandsLanguagesAndCompactsDensities() {
         val styled = mutableStateOf(false)
-        val languages = "af, am, ar, as, az, be, bg, bn, bs, ca, cs, da, de, el, en, en-AU, en-CA, " +
-            "en-GB, en-IN, en-XC, es, es-419, es-ES, es-US, et, eu, fa, fi, fil, fr, fr-CA, gl, gu, " +
+        val languages = "af, am, ar, as, az, be, bg, bn, bs, ca, cs, da, de, el, en-AU, en-CA, " +
+            "en-GB, en-IN, en-XC, es, es-US, et, eu, fa, fi, fr, fr-CA, gl, gu, " +
             "hi, hr, hu, hy, in, is, it, iw, ja, ka, kk, km, kn, ko, ky, lo, lt, lv, mk, ml, mn, mr, " +
             "ms, my, nb, ne, nl, or, pa, pl, pt, pt-BR, pt-PT, ro, ru, si, sk, sl, sq, sr, sr-Latn, " +
-            "sv, sw, ta, te, th, tl, tr, uk, ur, uz, vi, zh, zh-CN, zh-HK, zh-TW, zu"
-        val html = "<b>Example App</b><br>Example description.<br><b>Mod info:</b><br>" +
-            "<b>◉ Premium Unlocked<br>➡ Languages:$languages<br>➡ Screen DPIs: 120dpi, 160dpi, 240dpi, 320dpi, 480dpi, 640dpi<br>Credit: Example</b>"
+            "sv, sw, ta, te, th, tl, tr, uk, ur, uz, vi, zh-CN, zh-HK, zh-TW, zu"
+        val html = "<b>Example App</b><br>Example description.<br><b>What's new:</b><br>No Changelog<br>" +
+            "<b>Package Info:<br>● Supported Languages: $languages;<br>➡ Screen DPIs: 120dpi, 160dpi, 240dpi, 320dpi, 480dpi, 640dpi<br>Credit: Example</b>"
         compose.setContent { MobilismTheme(reduceMotion = true) {
             CompositionLocalProvider(LocalForumFormatting provides ForumFormattingOptions(cleanUpReleaseText = styled.value)) {
                 val release = Release(1, "Example App", "Uploader", null, 0, 0, 0, section = ContentSection.Apps, contentHtml = html)
@@ -175,7 +175,7 @@ class ForumFormattingPreviewTest {
             }
         } }
         compose.onNodeWithTag("release-content").performScrollToKey(ReleaseSection.Mod)
-        val localeCount = compose.onNodeWithText("90 locales")
+        val localeCount = compose.onNodeWithText("85 locales")
         localeCount.assertDoesNotExist()
         compose.runOnIdle { styled.value = true }
         localeCount.assertIsDisplayed()

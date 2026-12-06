@@ -136,14 +136,14 @@ class FollowingChecker(
         return progress
     }
 
-    private fun applyResult(entry: LibraryEntry, current: InstalledVersion?, candidates: List<Release>) {
+    private fun applyResult(entry: LibraryEntry, current: InstalledVersion?, candidates: List<Release>): Unit = synchronized(library) {
         val followed = library.state.value.firstOrNull { it.watched && it.release.id == entry.release.id &&
-            it.linkedPackage == entry.linkedPackage } ?: return
+            it.linkedPackage == entry.linkedPackage } ?: return@synchronized
         val result = FollowingVersions.evaluate(followed, current, candidates)
         library.checked(followed, result.latest, result.update)
         val saved = library.state.value.firstOrNull { it.watched && it.release.id == followed.release.id &&
-            it.linkedPackage == followed.linkedPackage } ?: return
-        val update = result.update
+            it.linkedPackage == followed.linkedPackage } ?: return@synchronized
+        val update = saved.update
         if (update == null) {
             notifications.cancel(entry.release.id)
         } else {

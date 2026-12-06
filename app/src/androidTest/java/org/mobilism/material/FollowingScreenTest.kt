@@ -26,6 +26,33 @@ import org.mobilism.material.ui.ScreenError
 class FollowingScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun checkmarkAcknowledgesOnlyTheDisplayedVersion() {
+        val activity = compose.activity
+        val library = AppLibraryStore(activity)
+        val release = Release(648180400L, "Example Tools v13.2 build 49", "", null, 10, 0, 0)
+        val installed = listOf(InstalledVersion("test.example.tools", "Example Tools", "1.3.2", 49))
+        library.watch(release, true)
+        try {
+            compose.setContent {
+                val entries by library.state.collectAsState()
+                MobilismTheme(reduceMotion = true) {
+                    FollowingScreen(entries.filter { it.release.id == release.id }, installed, FollowCheckState(), null,
+                        FollowPreferences(), FollowingPreferences(activity), FollowingNotifications(activity), library,
+                        {}, {}, { _, _ -> }, {}, SnackbarHostState())
+                }
+            }
+            compose.onNodeWithText("View update").assertExists()
+            compose.onNodeWithContentDescription("I have this version").performScrollTo().performClick()
+            compose.onNodeWithText("View update").assertDoesNotExist()
+            compose.onNodeWithContentDescription("I have this version").assertDoesNotExist()
+            compose.onNodeWithText("Installed: 1.3.2 (build 49)").assertExists()
+            val saved = AppLibraryStore(activity).state.value.single { it.release.id == release.id }
+            assertEquals(release.id, saved.acknowledged?.id)
+        } finally {
+            library.watch(release, false)
+        }
+    }
+
     @Test fun searchAndUpdateFilterUseInstalledVersionAndIntervalSelectionPersists() {
         val activity = compose.activity
         val settings = FollowingPreferences(activity)

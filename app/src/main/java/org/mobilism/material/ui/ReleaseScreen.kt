@@ -347,8 +347,9 @@ fun ReleaseScreen(
                                 if (section.changelogPlaceholder != null) {
                                     Text(section.changelogPlaceholder, style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else if (cleanUpHeadings && section.kind == ReleaseSection.Mod) {
-                                    ModInfoContent(section.html, release.browserUrl ?: "https://forum.mobilism.org/", onRelease)
+                                } else if (cleanUpHeadings) {
+                                    ModInfoContent(section.html, release.browserUrl ?: "https://forum.mobilism.org/", onRelease,
+                                        descriptionTitle = release.title.takeIf { section.kind == ReleaseSection.Description })
                                 } else ReleaseBody(section.html, release.browserUrl ?: "https://forum.mobilism.org/", onRelease, cleanUp = true,
                                     descriptionTitle = release.title.takeIf { section.kind == ReleaseSection.Description })
                             }

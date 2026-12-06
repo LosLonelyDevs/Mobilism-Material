@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FollowingVersionsTest {
+    @Test fun acknowledgedTypoSurvivesRestartAndAllowsNextCorrectlyNumberedBuild() {
+        val typo = release(1, "13.2", "build 49").copy(publishedAt = 10)
+        val saved = LibraryJson.decode(LibraryJson.encode(listOf(LibraryEntry(typo, watched = true, acknowledged = typo)))).single()
+        val current = installed("1.3.2", 49)
+        assertNull(FollowingVersions.evaluate(saved, current, listOf(typo.copy(id = 2))).update)
+        val next = release(3, "1.3.3", "build 50").copy(publishedAt = 12)
+        assertEquals(next, FollowingVersions.evaluate(saved, current, listOf(next)).update)
+        val unnumberedBuild = next.copy(title = "Example v1.3.3")
+        assertEquals(unnumberedBuild, FollowingVersions.evaluate(saved, current, listOf(unnumberedBuild)).update)
+    }
+
     private fun release(id: Long, version: String, suffix: String = "") = Release(id, "Example v$version $suffix".trim(), "", null, 0, 0, 0,
         contentHtml = "<a href=\"https://play.google.com/store/apps/details?id=org.example\">Play</a>")
     private fun installed(version: String, code: Long = 10) = InstalledVersion("org.example", "Example", version, code)

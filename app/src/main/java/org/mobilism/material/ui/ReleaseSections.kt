@@ -38,7 +38,7 @@ object ReleaseSections {
         what['’]?s\s+new(?:\s+in\s+this\s+version)? | changelog | change\s+log |
         ${customPrefix}mod(?:ded)?(?:\s+(?:info(?:rmation)?|features|details|notes|version))?(?:\s*[/&+]\s*(?:info|features|details))? |
         modifications? | what['’]?s\s+(?:modded|modified) | about\s+(?:this\s+)?mod |
-        patch(?:ed)?\s+(?:info|details|features)
+        patch(?:ed)?\s+(?:info|details|features) | package\s+info(?:rmation)?(?=\s*:?\s*$)
         )\s*(?::\s*(.*))?$""")
     private val decoration = Regex("""^[\s\p{So}\p{Sk}\p{Cf}\uFFFD*#_\[\]<>|=~\-]+|[\s\p{So}\p{Sk}\p{Cf}\uFFFD*#_\[\]<>|=~\-]+$""")
     private val modCredit = Regex("""(?i)^(?:mod(?:ded|ified)?|patched|cracked|repacked)\s+by\s+\S.{0,80}$""")

@@ -132,7 +132,10 @@ fun FollowingScreen(
             if (followed.isEmpty()) item { Text(stringResource(R.string.follow_empty), Modifier.padding(16.dp)) }
             else if (visible.isEmpty()) item { Text(stringResource(R.string.follow_no_matches), Modifier.padding(16.dp)) }
             items(visible, key = { it.entry.release.id }) { (entry, device, versions) ->
-                FollowingCard(entry, device, versions, onRelease, onLink = { linkEntry = entry }, onUnfollow = {
+                FollowingCard(entry, device, versions, onRelease, onAcknowledge = { update ->
+                    store.acknowledge(entry, update)
+                    notifications.cancel(entry.release.id)
+                }, onLink = { linkEntry = entry }, onUnfollow = {
                     store.watch(entry.release, false)
                     scope.launch {
                         if (snackbar.showSnackbar(unfollowedLabel, undoLabel) == SnackbarResult.ActionPerformed)
@@ -151,7 +154,8 @@ private fun followIntervalLabel(hours: Long, compact: Boolean = false): String =
 }
 
 @Composable
-private fun FollowingCard(entry: LibraryEntry, installed: InstalledVersion?, result: FollowingVersionResult, onRelease: (Long) -> Unit, onLink: () -> Unit, onUnfollow: () -> Unit) {
+private fun FollowingCard(entry: LibraryEntry, installed: InstalledVersion?, result: FollowingVersionResult, onRelease: (Long) -> Unit,
+    onAcknowledge: (Release) -> Unit, onLink: () -> Unit, onUnfollow: () -> Unit) {
     val title = remember(entry.release.title) { ReleaseTitles.parse(entry.release.title) }
     val latest = result.latest?.let { ReleaseTitles.parse(it.title) }
     val theme = LocalAppTheme.current
@@ -190,6 +194,9 @@ private fun FollowingCard(entry: LibraryEntry, installed: InstalledVersion?, res
                             DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+                result.update?.let { update ->
+                    AppIconButton(Icons.Outlined.CheckCircle, stringResource(R.string.follow_have_version), { onAcknowledge(update) })
                 }
                 AppIconButton(Icons.Outlined.BookmarkRemove, stringResource(R.string.follow_unfollow_app, title.name), onUnfollow)
                 AppIconButton(

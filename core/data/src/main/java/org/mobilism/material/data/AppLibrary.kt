@@ -15,6 +15,7 @@ data class LibraryEntry(
     val latest: Release? = null,
     val lastNotifiedVersion: String? = null,
     val checkError: String? = null,
+    val acknowledged: Release? = null,
 )
 
 /** Local release records. A watch follows one app; downloaded history keeps individual releases. */
@@ -32,6 +33,7 @@ object AppLibrary {
             val entry = (result.getOrNull(index) ?: LibraryEntry(compact(release))).copy(
                 watched = true, linkedPackage = previous?.linkedPackage ?: ReleaseVersions.packageName(release),
                 lastNotifiedVersion = previous?.lastNotifiedVersion,
+                acknowledged = previous?.acknowledged,
             )
             if (index >= 0) result[index] = entry else result.add(0, entry)
         }
@@ -76,6 +78,7 @@ internal object LibraryJson {
             put("update", entry.update?.let(::releaseJson))
             put("linkedPackage", entry.linkedPackage); put("latest", entry.latest?.let(::releaseJson))
             put("lastNotifiedVersion", entry.lastNotifiedVersion); put("checkError", entry.checkError)
+            put("acknowledged", entry.acknowledged?.let(::releaseJson))
         }) }
     }.toString()
 
@@ -93,6 +96,7 @@ internal object LibraryJson {
                     latest = item.optJSONObject("latest")?.let(::release),
                     lastNotifiedVersion = item.optString("lastNotifiedVersion").takeIf(String::isNotBlank),
                     checkError = item.optString("checkError").takeIf(String::isNotBlank),
+                    acknowledged = item.optJSONObject("acknowledged")?.let(::release),
                 )
             }.getOrNull()
         }.filter { it.watched || it.downloaded }.distinctBy { it.release.id }

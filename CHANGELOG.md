@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Hide releases across versions and editions. Unhide them in Settings.
-- Filter installed and followed apps, compare versions, and adjust checks.
-- See transferred sizes, search Premium sites, get Premium, and resume TorBox downloads.
+- Hide releases. Discover skips downloaded apps.
+- Filter installed and followed apps, compare versions, acknowledge updates, and adjust checks.
+- Expand languages, see transferred sizes, search Premium sites, get Premium, and resume TorBox downloads.
 - Anonymous usage counts appearance and feature settings.
 
 ## 0.1.28

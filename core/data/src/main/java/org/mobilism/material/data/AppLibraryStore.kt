@@ -22,8 +22,16 @@ class AppLibraryStore(context: Context) {
     fun remove(entry: LibraryEntry) = change { entries -> entries.filterNot { it.release.id == entry.release.id } }
     fun restore(entry: LibraryEntry) = change { AppLibrary.restore(it, entry) }
 
+    fun acknowledge(snapshot: LibraryEntry, version: Release) = change { entries -> entries.map { entry ->
+        if (entry.release.id == snapshot.release.id && entry.watched && entry.linkedPackage == snapshot.linkedPackage &&
+            entry.acknowledged == snapshot.acknowledged) entry.copy(acknowledged = AppLibrary.compact(version),
+                update = entry.update?.takeUnless { FollowingVersions.notificationKey(it) == FollowingVersions.notificationKey(version) })
+        else entry
+    } }
+
     fun checked(snapshot: LibraryEntry, latest: Release?, update: Release?) = change { entries -> entries.map {
-        if (it.watched && it.release.id == snapshot.release.id && it.linkedPackage == snapshot.linkedPackage)
+        if (it.watched && it.release.id == snapshot.release.id && it.linkedPackage == snapshot.linkedPackage &&
+            it.acknowledged == snapshot.acknowledged)
             it.copy(checkedAt = System.currentTimeMillis(), latest = latest?.let(AppLibrary::compact),
                 update = update?.let(AppLibrary::compact), checkError = null)
         else it
@@ -33,7 +41,7 @@ class AppLibraryStore(context: Context) {
     } }
     fun linkPackage(id: Long, packageName: String?) = change { entries -> entries.map {
         if (it.release.id == id && it.linkedPackage != packageName) it.copy(linkedPackage = packageName,
-            update = null, latest = null, checkedAt = null, checkError = null, lastNotifiedVersion = null) else it
+            update = null, latest = null, checkedAt = null, checkError = null, lastNotifiedVersion = null, acknowledged = null) else it
     } }
     fun notified(id: Long, version: String) = change { entries -> entries.map {
         if (it.watched && it.release.id == id) it.copy(lastNotifiedVersion = version) else it

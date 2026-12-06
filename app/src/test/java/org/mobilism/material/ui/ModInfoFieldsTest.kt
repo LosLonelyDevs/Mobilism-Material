@@ -5,6 +5,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ModInfoFieldsTest {
+    @Test fun buzzKillPackageInfoBeforeModInfoKeepsAllLocales() {
+        val codes = ("af am ar as az be bg bn bs ca cs da de el en-AU en-CA en-GB en-IN en-XC es es-419 es-US " +
+            "et eu fa fi fr fr-CA gl gu hi hr hu hy id in is it iw ja ka kk km kn ko ky lo lt lv mk ml mn mr ms " +
+            "my nb ne nl no or pa pl pt pt-BR pt-PT ro ru si sk sl sq sr sr-Latn sv sw ta te th tl tr uk ur uz vi " +
+            "zh zh-CN zh-HK zh-TW zu").split(' ')
+        val html = "<b>What's new:</b><br>- Lots of fixes<br><b>Package Info:</b><br>" +
+            "<span style='color:#008000'><span style='font-weight:bold'>● Supported Languages: " +
+            codes.joinToString(", ") + ";<br>● Supported Cpu Architecture: Armeabi-v7a, Arm64-v8a, X86, X86_64;" +
+            "<br>● Supported Screen Dpi: Ldpi, Mdpi, Tvdpi, Hdpi, Xhdpi, Xxhdpi, Xxxhdpi.</span></span>" +
+            "<br><b>Mod Info:</b><br>Additional details"
+        val url = "https://forum.mobilism.org/viewtopic.php?t=6481804"
+        val body = ReleaseContentParser.parse(html, emptyList(), url).bodyHtml
+        val mod = ReleaseSections.parse(body, cleanUp = true).single { it.kind == ReleaseSection.Mod }
+        val field = ModInfoFields.parse(mod.html, url, false).filterIsInstance<ModInfoPart.Languages>().single()
+        assertEquals(codes, field.values)
+        assertTrue(field.expandable)
+    }
+
     private fun parts(html: String, markdown: Boolean = false) = ModInfoFields.parse(html, "https://forum.mobilism.org/", markdown)
 
     @Test fun separatesOnlyRecognizedFieldsAndKeepsTheOtherMarkup() {
@@ -26,6 +44,25 @@ class ModInfoFieldsTest {
         val result = parts("<b>Supported languages:</b><br>English, French<br><b>Screen densities</b><br>320 / 480")
         assertEquals(listOf(ModInfoPart.Languages(listOf("English", "French")), ModInfoPart.Densities(listOf("320", "480"))), result)
         assertFalse((result.first() as ModInfoPart.Languages).expandable)
+    }
+
+    @Test fun packageInfoAfterNoChangelogUsesTheExpandableLanguagesRow() {
+        val codes = ("af am ar as az be bg bn bs ca cs da de el en-AU en-CA en-GB en-IN en-XC es es-US et eu fa fi " +
+            "fr fr-CA gl gu hi hr hu hy in is it iw ja ka kk km kn ko ky lo lt lv mk ml mn mr ms my nb ne nl or pa pl " +
+            "pt pt-BR pt-PT ro ru si sk sl sq sr sr-Latn sv sw ta te th tl tr uk ur uz vi zh-CN zh-HK zh-TW zu").split(' ')
+        val cpu = "● Supported Cpu Architecture: Armeabi-v7a, Arm64-v8a, X86_64;"
+        val dpi = "● Supported Screen Dpi: Ldpi, Mdpi, Tvdpi, Hdpi, Xhdpi, Xxhdpi, Xxxhdpi."
+        val url = "https://forum.mobilism.org/viewtopic.php?t=6475645"
+        val html = "<b>What's new:</b><br>No Changelog<br><b>Package Info:<br>● Supported Languages: " +
+            codes.joinToString(", ") + ";<br>$cpu<br>$dpi</b>"
+        val body = ReleaseContentParser.parse(html, emptyList(), url).bodyHtml
+        val sections = ReleaseSections.parse(body, cleanUp = true).associateBy { it.kind }
+        assertEquals("No Changelog", sections[ReleaseSection.Changes]?.changelogPlaceholder)
+        val fields = ModInfoFields.parse(sections.getValue(ReleaseSection.Mod).html, url, markdown = false)
+        val languages = fields.filterIsInstance<ModInfoPart.Languages>().single()
+        assertTrue(languages.expandable)
+        assertEquals(codes, languages.values)
+        assertEquals("$cpu $dpi", Jsoup.parse(fields.filterIsInstance<ModInfoPart.Body>().single().html).text())
     }
 
     @Test fun usesTheListStructureAcrossLinesAndPreservesUnfamiliarEntries() {

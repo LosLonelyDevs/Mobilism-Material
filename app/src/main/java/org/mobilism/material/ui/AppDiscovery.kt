@@ -1,6 +1,7 @@
 package org.mobilism.material.ui
 
 import org.mobilism.material.data.AppLibrary
+import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.LibraryEntry
 import org.mobilism.material.data.Release
 import org.mobilism.material.data.ReleaseCategory
@@ -85,11 +86,18 @@ internal fun discoverPicks(ranked: List<Release>, library: List<LibraryEntry>, l
     }
 
     val excluded = mutableSetOf<String>()
+    val downloadedPackages = mutableSetOf<String>()
+    for (entry in library) {
+        if (!entry.downloaded || (entry.release.section != null && entry.release.section != ContentSection.Apps)) continue
+        excluded += key(entry.release)
+        (entry.release.storePackage ?: ReleaseVersions.packageName(entry.release))?.let(downloadedPackages::add)
+    }
     val interests = mutableMapOf<String, Long>()
     val installedNames = installed.values.mapTo(mutableSetOf(), ::latestAppKey)
     val linkedPackages = AppLibrary.linkedFollowPackages(library)
     for ((name, release) in catalog) {
         val storePackage = release.storePackage ?: release.takeIf { it.contentHtml.isNotEmpty() }?.let(ReleaseVersions::packageName)
+        if (storePackage in downloadedPackages) excluded += name
         if (name in installedNames || storePackage in installed || storePackage in linkedPackages) {
             excluded.add(name)
             release.categoryId?.let { interests[name] = it }
