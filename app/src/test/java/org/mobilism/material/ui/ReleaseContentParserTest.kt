@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReleaseContentParserTest {
+    @Test fun atvToolsKeepsFAndSOnTheirArm64Downloads() {
+        val html = "<u>Download Instructions:</u><br>" +
+            "<b>atvTools F:</b><br>" + mirrors("f") + cpu("arm64-v8a", "f64") +
+            "<b>atvTools S:</b><br>" + mirrors("s") + cpu("arm64-v8a", "s64")
+        val parsed = ReleaseContentParser.parse(html, emptyList(), "https://forum.mobilism.org/viewtopic.php?t=6478825")
+        val groups = DownloadGroups.group(parsed.downloads, org.mobilism.material.settings.DownloadPreferences())
+        val expected = mapOf("atvTools F" to "f", "atvTools F / arm64-v8a" to "f64",
+            "atvTools S" to "s", "atvTools S / arm64-v8a" to "s64")
+        assertEquals(expected.keys, groups.map { it.title }.toSet())
+        for (group in groups) {
+            assertEquals(3, group.links.size)
+            assertTrue(group.links.all { it.url.substringAfterLast('/') == expected.getValue(group.title) })
+        }
+    }
+
     @Test fun githubDirectAndMirrorsFromReportedReleaseShareUniversalGroup() {
         val html = """<u>More Info:</u><br/><a href='https://github.com/LosLonelyDevs/Mobilism-Material'>Project</a><br/>
             <u>Download Instructions:</u> Download and install the APK. <br/><br/>

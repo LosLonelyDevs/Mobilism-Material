@@ -80,8 +80,10 @@ object ReleaseContentParser {
                         val next = labels.single()
                         val previous = previousLabels.lastOrNull()
                         parents = when {
-                            next.headingLevel != null -> parents.takeWhile { (it.headingLevel ?: Int.MAX_VALUE) < next.headingLevel }
-                            previous == null || DownloadGroups.isArchitectureOnly(next.text) != DownloadGroups.isArchitectureOnly(previous.text) -> emptyList()
+                            next.headingLevel != null -> previousLabels.takeWhile { (it.headingLevel ?: Int.MAX_VALUE) < next.headingLevel }
+                            previous == null -> emptyList()
+                            DownloadGroups.isArchitectureOnly(next.text) && !DownloadGroups.isArchitectureOnly(previous.text) -> previousLabels
+                            !DownloadGroups.isArchitectureOnly(next.text) && DownloadGroups.isArchitectureOnly(previous.text) -> emptyList()
                             else -> parents
                         }
                         parents + next
