@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import org.mobilism.material.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -176,7 +177,8 @@ internal fun AppUpdateHost(checker: AppUpdateChecker, updater: AppUpdateViewMode
         if (required) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
         } else {
-            Box(if (showUpdates) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
+            // Keep navigation state while the updates page covers this content.
+            Box(if (showUpdates) Modifier.fillMaxSize().drawWithContent { }.clearAndSetSemantics { } else Modifier.fillMaxSize()) {
                 content { showUpdates = true }
             }
         }

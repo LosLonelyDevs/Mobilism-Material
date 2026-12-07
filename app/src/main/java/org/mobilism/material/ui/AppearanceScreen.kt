@@ -41,6 +41,7 @@ import org.mobilism.material.settings.AppearanceStore
 @Composable
 fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () -> Unit) {
     var showThemes by remember { mutableStateOf(false) }
+    val holidaySnowAvailable = LocalHolidaySnowAvailable.current
     if (showThemes) {
         ThemePicker(state, onDismiss = { showThemes = false }, onSelect = {
             store.selectTheme(it)
@@ -68,6 +69,10 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
             item { SettingsSectionLabel(stringResource(R.string.appearance_font)) }
             item { Box(Modifier.padding(horizontal = 16.dp)) { FontPicker(state, store) } }
             item { SettingsSectionLabel(stringResource(R.string.appearance_motion)) }
+            if (holidaySnowAvailable) item {
+                AppearanceToggle(stringResource(R.string.appearance_holiday_snow), null,
+                    state.holidaySnow, store::setHolidaySnow)
+            }
             item {
                 AppearanceToggle(stringResource(R.string.appearance_reduce_motion), stringResource(R.string.appearance_reduce_motion_summary),
                     state.reduceMotion, store::reduceMotion)
@@ -77,7 +82,7 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
 }
 
 @Composable
-private fun AppearanceToggle(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun AppearanceToggle(title: String, description: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     SettingsToggleRow(title, description, null, checked, Modifier.semantics { contentDescription = title }, onCheckedChange)
 }
 

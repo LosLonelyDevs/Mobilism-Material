@@ -26,6 +26,7 @@ data class AppearanceState(
     val customFontName: String? = null,
     val compactFeed: Boolean = false,
     val releaseTextCleanup: Boolean = true,
+    val holidaySnow: Boolean = true,
 ) {
     val themes: List<ThemeDefinition> get() = ThemeCatalog.builtIn + customThemes
     val theme: ThemeDefinition get() = ThemeCatalog.resolve(themeId, customThemes)
@@ -35,7 +36,7 @@ class AppearanceStore(private val context: Context) {
     private val preferences = context.getSharedPreferences("material-appearance", Context.MODE_PRIVATE)
     private val directory = File(context.filesDir, "themes")
     private val fontDirectory = File(context.filesDir, "fonts")
-    private val mutableState = MutableStateFlow(AppearanceState(releaseTextCleanup = restoreReleaseTextCleanup()))
+    private val mutableState = MutableStateFlow(savedSelection().copy(releaseTextCleanup = restoreReleaseTextCleanup()))
     val state = mutableState.asStateFlow()
 
     internal fun savedSelection() = AppearanceState(
@@ -43,6 +44,7 @@ class AppearanceStore(private val context: Context) {
         font = AppFont.entries.firstOrNull { it.name == preferences.getString("font", null) } ?: AppFont.Geist,
         reduceMotion = preferences.getBoolean("reduce-motion", false),
         compactFeed = preferences.getBoolean("compact-feed", false),
+        holidaySnow = preferences.getBoolean(HOLIDAY_SNOW, true),
     )
 
     suspend fun load() = withContext(Dispatchers.IO) {
@@ -55,6 +57,7 @@ class AppearanceStore(private val context: Context) {
         val selected = savedSelection()
         mutableState.update { selected.copy(
             releaseTextCleanup = it.releaseTextCleanup,
+            holidaySnow = it.holidaySnow,
             font = if (selected.font == AppFont.Custom && customFont == null) AppFont.Geist else selected.font,
             customThemes = themes,
             customFontFile = customFont,
@@ -74,6 +77,11 @@ class AppearanceStore(private val context: Context) {
     fun setReleaseTextCleanup(enabled: Boolean) {
         preferences.edit().putBoolean(RELEASE_TEXT_CLEANUP, enabled).apply()
         mutableState.update { it.copy(releaseTextCleanup = enabled) }
+    }
+
+    fun setHolidaySnow(enabled: Boolean) {
+        preferences.edit().putBoolean(HOLIDAY_SNOW, enabled).apply()
+        mutableState.update { it.copy(holidaySnow = enabled) }
     }
 
     fun selectTheme(theme: ThemeDefinition) {
@@ -139,6 +147,7 @@ class AppearanceStore(private val context: Context) {
     private companion object {
         const val MAX_FONT_BYTES = 10L * 1024 * 1024
         const val RELEASE_TEXT_CLEANUP = "release-text-cleanup"
+        const val HOLIDAY_SNOW = "holiday-snow-2026"
     }
 
     fun reduceMotion(reduced: Boolean) {

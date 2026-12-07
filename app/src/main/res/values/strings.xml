@@ -132,6 +132,7 @@
     <string name="appearance_releases">Releases</string>
     <string name="appearance_font">Font</string>
     <string name="appearance_motion">Motion</string>
+    <string name="appearance_holiday_snow">Holiday snowfall</string>
     <string name="appearance_compact_lists">Compact lists</string>
     <string name="appearance_compact_lists_summary">Show smaller rows in Latest and Top.</string>
     <string name="appearance_format_release_text">Format release text</string>

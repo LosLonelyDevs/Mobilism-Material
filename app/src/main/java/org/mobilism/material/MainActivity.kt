@@ -14,6 +14,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.designsystem.resolveAppTheme
 import org.mobilism.material.ui.MobilismApp
+import org.mobilism.material.ui.HolidaySnowHost
+import org.mobilism.material.ui.rememberHolidaySnowAvailable
 import org.mobilism.material.following.FollowingNotifications
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -95,16 +97,18 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             MobilismTheme(theme, appearance.font, appearance.reduceMotion, appearance.customFontFile) {
-                org.mobilism.material.ui.ConnectionRecoveryHost(app.connectionRecovery) {
-                    MobilismApp(app, notificationRelease, fromNotification = fromNotification, notificationMessage = notificationMessage, linkedPost = linkedPost) {
-                        linkedPost = null
-                        notificationRelease = null
-                        notificationMessage = null
-                        intent.removeExtra(FollowingNotifications.EXTRA_RELEASE)
-                        intent.removeExtra(MessageNotifications.EXTRA_ACCOUNT)
-                        intent.removeExtra(MessageNotifications.EXTRA_CONVERSATION)
-                        intent.removeExtra(MessageNotifications.EXTRA_MESSAGE)
-                        intent.data = null
+                HolidaySnowHost(rememberHolidaySnowAvailable(), appearance.holidaySnow) {
+                    org.mobilism.material.ui.ConnectionRecoveryHost(app.connectionRecovery) {
+                        MobilismApp(app, notificationRelease, fromNotification = fromNotification, notificationMessage = notificationMessage, linkedPost = linkedPost) {
+                            linkedPost = null
+                            notificationRelease = null
+                            notificationMessage = null
+                            intent.removeExtra(FollowingNotifications.EXTRA_RELEASE)
+                            intent.removeExtra(MessageNotifications.EXTRA_ACCOUNT)
+                            intent.removeExtra(MessageNotifications.EXTRA_CONVERSATION)
+                            intent.removeExtra(MessageNotifications.EXTRA_MESSAGE)
+                            intent.data = null
+                        }
                     }
                 }
             }

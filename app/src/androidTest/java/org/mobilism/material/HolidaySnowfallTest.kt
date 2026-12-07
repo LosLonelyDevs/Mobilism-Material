@@ -1,0 +1,130 @@
+package org.mobilism.material
+
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mobilism.material.designsystem.LocalReducedMotion
+import org.mobilism.material.designsystem.MobilismTheme
+import org.mobilism.material.settings.AppearanceStore
+import org.mobilism.material.ui.AppearanceScreen
+import org.mobilism.material.ui.HolidaySnowHost
+
+@RunWith(AndroidJUnit4::class)
+class HolidaySnowfallTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun switchOnlyAppearsDuringTheHolidayAndRemembersOptOut() {
+        val context = object : ContextWrapper(compose.activity) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("snow-test-$name", mode)
+        }
+        val prefs = context.getSharedPreferences("material-appearance", 0)
+        prefs.edit().clear().commit()
+        try {
+            val store = AppearanceStore(context)
+            val available = mutableStateOf(false)
+            val label = compose.activity.getString(R.string.appearance_holiday_snow)
+            compose.setContent {
+                val state by store.state.collectAsState()
+                MobilismTheme(reduceMotion = true) {
+                    HolidaySnowHost(available.value, state.holidaySnow) {
+                        AppearanceScreen(state, store) {}
+                    }
+                }
+            }
+            val list = compose.onNode(hasScrollToIndexAction())
+            val reduceMotion = compose.activity.getString(R.string.appearance_reduce_motion)
+            list.performScrollToNode(hasContentDescription(reduceMotion))
+            compose.onNodeWithContentDescription(label).assertDoesNotExist()
+            compose.runOnIdle { available.value = true }
+            list.performScrollToNode(hasContentDescription(label))
+            val layout = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            assertEquals(1, layout.single().lineCount)
+            compose.onNodeWithContentDescription(label).assertIsDisplayed().assertIsOn().performClick().assertIsOff()
+            val restored = AppearanceStore(context)
+            assertFalse(restored.state.value.holidaySnow)
+            runBlocking { restored.load() }
+            assertFalse(restored.state.value.holidaySnow)
+            compose.runOnIdle { available.value = false }
+            compose.onNodeWithContentDescription(label).assertDoesNotExist()
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test fun snowMovesBehindThePageAndStopsForReducedMotionOrOptOut() {
+        val available = mutableStateOf(false)
+        val enabled = mutableStateOf(true)
+        val reduced = mutableStateOf(false)
+        var taps = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MobilismTheme {
+                CompositionLocalProvider(LocalReducedMotion provides reduced.value) {
+                    Box(Modifier.size(260.dp, 340.dp).testTag("page")) {
+                        HolidaySnowHost(available.value, enabled.value) {
+                            Scaffold { padding ->
+                                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(72.dp).background(Color.Blue).clickable { taps++ }.testTag("control"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun frame() = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap()
+        fun advance() = compose.mainClock.advanceTimeBy(100)
+
+        advance()
+        val plain = frame()
+        val control = compose.onNodeWithTag("control")
+        val plainControl = control.captureToImage().asAndroidBitmap()
+        available.value = true
+        advance()
+        val first = frame()
+        assertFalse("Snow should be visible behind the scaffold", plain.sameAs(first))
+        compose.mainClock.advanceTimeBy(2_000)
+        assertFalse("Flakes should change position", first.sameAs(frame()))
+        assertTrue("The foreground must keep its original pixels", plainControl.sameAs(control.captureToImage().asAndroidBitmap()))
+        reduced.value = true
+        compose.mainClock.advanceTimeBy(1_000)
+        assertTrue("Reduced motion removes snowfall", plain.sameAs(frame()))
+        reduced.value = false
+        enabled.value = false
+        advance()
+        assertTrue("Opting out removes snowfall", plain.sameAs(frame()))
+        enabled.value = true
+        advance()
+        control.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, taps) }
+    }
+}
