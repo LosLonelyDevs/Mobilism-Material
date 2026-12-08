@@ -37,7 +37,7 @@ data class ApiRequestLimits(
     val customTopLifetime: Boolean = false,
     val customLatestLifetime: Boolean = false,
     val cacheResets: Map<String, Int> = emptyMap(),
-    val noticePollIntervalMinutes: Int = 720,
+    val noticePollIntervalMinutes: Int = 360,
 ) {
     val noticePollIntervalMs: Long get() = noticePollIntervalMinutes * 60_000L
 

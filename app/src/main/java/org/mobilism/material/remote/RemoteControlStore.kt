@@ -157,7 +157,7 @@ internal class RemoteControlStore(
             try {
                 val request = gates.beginIfDue()
                 // Finish the single bounded request if the activity stops mid-fetch.
-                // Otherwise the saved attempt could leave a cold client empty for 12 hours.
+                // Otherwise a cold client could lack controls for an entire polling interval.
                 config = withContext(NonCancellable) { fetch(request) }
                 if (request != null) config.gateValues?.let { gates.accept(request, it) }
                 fetchedAt = now()

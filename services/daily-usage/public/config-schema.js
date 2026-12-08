@@ -2,7 +2,7 @@ import { validateAudience } from './audience.js';
 import { validateUserAgentRules } from './user-agent-rules.js';
 
 export const limitFields = [
-  ['noticePollIntervalMinutes', 'Notice and config check interval (minutes)', 720, 15, 1440],
+  ['noticePollIntervalMinutes', 'Notice and config check interval (minutes)', 360, 15, 1440],
   ['searchSpacingMs', 'Minimum search spacing (ms)', 3000, 1000, 60000],
   ['searchCacheTtlMs', 'Search cache lifetime (ms)', 300000, 0, 3600000],
   ['searchFailureCooldownMs', 'Failed search cooldown (ms)', 60000, 60000, 3600000],

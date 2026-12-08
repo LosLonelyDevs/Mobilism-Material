@@ -13,7 +13,7 @@ import { followingControlsAvailable, followingMinimumVersion } from '../public/l
 const freshNotice = () => ({ id: `notice-${crypto.randomUUID()}`, title: '', message: '', mode: 'notice', frequency: 'once', enabled: false,
   startsAt: null, endsAt: null, minVersionCode: 1, maxVersionCode: null, requiredVersionCode: null, linkText: null, linkUrl: null, deviceNotification: false, audience: { type: 'everyone' } });
 const groups = [
-  { name: 'Notice polling', hint: 'Updated clients share this interval across automatic config checks. Versions through 0.1.28 use their built-in schedule. Changes reach each device at its next successful check.', keys: ['noticePollIntervalMinutes'] },
+  { name: 'Notice polling', hint: 'The default is 6 hours, or 4 scheduled checks per day. Changes reach updated devices at the next successful check. Published versions through 0.1.28 use their built-in schedule.', keys: ['noticePollIntervalMinutes'] },
   { name: 'Search', hint: 'Search requests, result caching, and category scans.', keys: ['searchSpacingMs', 'searchCacheTtlMs', 'searchFailureCooldownMs', 'categorySearchRequestLimit', 'categorySearchConcurrency'] },
   { name: 'API reads', hint: 'Read pacing and cooldowns. Server Retry-After remains authoritative.', keys: ['readRetryDelayMs', 'readSpacingMs', 'readConcurrency', 'readFailureCooldownMs', 'readFailureMaxCooldownMs'] },
 

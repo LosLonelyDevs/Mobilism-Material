@@ -93,7 +93,7 @@ Links appear after the message with the configured link text. They open in the u
 
 | Control | App default | Allowed range |
 | --- | ---: | ---: |
-| Notice and config check interval | 720 minutes (12 hours) | 15 to 1,440 minutes |
+| Notice and config check interval | 360 minutes (6 hours) | 15 to 1,440 minutes |
 | Minimum search spacing | 3,000 ms | 1,000 to 60,000 ms |
 | Search cache lifetime | 300,000 ms | 0 to 3,600,000 ms |
 | Failed search cooldown | 60,000 ms | 60,000 to 3,600,000 ms |
@@ -171,7 +171,7 @@ Failure cooldowns double after repeated failures, up to the configured maximum. 
 
 Notices, API limits, and the other shared app controls stay in memory. A cold start begins with their shipped defaults. Failed requests, invalid documents, and expired configuration discard these overrides. Account-specific feature gates use the separate 24-hour device cache described above.
 
-Set **Controls > API controls > Limits > Notice polling** to change the interval. An updated app uses the new interval after its next successful config fetch. Clear the field and save to restore 12 hours. Published APKs through 0.1.28 keep their built-in schedule.
+Set **Controls > API controls > Limits > Notice polling** to change the interval. An updated app uses the new interval after its next successful config fetch. Clear the field and save to restore 6 hours. Published APKs through 0.1.28 keep their built-in schedule.
 
 The device remembers the polling interval and last attempt across restarts. A cold foreground launch or Following check can fetch sooner to restore memory-only controls after a successful check. Failed checks restore the default interval and keep their cooldown across restarts. A manual **Refresh notice** or **Check app notices** can fetch once per 15 seconds.
 

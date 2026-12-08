@@ -12,18 +12,20 @@ import org.mobilism.material.data.NoticeAudience
 
 class RemoteControlStoreTest {
     @Test fun foregroundAndBackgroundShareOneAutomaticCheckPerInterval() = runBlocking {
-        for ((minutes, expected) in listOf(720 to 2, 15 to 96, 1440 to 1)) {
+        for ((override, expected) in listOf(null to 4, 15 to 96, 1440 to 1)) {
             val requests = mutableListOf<Long>()
             var time = 0L
             val store = RemoteControlStore({
                 requests += time
-                RemoteAppConfig(ApiRequestLimits.Defaults.copy(noticePollIntervalMinutes = minutes))
+                if (override == null) RemoteAppConfig()
+                else RemoteAppConfig(ApiRequestLimits.Defaults.copy(noticePollIntervalMinutes = override))
             }, now = { time }, wallTime = { time })
             while (time < 86_400_000L) {
                 if (time % 900_000L == 0L) store.refresh(background = true)
                 store.refresh()
                 time += 30_000L
             }
+            val minutes = override ?: 360
             assertEquals((0 until expected).map { it * minutes * 60_000L }, requests)
         }
     }
@@ -46,7 +48,7 @@ class RemoteControlStoreTest {
         store.refresh(force = true)
         time += ApiRequestLimits.Defaults.noticePollIntervalMs
         store.refresh()
-        assertEquals(listOf(15, 1440, 720), scheduled)
+        assertEquals(listOf(15, 1440, 360), scheduled)
     }
 
     @Test fun coldWorkersShareCooldownAndForegroundCanRestoreMemoryOnlyControls() = runBlocking {
@@ -91,7 +93,7 @@ class RemoteControlStoreTest {
         fun launchStore() = RemoteControlStore({ calls++; error("offline") },
             now = { time }, wallTime = { time }, initialPoll = plan, savePoll = { plan = it })
         launchStore().refresh(background = true)
-        assertEquals(720, plan.minutes)
+        assertEquals(360, plan.minutes)
         time += ApiRequestLimits.Defaults.noticePollIntervalMs - 1
         launchStore().refresh(background = true)
         launchStore().refresh()
