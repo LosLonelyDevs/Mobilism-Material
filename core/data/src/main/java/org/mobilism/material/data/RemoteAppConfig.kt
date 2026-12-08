@@ -37,7 +37,10 @@ data class ApiRequestLimits(
     val customTopLifetime: Boolean = false,
     val customLatestLifetime: Boolean = false,
     val cacheResets: Map<String, Int> = emptyMap(),
+    val noticePollIntervalMinutes: Int = 720,
 ) {
+    val noticePollIntervalMs: Long get() = noticePollIntervalMinutes * 60_000L
+
     companion object {
         val Defaults = ApiRequestLimits()
 
@@ -79,6 +82,7 @@ data class ApiRequestLimits(
                 value("premiumHostCacheTtlMs", Defaults.premiumHostCacheTtlMs, 0L..604_800_000L),
                 value("releaseTopCacheTtlMs", -1, 0L..86_400_000L) >= 0,
                 value("releaseLatestCacheTtlMs", -1, 0L..86_400_000L) >= 0,
+                noticePollIntervalMinutes = value("noticePollIntervalMinutes", Defaults.noticePollIntervalMinutes.toLong(), 15L..1_440L).toInt(),
             )
         }
     }

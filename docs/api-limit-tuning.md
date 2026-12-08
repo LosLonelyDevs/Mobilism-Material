@@ -1,6 +1,8 @@
 # API limit tuning
 
-Start with this conservative profile if clients still generate too much traffic. These are starting values, not a measured server capacity. All durations are milliseconds.
+For Vercel config traffic, use **Controls > API controls > Limits > Notice polling**. The default of 720 minutes gives an active client two scheduled checks a day. A 1,440-minute interval gives one. A longer interval also delays delivery of new notices and control changes. Published APKs through 0.1.28 keep their original schedule.
+
+For traffic to Mobilism, start with the values below. Durations in the table are milliseconds.
 
 | Group | Field | Value |
 | --- | --- | ---: |

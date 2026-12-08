@@ -5,6 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteAppConfigTest {
+    @Test fun noticePollingAcceptsWholeMinutesWithinTheWorkManagerRange() {
+        fun interval(value: Any) = ApiRequestLimits.parse(JSONObject().put("noticePollIntervalMinutes", value))
+            .noticePollIntervalMinutes
+        for (minutes in listOf(15, 720, 1440)) assertEquals(minutes, interval(minutes))
+        for (invalid in listOf(14, 1441, 15.5, "720", JSONObject.NULL)) {
+            assertEquals(ApiRequestLimits.Defaults.noticePollIntervalMinutes, interval(invalid))
+        }
+    }
+
     @Test fun cacheLifetimesAndResetsAcceptOnlySupportedValues() {
         val limits = RemoteAppConfig.parse("""{"schema":2,"limits":{"releaseTopCacheTtlMs":0,
             "releaseLatestCacheTtlMs":12345,"premiumHostCacheTtlMs":604800001},

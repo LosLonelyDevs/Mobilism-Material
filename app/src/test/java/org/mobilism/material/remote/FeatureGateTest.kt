@@ -3,6 +3,7 @@ package org.mobilism.material.remote
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import org.mobilism.material.data.ApiRequestLimits
 import org.mobilism.material.data.FeatureGate
 import org.mobilism.material.data.GateRequest
 import org.mobilism.material.data.NoticeAudience
@@ -37,7 +38,7 @@ class FeatureGateTest {
         next.refresh()
         assertNotNull(requests.last())
         assertTrue(next.featureGates.value[snow])
-        time += RemoteControlStore.REFRESH_MS
+        time += ApiRequestLimits.Defaults.noticePollIntervalMs
         next.refresh()
         assertNull(requests.last())
         assertTrue(next.featureGates.value[snow])

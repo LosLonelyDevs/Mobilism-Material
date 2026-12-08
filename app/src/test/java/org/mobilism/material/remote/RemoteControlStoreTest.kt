@@ -1,6 +1,8 @@
 package org.mobilism.material.remote
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.mobilism.material.data.ApiRequestLimits
@@ -9,6 +11,116 @@ import org.mobilism.material.data.RemoteAppConfig
 import org.mobilism.material.data.NoticeAudience
 
 class RemoteControlStoreTest {
+    @Test fun foregroundAndBackgroundShareOneAutomaticCheckPerInterval() = runBlocking {
+        for ((minutes, expected) in listOf(720 to 2, 15 to 96, 1440 to 1)) {
+            val requests = mutableListOf<Long>()
+            var time = 0L
+            val store = RemoteControlStore({
+                requests += time
+                RemoteAppConfig(ApiRequestLimits.Defaults.copy(noticePollIntervalMinutes = minutes))
+            }, now = { time }, wallTime = { time })
+            while (time < 86_400_000L) {
+                if (time % 900_000L == 0L) store.refresh(background = true)
+                store.refresh()
+                time += 30_000L
+            }
+            assertEquals((0 until expected).map { it * minutes * 60_000L }, requests)
+        }
+    }
+
+    @Test fun changingAndClearingThePublishedIntervalReschedulesTheWorker() = runBlocking {
+        var time = 0L
+        var override = 15
+        val scheduled = mutableListOf<Int>()
+        val store = RemoteControlStore({
+            RemoteAppConfig(ApiRequestLimits.Defaults.copy(noticePollIntervalMinutes = override))
+        }, now = { time }, reschedule = { scheduled += it })
+        store.refresh()
+        override = 1440
+        time += 15 * 60_000L
+        store.refresh()
+        override = ApiRequestLimits.Defaults.noticePollIntervalMinutes
+        time += 15 * 60_000L
+        store.refresh()
+        assertEquals(1440, store.pollIntervalMinutes)
+        store.refresh(force = true)
+        time += ApiRequestLimits.Defaults.noticePollIntervalMs
+        store.refresh()
+        assertEquals(listOf(15, 1440, 720), scheduled)
+    }
+
+    @Test fun coldWorkersShareCooldownAndForegroundCanRestoreMemoryOnlyControls() = runBlocking {
+        var plan = NoticePollPlan()
+        var time = 0L
+        var calls = 0
+        var offline = false
+        fun launchStore() = RemoteControlStore({
+            calls++
+            if (offline) error("offline")
+            RemoteAppConfig(ApiRequestLimits.Defaults.copy(noticePollIntervalMinutes = 15))
+        }, now = { time }, wallTime = { time }, initialPoll = plan, savePoll = { plan = it })
+        launchStore().refresh()
+        time += 30_000L
+        val restarted = launchStore()
+        restarted.refresh(background = true)
+        assertEquals(1, calls)
+        assertFalse(restarted.hasConfiguration)
+        restarted.refresh()
+        assertTrue(restarted.hasConfiguration)
+        assertEquals(2, calls)
+        offline = true
+        time += 15 * 60_000L
+        launchStore().refresh(background = true)
+        assertEquals(3, calls)
+        time += 14_999L
+        launchStore().refresh(force = true)
+        launchStore().refresh()
+        assertEquals(3, calls)
+        time++
+        offline = false
+        val manual = launchStore()
+        manual.refresh(force = true)
+        assertTrue(manual.hasConfiguration)
+        assertEquals(4, calls)
+    }
+
+    @Test fun failedAutomaticCheckFallsBackAndRemainsThrottledAcrossRestarts() = runBlocking {
+        var plan = NoticePollPlan(minutes = 15)
+        var calls = 0
+        var time = 0L
+        fun launchStore() = RemoteControlStore({ calls++; error("offline") },
+            now = { time }, wallTime = { time }, initialPoll = plan, savePoll = { plan = it })
+        launchStore().refresh(background = true)
+        assertEquals(720, plan.minutes)
+        time += ApiRequestLimits.Defaults.noticePollIntervalMs - 1
+        launchStore().refresh(background = true)
+        launchStore().refresh()
+        assertEquals(1, calls)
+        time++
+        launchStore().refresh(background = true)
+        assertEquals(2, calls)
+    }
+
+    @Test fun leavingForegroundDuringARequestStillPopulatesTheSharedStore() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<RemoteAppConfig>()
+        var calls = 0
+        val store = RemoteControlStore({
+            calls++
+            started.complete(Unit)
+            response.await()
+        })
+        val foreground = launch { store.refresh() }
+        started.await()
+        foreground.cancel()
+        store.refresh(background = true)
+        response.complete(RemoteAppConfig())
+        foreground.join()
+        store.refresh()
+        assertTrue(store.hasConfiguration)
+        assertEquals(1, calls)
+    }
+
     @Test fun remoteHeadersUseShippedFallbackBeforeFetchAfterFailureAndAtExpiry() = runBlocking {
         var time = 1000L
         var fail = false
@@ -19,10 +131,10 @@ class RemoteControlStoreTest {
         assertNull(store.userAgentPolicy.prefix())
         store.refresh(); assertNull(store.userAgentPolicy.prefix())
         assertTrue(store.userAgentPolicy.response(403)); assertEquals("MobilismClient", store.userAgentPolicy.prefix())
-        time += RemoteControlStore.MAX_AGE_MS; assertNull(store.userAgentPolicy.prefix())
+        time += store.maxConfigAgeMs; assertNull(store.userAgentPolicy.prefix())
         store.refresh(); assertNull(store.userAgentPolicy.prefix())
-        store.userAgentPolicy.response(403); fail = true; time += RemoteControlStore.REFRESH_MS; store.refresh()
-        fail = false; time += RemoteControlStore.REFRESH_MS; store.refresh()
+        store.userAgentPolicy.response(403); fail = true; time += ApiRequestLimits.Defaults.noticePollIntervalMs; store.refresh()
+        fail = false; time += ApiRequestLimits.Defaults.noticePollIntervalMs; store.refresh()
         assertNull(store.userAgentPolicy.prefix())
     }
 
@@ -55,7 +167,7 @@ class RemoteControlStoreTest {
         store.dismiss(target); assertEquals(listOf(target), offered)
         store.accountChanged("bob"); assertTrue(offered.isEmpty())
         store.accountChanged("alice"); wall = 4000; store.tick(); assertTrue(offered.isEmpty())
-        wall = 2000; time += RemoteControlStore.MAX_AGE_MS; store.tick(); assertTrue(offered.isEmpty())
+        wall = 2000; time += store.maxConfigAgeMs; store.tick(); assertTrue(offered.isEmpty())
     }
 
     @Test fun notificationTapCanReopenDismissedNoticeButCannotBypassRulesOrRequiredUpdates() = runBlocking {
@@ -114,12 +226,12 @@ class RemoteControlStoreTest {
         store.refresh()
         assertEquals(remote, store.limits)
         assertEquals(remote, store.limitsState.value)
-        time += RemoteControlStore.MAX_AGE_MS
+        time += store.maxConfigAgeMs
         assertEquals(ApiRequestLimits.Defaults, store.limits)
         store.tick(); assertNull(store.notice.value)
         assertEquals(ApiRequestLimits.Defaults, store.limitsState.value)
         store.refresh(); assertEquals(remote, store.limits)
-        time += RemoteControlStore.REFRESH_MS; fail = true; store.refresh()
+        time += ApiRequestLimits.Defaults.noticePollIntervalMs; fail = true; store.refresh()
         assertEquals(ApiRequestLimits.Defaults, store.limits); assertNull(store.notice.value)
         assertEquals(ApiRequestLimits.Defaults, store.limitsState.value)
     }
@@ -163,7 +275,7 @@ class RemoteControlStoreTest {
         val store = RemoteControlStore({ calls++; RemoteAppConfig(notices = listOf(notice().copy(message = message))) }, now = { time })
         store.refresh(); store.dismiss(store.notice.value!!)
         repeat(10) { store.refresh() }; assertEquals(1, calls)
-        message = "two"; time += RemoteControlStore.REFRESH_MS; store.refresh()
+        message = "two"; time += ApiRequestLimits.Defaults.noticePollIntervalMs; store.refresh()
         assertEquals("two", store.notice.value?.message)
     }
 }

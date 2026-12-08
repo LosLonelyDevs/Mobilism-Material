@@ -138,7 +138,7 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
                 }
             }
         }
-        org.mobilism.material.remote.RemoteNoticeSchedule.start(this)
+        org.mobilism.material.remote.RemoteNoticeSchedule.update(this, remoteControl.pollIntervalMinutes)
         scope.launch {
             repository.auth.collect { auth ->
                 remoteControl.accountChanged((auth as? AuthState.SignedIn)?.username, known = auth != AuthState.Restoring)

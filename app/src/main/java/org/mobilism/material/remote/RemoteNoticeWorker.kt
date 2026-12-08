@@ -19,16 +19,17 @@ class RemoteNoticeWorker(context: Context, parameters: WorkerParameters) : Corou
         if (app.repository.auth.value == AuthState.Restoring) app.repository.restoreSession()
         val auth = app.repository.auth.value
         app.remoteControl.accountChanged((auth as? AuthState.SignedIn)?.username, known = auth != AuthState.Restoring)
-        app.remoteControl.refresh(force = true)
+        app.remoteControl.refresh(background = true)
         Result.success()
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { Result.success() }
 }
 
 internal object RemoteNoticeSchedule {
-    fun start(context: Context) {
-        val request = PeriodicWorkRequestBuilder<RemoteNoticeWorker>(15, TimeUnit.MINUTES)
+    fun update(context: Context, minutes: Int) {
+        val request = PeriodicWorkRequestBuilder<RemoteNoticeWorker>(minutes.toLong(), TimeUnit.MINUTES)
+            .setInitialDelay(minutes.toLong(), TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork("remote-app-notices", ExistingPeriodicWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("remote-app-notices", ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 }

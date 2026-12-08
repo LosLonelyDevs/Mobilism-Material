@@ -2,9 +2,11 @@ package org.mobilism.material.remote
 
 import android.content.Context
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import org.mobilism.material.BuildConfig
 import org.mobilism.material.data.ApiRequestLimits
 import org.mobilism.material.data.AppNotice
@@ -19,6 +21,12 @@ import org.mobilism.material.data.DiagnosticSource
 import org.mobilism.material.data.DiagnosticOperation
 import org.mobilism.material.data.DiagnosticPhase
 
+internal data class NoticePollPlan(
+    val minutes: Int = ApiRequestLimits.Defaults.noticePollIntervalMinutes,
+    val lastAttempt: Long = -1,
+    val succeeded: Boolean = false,
+)
+
 internal class RemoteControlStore(
     private val fetch: suspend (GateRequest?) -> RemoteAppConfig,
     private val installedCode: Int = BuildConfig.VERSION_CODE,
@@ -31,10 +39,15 @@ internal class RemoteControlStore(
     private val syncNotifications: (String?, List<AppNotice>) -> Unit = { _, _ -> },
     private val diagnostics: DiagnosticLogger = DiagnosticLogger.None,
     private val gates: FeatureGateCache = FeatureGateCache(),
+    initialPoll: NoticePollPlan = NoticePollPlan(),
+    private val savePoll: (NoticePollPlan) -> Unit = {},
+    private val reschedule: (Int) -> Unit = {},
 ) {
     @Volatile private var config = RemoteAppConfig()
     @Volatile private var fetchedAt: Long? = null
     private var attemptedAt: Long? = null
+    @Volatile private var poll = initialPoll
+    val pollIntervalMinutes: Int get() = poll.minutes
     private val lock = Mutex()
     private val audienceLock = Any()
     private var username: String? = null
@@ -53,10 +66,11 @@ internal class RemoteControlStore(
     // No disk cache of remote values: a cold start or failed refresh uses shipped defaults.
     val limits: ApiRequestLimits get() = currentConfig().limits
     val imageControls get() = currentConfig().images
-    val hasConfiguration: Boolean get() = fetchedAt?.let { now() - it in 0 until MAX_AGE_MS } == true
+    internal val maxConfigAgeMs: Long get() = config.limits.noticePollIntervalMs + 15 * 60_000L
+    val hasConfiguration: Boolean get() = fetchedAt?.let { now() - it in 0 until maxConfigAgeMs } == true
     private fun currentConfig(): RemoteAppConfig {
         val age = fetchedAt?.let { now() - it }
-        return if (age != null && age in 0 until MAX_AGE_MS) config else RemoteAppConfig()
+        return if (age != null && age in 0 until maxConfigAgeMs) config else RemoteAppConfig()
     }
 
     fun accountChanged(username: String?, known: Boolean = true) = synchronized(audienceLock) {
@@ -126,16 +140,25 @@ internal class RemoteControlStore(
             DiagnosticPhase.Rendered, noticeKey = notice.dismissalKey))
     }
 
-    suspend fun refresh(force: Boolean = false) {
+    suspend fun refresh(force: Boolean = false, background: Boolean = false) {
         tick()
         if (!lock.tryLock()) return
         try {
-            val age = attemptedAt?.let { now() - it }
-            if (age != null && age in 0 until (if (force) 15_000L else REFRESH_MS)) return
+            val wall = wallTime()
+            // Foreground and Following need fresh limits after process death. A notice-only
+            // worker can skip the fetch when the last process already checked.
+            val age = attemptedAt?.let { now() - it } ?: poll.lastAttempt.takeIf {
+                it >= 0 && (background || force || !poll.succeeded)
+            }?.let { wall - it }
+            if (age != null && age in 0 until (if (force) 15_000L else poll.minutes * 60_000L)) return
             attemptedAt = now()
+            poll = poll.copy(lastAttempt = wall, succeeded = false)
+            savePoll(poll)
             try {
                 val request = gates.beginIfDue()
-                config = fetch(request)
+                // Finish the single bounded request if the activity stops mid-fetch.
+                // Otherwise the saved attempt could leave a cold client empty for 12 hours.
+                config = withContext(NonCancellable) { fetch(request) }
                 if (request != null) config.gateValues?.let { gates.accept(request, it) }
                 fetchedAt = now()
             } catch (cancelled: CancellationException) {
@@ -144,19 +167,29 @@ internal class RemoteControlStore(
                 config = RemoteAppConfig()
                 fetchedAt = null
             }
+            val minutes = config.limits.noticePollIntervalMinutes
+            val changed = minutes != poll.minutes
+            poll = poll.copy(minutes = minutes, succeeded = fetchedAt != null)
+            savePoll(poll)
+            if (changed) reschedule(minutes)
             tick()
         } finally { lock.unlock() }
     }
 
     companion object {
-        const val REFRESH_MS = 5 * 60_000L
-        const val MAX_AGE_MS = 15 * 60_000L
-
         fun create(context: Context, diagnostics: DiagnosticLogger = DiagnosticLogger.None): RemoteControlStore {
             val prefs = context.getSharedPreferences("remote-notices", Context.MODE_PRIVATE)
             val notifications = RemoteNoticeNotifications(context, diagnostics)
             val gatePrefs = context.getSharedPreferences("feature-gates", Context.MODE_PRIVATE)
             return RemoteControlStore(RemoteConfigClient(BuildConfig.DAILY_USAGE_ENDPOINT)::fetch,
+                now = android.os.SystemClock::elapsedRealtime,
+                initialPoll = NoticePollPlan(
+                    prefs.getInt("poll-minutes", ApiRequestLimits.Defaults.noticePollIntervalMinutes)
+                        .takeIf { it in 15..1440 } ?: ApiRequestLimits.Defaults.noticePollIntervalMinutes,
+                    prefs.getLong("poll-at", -1), prefs.getBoolean("poll-succeeded", false)),
+                savePoll = { plan -> prefs.edit().putInt("poll-minutes", plan.minutes)
+                    .putLong("poll-at", plan.lastAttempt).putBoolean("poll-succeeded", plan.succeeded).apply() },
+                reschedule = { minutes -> RemoteNoticeSchedule.update(context, minutes) },
                 gates = FeatureGateCache({ gatePrefs.getString(it, null) }, { key, value -> gatePrefs.edit().putString(key, value).apply() }),
                 readDismissed = { prefs.getStringSet("dismissed", emptySet()).orEmpty().toSet() },
                 saveDismissed = { prefs.edit().putStringSet("dismissed", it).apply() }, androidApi = android.os.Build.VERSION.SDK_INT,

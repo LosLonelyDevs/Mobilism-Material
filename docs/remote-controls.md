@@ -42,7 +42,7 @@ In-app notices hold dismissal for three seconds after rendering. Back, outside t
 
 ### Device notifications
 
-The optional toggle posts an Android notification on a matching app check. Checks run during foreground refreshes and through a background worker scheduled about every 15 minutes. Android battery management can delay them. This is polling, not instant push, and requires an APK containing this feature.
+The optional toggle posts an Android notification on the next matching app check. Updated clients share a polling interval between foreground and background checks. Android can delay background delivery.
 
 Enabled state, audience, app version, and schedule apply to both delivery types. Each changed notice alerts once per account, with duplicate suppression across restarts. Notification permission and the **App notices** channel must be enabled. Tapping opens the matching in-app notice; revoked, expired, or mismatched notices cannot bypass targeting. Android controls notification-shade dismissal.
 
@@ -93,6 +93,7 @@ Links appear after the message with the configured link text. They open in the u
 
 | Control | App default | Allowed range |
 | --- | ---: | ---: |
+| Notice and config check interval | 720 minutes (12 hours) | 15 to 1,440 minutes |
 | Minimum search spacing | 3,000 ms | 1,000 to 60,000 ms |
 | Search cache lifetime | 300,000 ms | 0 to 3,600,000 ms |
 | Failed search cooldown | 60,000 ms | 60,000 to 3,600,000 ms |
@@ -170,7 +171,11 @@ Failure cooldowns double after repeated failures, up to the configured maximum. 
 
 Notices, API limits, and the other shared app controls stay in memory. A cold start begins with their shipped defaults. Failed requests, invalid documents, and expired configuration discard these overrides. Account-specific feature gates use the separate 24-hour device cache described above.
 
-Open apps check every five minutes. Schedules update within 30 seconds while foregrounded. Configuration expires after 15 minutes without a successful refresh. Foregrounding checks freshness without hammering the service. Required notices include **Refresh notice**, limited to one attempt per 15 seconds. An outage releases the notice gate and restores defaults.
+Set **Controls > API controls > Limits > Notice polling** to change the interval. An updated app uses the new interval after its next successful config fetch. Clear the field and save to restore 12 hours. Published APKs through 0.1.28 keep their built-in schedule.
+
+The device remembers the polling interval and last attempt across restarts. A cold foreground launch or Following check can fetch sooner to restore memory-only controls after a successful check. Failed checks restore the default interval and keep their cooldown across restarts. A manual **Refresh notice** or **Check app notices** can fetch once per 15 seconds.
+
+While the app is open, it evaluates downloaded notice schedules every 30 seconds. A failed refresh clears shared controls immediately. Without a refresh, they expire 15 minutes after the next check was due.
 
 Vercel shares successful public configuration reads until the next UTC quarter hour. Saving a configuration invalidates its regional and CDN copies. If invalidation fails, copies expire at the same quarter-hour boundary. Dashboard settings read directly from Postgres. Latest, Discover and Installed share their public results within their existing freshness windows.
 
