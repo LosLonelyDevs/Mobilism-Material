@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { api, today } from './api';
 import { Button, Card, Heading, HStack, Icon, InputField, Link, Notice, Skeleton, Text, TextPairing, VStack, Help } from './ui';
 import Controls from './controls';
+import Gates from './gates';
 import FollowingCache from './following-cache';
 import Users from './users';
 import Account from './account';
@@ -109,8 +110,13 @@ function Overview({ user }) {
           <div className="destination-metrics"><div><span className="metric-value">{active ?? <Skeleton width={60} height={38} />}</span><span className="muted">Live notices</span></div><div><span className="metric-value">{config ? Object.keys(config.limits).length : '…'}</span><span className="muted">API overrides</span></div></div>}
         <span className="destination-action">Manage controls <Icon name="arrow" size={17} /></span>
       </Card></a>}
+      {canAccess(user, 'gates') && <a href="/gates" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
+        <div className="destination-top"><span className="destination-icon"><Icon name="gates" size={26} /></span><Icon name="arrow" /></div>
+        <Heading level={2}>Gates</Heading><Text>Feature rollouts and username overrides.</Text>
+        <span className="destination-action">Manage gates <Icon name="arrow" size={17} /></span>
+      </Card></a>}
     </div>
-    {!showUsage && !showControls && !canAccess(user, 'following-cache') ? <Card><Text>No app pages are assigned to your account.</Text><Link href="/account">Open My account</Link></Card> :
+    {!showUsage && !showControls && !canAccess(user, 'following-cache') && !canAccess(user, 'gates') ? <Card><Text>No app pages are assigned to your account.</Text><Link href="/account">Open My account</Link></Card> :
       <div className="overview-note"><Help label="About these metrics">{[showUsage && 'Activity counts installations active on the current UTC date.', showControls && 'A live notice can still target only selected accounts or builds.'].filter(Boolean).join(' ')}</Help><span>Today’s snapshot</span></div>}
   </div>;
 }
@@ -148,6 +154,7 @@ function App() {
     {!allowed ? <VStack gap={16}><Heading level={1}>{route ? 'Access denied' : 'Page not found'}</Heading><Text>{route ? 'You do not have access to this page.' : 'This page does not exist.'}</Text><Link href={allowedRoutes[0].href}>Open an available page</Link></VStack>
       : path === '/' ? <Overview user={auth} /> : path === '/app-usage' ? <Usage /> : path === '/app-controls' ? <Controls isAdmin={auth.isAdmin} />
         : path === '/following-cache' ? <FollowingCache title={route.title} />
+        : path === '/gates' ? <Gates />
         : path === '/users' ? <Users currentUser={auth} onSignedOut={signedOut} /> : <Account user={auth} onSignedOut={signedOut} />}
   </main></>;
 }

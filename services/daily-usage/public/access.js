@@ -3,6 +3,7 @@ export const PAGES = [
   { id: 'app-usage', href: '/app-usage', label: 'Usage', icon: 'chart' },
   { id: 'following-cache', href: '/following-cache', label: 'Cache', title: 'Followed App Cache', icon: 'cache' },
   { id: 'app-controls', href: '/app-controls', label: 'Controls', icon: 'controls' },
+  { id: 'gates', href: '/gates', label: 'Gates', icon: 'gates' },
 ];
 
 export function canAccess(user, page) {

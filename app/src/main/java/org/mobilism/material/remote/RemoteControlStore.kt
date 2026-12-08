@@ -10,6 +10,7 @@ import org.mobilism.material.data.ApiRequestLimits
 import org.mobilism.material.data.AppNotice
 import org.mobilism.material.data.RemoteAppConfig
 import org.mobilism.material.data.RemoteConfigClient
+import org.mobilism.material.data.GateRequest
 import org.mobilism.material.data.NoticeAudience
 import org.mobilism.material.data.NoticeContext
 import org.mobilism.material.data.DiagnosticLogger
@@ -19,7 +20,7 @@ import org.mobilism.material.data.DiagnosticOperation
 import org.mobilism.material.data.DiagnosticPhase
 
 internal class RemoteControlStore(
-    private val fetch: suspend () -> RemoteAppConfig,
+    private val fetch: suspend (GateRequest?) -> RemoteAppConfig,
     private val installedCode: Int = BuildConfig.VERSION_CODE,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
     private val wallTime: () -> Long = System::currentTimeMillis,
@@ -29,6 +30,7 @@ internal class RemoteControlStore(
     private val androidApi: Int = 0,
     private val syncNotifications: (String?, List<AppNotice>) -> Unit = { _, _ -> },
     private val diagnostics: DiagnosticLogger = DiagnosticLogger.None,
+    private val gates: FeatureGateCache = FeatureGateCache(),
 ) {
     @Volatile private var config = RemoteAppConfig()
     @Volatile private var fetchedAt: Long? = null
@@ -43,6 +45,7 @@ internal class RemoteControlStore(
     private val foregroundDismissed = mutableSetOf<String>()
     private val mutable = MutableStateFlow<AppNotice?>(null)
     val notice = mutable.asStateFlow()
+    val featureGates = gates.values
     private val mutableLimits = MutableStateFlow(ApiRequestLimits.Defaults)
     val limitsState = mutableLimits.asStateFlow()
     val userAgentPolicy = org.mobilism.material.data.UserAgentPolicy(installedVersion) { currentConfig().userAgentRules }
@@ -59,6 +62,7 @@ internal class RemoteControlStore(
     fun accountChanged(username: String?, known: Boolean = true) = synchronized(audienceLock) {
         this.username = username
         identityKnown = known
+        gates.accountChanged(username, known)
         tick()
     }
 
@@ -130,7 +134,9 @@ internal class RemoteControlStore(
             if (age != null && age in 0 until (if (force) 15_000L else REFRESH_MS)) return
             attemptedAt = now()
             try {
-                config = fetch()
+                val request = gates.beginIfDue()
+                config = fetch(request)
+                if (request != null) config.gateValues?.let { gates.accept(request, it) }
                 fetchedAt = now()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -149,7 +155,9 @@ internal class RemoteControlStore(
         fun create(context: Context, diagnostics: DiagnosticLogger = DiagnosticLogger.None): RemoteControlStore {
             val prefs = context.getSharedPreferences("remote-notices", Context.MODE_PRIVATE)
             val notifications = RemoteNoticeNotifications(context, diagnostics)
+            val gatePrefs = context.getSharedPreferences("feature-gates", Context.MODE_PRIVATE)
             return RemoteControlStore(RemoteConfigClient(BuildConfig.DAILY_USAGE_ENDPOINT)::fetch,
+                gates = FeatureGateCache({ gatePrefs.getString(it, null) }, { key, value -> gatePrefs.edit().putString(key, value).apply() }),
                 readDismissed = { prefs.getStringSet("dismissed", emptySet()).orEmpty().toSet() },
                 saveDismissed = { prefs.edit().putStringSet("dismissed", it).apply() }, androidApi = android.os.Build.VERSION.SDK_INT,
                 syncNotifications = notifications::sync, diagnostics = diagnostics)

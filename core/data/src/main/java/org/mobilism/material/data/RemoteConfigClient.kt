@@ -7,21 +7,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 
 class RemoteConfigClient(usageEndpoint: String,
     private val client: OkHttpClient = AppHttp.builder().callTimeout(10, TimeUnit.SECONDS)
         .followRedirects(false).retryOnConnectionFailure(false).build()) {
     private val endpoint = endpoint(usageEndpoint)
 
-    suspend fun fetch(): RemoteAppConfig = withContext(Dispatchers.IO) {
+    suspend fun fetch(gates: GateRequest? = null): RemoteAppConfig = withContext(Dispatchers.IO) {
         val url = endpoint ?: throw IOException("Remote configuration is not configured")
-        client.newCall(Request.Builder().url(url).header("Accept", "application/json")
-            .build()).execute().use { response ->
+        val request = Request.Builder().url(url).header("Accept", "application/json")
+        if (gates != null) {
+            val body = JSONObject().put("usernameHash", gates.usernameHash ?: JSONObject.NULL)
+            request.post(body.toString().toRequestBody("application/json".toMediaType()))
+        }
+        client.newCall(request.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Remote configuration unavailable")
             val source = response.body?.source() ?: throw IOException("Empty configuration")
-            source.request(65_537)
-            if (source.buffer.size > 65_536) throw IOException("Configuration too large")
-            RemoteAppConfig.parse(source.readUtf8())
+            val limit = RemoteAppConfig.maxResponseBytes(gates != null).toLong()
+            source.request(limit + 1)
+            if (source.buffer.size > limit) throw IOException("Configuration too large")
+            RemoteAppConfig.parse(source.readUtf8(), withGates = gates != null)
         }
     }
 

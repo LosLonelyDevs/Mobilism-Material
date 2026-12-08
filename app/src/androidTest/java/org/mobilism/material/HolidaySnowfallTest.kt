@@ -34,10 +34,46 @@ import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.settings.AppearanceStore
 import org.mobilism.material.ui.AppearanceScreen
 import org.mobilism.material.ui.HolidaySnowHost
+import org.mobilism.material.ui.isHolidaySnowAvailable
+import org.mobilism.material.ui.rememberHolidaySnowAvailable
+import org.mobilism.material.data.FeatureGate
+import org.mobilism.material.data.RemoteAppConfig
+import org.mobilism.material.remote.FeatureGateCache
 
 @RunWith(AndroidJUnit4::class)
 class HolidaySnowfallTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun savedPreviewShowsTheSettingOutsideTheScheduleOnlyForItsAccount() {
+        val prefs = compose.activity.getSharedPreferences("test-preview-gate", 0)
+        prefs.edit().clear().commit()
+        fun cache() = FeatureGateCache({ prefs.getString(it, null) }, { k, v -> prefs.edit().putString(k, v).apply() })
+        try {
+            val first = cache()
+            val gate = FeatureGate.SnowBackground
+            first.accountChanged("LocalTester", true)
+            val result = RemoteAppConfig.parse("""{"schema":2,"gateValues":{"${gate.wireKey}":true}}""", true)
+            first.accept(checkNotNull(first.beginIfDue()), checkNotNull(result.gateValues))
+            val restored = cache()
+            restored.accountChanged("localtester", true)
+            val store = AppearanceStore(compose.activity)
+            compose.setContent {
+                val flags by restored.values.collectAsState()
+                val appearance by store.state.collectAsState()
+                MobilismTheme(reduceMotion = true) {
+                    HolidaySnowHost(rememberHolidaySnowAvailable(flags[gate]), enabled = true) {
+                        AppearanceScreen(appearance, store) {}
+                    }
+                }
+            }
+            val label = compose.activity.getString(R.string.appearance_holiday_snow)
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsDisplayed()
+            compose.runOnIdle { restored.accountChanged("AnotherUser", true) }
+            if (isHolidaySnowAvailable()) compose.onNodeWithContentDescription(label).assertExists()
+            else compose.onNodeWithContentDescription(label).assertDoesNotExist()
+        } finally { prefs.edit().clear().commit() }
+    }
 
     @Test fun switchOnlyAppearsDuringTheHolidayAndRemembersOptOut() {
         val context = object : ContextWrapper(compose.activity) {

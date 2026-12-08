@@ -148,10 +148,11 @@ data class AppNotice(
 data class ImageCacheControls(val cacheEnabled: Boolean = true, val retriesEnabled: Boolean = true, val retryGeneration: Int = 0)
 
 data class RemoteAppConfig(val limits: ApiRequestLimits = ApiRequestLimits.Defaults, val notices: List<AppNotice> = emptyList(),
-    val userAgentRules: List<UserAgentRule> = emptyList(), val images: ImageCacheControls = ImageCacheControls()) {
+    val userAgentRules: List<UserAgentRule> = emptyList(), val images: ImageCacheControls = ImageCacheControls(),
+    val gateValues: FeatureGateValues? = null) {
     companion object {
-        fun parse(text: String): RemoteAppConfig {
-            require(text.toByteArray(Charsets.UTF_8).size <= 65_536)
+        fun parse(text: String, withGates: Boolean = false): RemoteAppConfig {
+            require(text.toByteArray(Charsets.UTF_8).size <= maxResponseBytes(withGates))
             val json = JSONObject(text)
             require(json.opt("schema") == 2)
             val notices = json.optJSONArray("notices")
@@ -168,7 +169,10 @@ data class RemoteAppConfig(val limits: ApiRequestLimits = ApiRequestLimits.Defau
                     .distinctBy { it.id },
                 ImageCacheControls(json.opt("imageCacheEnabled") as? Boolean ?: true,
                     json.opt("imageRetriesEnabled") as? Boolean ?: true,
-                    (json.opt("imageRetryGeneration") as? Int)?.takeIf { it in 1 until Int.MAX_VALUE } ?: 0))
+                    (json.opt("imageRetryGeneration") as? Int)?.takeIf { it in 1 until Int.MAX_VALUE } ?: 0),
+                if (withGates) FeatureGateValues.parse(json.optJSONObject("gateValues")) else null)
         }
+
+        internal fun maxResponseBytes(withGates: Boolean) = 65_536 + if (withGates) 4096 else 0
     }
 }

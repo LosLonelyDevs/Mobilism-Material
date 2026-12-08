@@ -12,6 +12,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ServiceUserAgentTest {
+    @Test fun dueGateFetchUsesOnePrivatePostAndRegularChecksStayAnonymous() = runBlocking {
+        val gate = FeatureGate.SnowBackground
+        val digest = NoticeAudience.usernameHash("Example")
+        val requests = mutableListOf<Request>()
+        val client = AppHttp.builder(OkHttpClient()) { "MobilismTest" }.addInterceptor { chain ->
+            requests += chain.request()
+            val body = """{"schema":2,"gateValues":{"${gate.wireKey}":true}}"""
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody()).build()
+        }.build()
+        val config = RemoteConfigClient("https://config.example/api/ping", client)
+        assertNull(config.fetch().gateValues)
+        assertTrue(config.fetch(GateRequest(digest)).gateValues!![gate])
+        assertEquals(listOf("GET", "POST"), requests.map { it.method })
+        assertTrue(requests.all { it.url.encodedPath == "/api/app-config" && it.url.query == null })
+        assertNull(requests.first().body)
+        val buffer = okio.Buffer()
+        requests.last().body!!.writeTo(buffer)
+        assertEquals("""{"usernameHash":"$digest"}""", buffer.readUtf8())
+    }
+
     @Test fun sharedTransportSendsOneCurrentIdentityOnEveryRedirectHop() {
         val first = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val second = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

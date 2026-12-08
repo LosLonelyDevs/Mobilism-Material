@@ -1,0 +1,49 @@
+package org.mobilism.material.remote
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
+import org.mobilism.material.data.FeatureGateValues
+import org.mobilism.material.data.GateRequest
+import org.mobilism.material.data.NoticeAudience
+
+internal class FeatureGateCache(
+    private val read: (String) -> String? = { null },
+    private val write: (String, String) -> Unit = { _, _ -> },
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val mutable = MutableStateFlow(FeatureGateValues.Defaults)
+    val values = mutable.asStateFlow()
+    private var identity: GateRequest? = null
+    private var record = JSONObject()
+
+    private val GateRequest.cacheKey get() = usernameHash ?: "guest"
+
+    @Synchronized fun accountChanged(username: String?, known: Boolean) {
+        val next = if (known) GateRequest(username?.let(NoticeAudience::usernameHash)) else null
+        if (identity == next) return
+        identity = next
+        record = next?.let { load(it) } ?: JSONObject()
+        mutable.value = FeatureGateValues.parse(record.optJSONObject("values")) ?: FeatureGateValues.Defaults
+    }
+
+    @Synchronized fun beginIfDue(): GateRequest? {
+        val subject = identity ?: return null
+        val time = now()
+        if (record.has("attempt") && time - record.optLong("attempt") in 0 until DAY_MS) return null
+        record.put("attempt", time)
+        write(subject.cacheKey, record.toString())
+        return subject
+    }
+
+    @Synchronized fun accept(subject: GateRequest, values: FeatureGateValues) {
+        val saved = if (subject == identity) record else load(subject)
+        saved.put("values", values.toJson())
+        write(subject.cacheKey, saved.toString())
+        if (subject == identity) mutable.value = values
+    }
+
+    private fun load(subject: GateRequest) = read(subject.cacheKey)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+
+    private companion object { const val DAY_MS = 24 * 60 * 60_000L }
+}

@@ -2,19 +2,36 @@ import { query } from '../lib/database.js';
 import { readConfig, publicConfig } from '../lib/app-config.js';
 import { respond } from '../lib/protocol.js';
 import { publicConfigTag, publicReadCache } from '../lib/public-cache.js';
+import { evaluateGates } from '../lib/feature-gates.js';
+import { requestBody } from '../lib/request-body.js';
 
 export function createHandler(database = query, clock = () => Math.floor(Date.now() / 1000), store) {
   const cached = publicReadCache(clock, store);
   return async (req, res) => {
-    if (req.method !== 'GET') {
-      res.setHeader('Allow', 'GET');
-      return respond(res, 405, { error: 'Use GET' });
+    const personalized = req.method === 'POST';
+    if (!personalized && req.method !== 'GET') {
+      res.setHeader('Allow', 'GET, POST');
+      return respond(res, 405, { error: 'Use GET or POST' });
+    }
+    let subject;
+    if (personalized) {
+      const request = requestBody(req, res, respond, 256);
+      if (!request) return;
+      subject = request.usernameHash;
+      if (Object.keys(request).length !== 1 || !(subject === null || (typeof subject === 'string' && /^[0-9a-f]{64}$/.test(subject))))
+        return respond(res, 400, { error: 'Invalid gate subject.' });
     }
     try {
       const { body, expiresAt } = await cached('config', async () => {
         const now = clock();
         return { body: publicConfig(await readConfig(database)), expiresAt: now - now % 900 + 900 };
       }, publicConfigTag);
+      if (personalized) {
+        res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+        // A gate outage must not suppress notices or replace a device's last good gate values.
+        try { return respond(res, 200, { ...body, gateValues: await evaluateGates(database, subject) }); }
+        catch { return respond(res, 200, body); }
+      }
       res.setHeader('Vercel-Cache-Tag', publicConfigTag);
       res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=' + Math.max(0, expiresAt - clock()));
       return respond(res, 200, body);

@@ -30,8 +30,10 @@ import org.mobilism.material.usage.DailyUsageSchedule
 import org.mobilism.material.messages.MessageNotificationTarget
 import org.mobilism.material.messages.MessageNotifications
 import org.mobilism.material.data.AuthState
+import org.mobilism.material.data.FeatureGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private var notificationRelease by mutableStateOf<Long?>(null)
@@ -54,6 +56,8 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.setForeground(this@MainActivity, true)
                 try {
+                    val auth = app.repository.auth.first { it != AuthState.Restoring }
+                    app.remoteControl.accountChanged((auth as? AuthState.SignedIn)?.username)
                     app.remoteControl.foreground()
                     while (true) {
                         app.remoteControl.refresh()
@@ -90,6 +94,7 @@ class MainActivity : ComponentActivity() {
         app.checkAppUpdatesOnColdStart()
         setContent {
             val appearance by app.appearance.state.collectAsStateWithLifecycle()
+            val gateValues by app.remoteControl.featureGates.collectAsStateWithLifecycle()
             val theme = resolveAppTheme(appearance.theme)
             SideEffect {
                 val bars = if (theme.isDark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -97,7 +102,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             MobilismTheme(theme, appearance.font, appearance.reduceMotion, appearance.customFontFile) {
-                HolidaySnowHost(rememberHolidaySnowAvailable(), appearance.holidaySnow) {
+                HolidaySnowHost(rememberHolidaySnowAvailable(gateValues[FeatureGate.SnowBackground]), appearance.holidaySnow) {
                     org.mobilism.material.ui.ConnectionRecoveryHost(app.connectionRecovery) {
                         MobilismApp(app, notificationRelease, fromNotification = fromNotification, notificationMessage = notificationMessage, linkedPost = linkedPost) {
                             linkedPost = null

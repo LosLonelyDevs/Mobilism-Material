@@ -8,6 +8,8 @@ import { createHandler as usersHandler } from '../api/users.js';
 import { createHandler as accountHandler } from '../api/account.js';
 import { createHandler as statsHandler } from '../api/stats.js';
 import { createHandler as controlsHandler } from '../api/control-config.js';
+import { createHandler as appConfigHandler } from '../api/app-config.js';
+import { usernameHash } from '../lib/app-config.js';
 import { createHandler as followingHandler } from '../api/following-cache.js';
 import { createHandler as releasesHandler } from '../api/releases.js';
 import { encodeBase32, totp } from '../lib/admin-auth.js';
@@ -22,9 +24,9 @@ const query = async (sql, values) => (await db.query(sql, values)).rows;
 const cookies = response => [response.headers['Set-Cookie']].flat().filter(Boolean).map(value => value.split(';')[0]).join('; ');
 const owner = { username: env.ADMIN_USERNAME, password: env.ADMIN_PASSWORD, totpSecret: env.ADMIN_TOTP_SECRET };
 const access = req => sessionUser(req, { database: query, env, now: time });
-async function call(handler, { body, method = 'POST', cookie = ownerCookie, origin = 'https://usage.example', type = 'application/json', ip = '192.0.2.1' } = {}) {
+async function call(handler, { body, method = 'POST', cookie = ownerCookie, origin = 'https://usage.example', type = 'application/json', ip = '192.0.2.1', url = '/api/test' } = {}) {
   const response = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, end(value) { this.body = JSON.parse(value); } };
-  await handler({ method, body, url: '/api/test', headers: { host: 'usage.example', origin, cookie,
+  await handler({ method, body, url, headers: { host: 'usage.example', origin, cookie,
     'x-forwarded-proto': 'https', 'x-vercel-forwarded-for': ip, 'content-type': type } }, response);
   return response;
 }
@@ -43,7 +45,7 @@ async function createUser(pages = [], isAdmin = false, username = 'new-user') {
 }
 before(async () => { db = new PGlite(); await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); });
 beforeEach(async () => {
-  await db.exec('TRUNCATE dashboard_users, dashboard_sessions, admin_login_limits, admin_login_challenges, admin_totp_counters, app_control CASCADE');
+  await db.exec('TRUNCATE dashboard_users, dashboard_sessions, admin_login_limits, admin_login_challenges, admin_totp_counters, app_control, feature_gates CASCADE');
   time = Date.UTC(2026, 10, 16, 12);
   const dependencies = { database: query, env, now: () => time };
   login = loginHandler(dependencies); users = usersHandler(dependencies); account = accountHandler(dependencies);
@@ -96,6 +98,54 @@ test('page grants control navigation and API access, including direct endpoint r
   assert.equal((await call(releases, { method: 'GET', cookie })).statusCode, 403);
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) assert.equal((await call(users, { method, cookie, body: { action: 'generate' } })).statusCode, 403);
   assert.equal((await call(stats, { method: 'GET', cookie: '' })).statusCode, 401);
+});
+
+test('Gates is owner-only until explicitly granted; only the requesting subject gets resolved booleans', async () => {
+  const controls = controlsHandler(query, access);
+  const manage = options => call(controls, { url: '/api/control-config?view=gates', method: 'GET', ...options });
+  const publicApi = appConfigHandler(query);
+  const evaluate = hash => call(publicApi, { cookie: '', body: { usernameHash: hash } });
+  const original = (await manage()).body.gates.find(gate => gate.name === 'SnowBackground');
+  assert.equal(original.fallback, false);
+  assert.equal(original.revision, 0);
+  assert.deepEqual((await evaluate(null)).body.gateValues, {});
+  assert.equal((await manage({ cookie: '' })).statusCode, 401);
+  const credentials = await createUser(['app-controls'], true, 'second-admin');
+  const signedIn = await signIn(credentials);
+  assert.equal(canAccess(signedIn.user, 'gates'), false);
+  for (const method of ['GET', 'PUT']) assert.equal((await manage({ method, cookie: signedIn.cookie })).statusCode, 403);
+  const change = await call(users, { method: 'PUT', body: { id: credentials.id, version: credentials.version, isAdmin: false, pages: ['gates'] } });
+  assert.equal(change.statusCode, 200);
+  time += 30_000;
+  const editor = await signIn(credentials);
+  assert.deepEqual(navigation(editor.user).map(p => p.id), ['gates', 'account']);
+  assert.equal((await call(controls, { method: 'GET', cookie: editor.cookie })).statusCode, 403);
+  const draft = { ...original, forceOn: ['  Ａlice  '], forceOff: ['bob'], rollout: 0 };
+  const save = (body, extra) => manage({ body, cookie: editor.cookie, method: 'PUT', ...extra });
+  assert.equal((await save(draft, { origin: 'https://elsewhere.example' })).statusCode, 403);
+  assert.equal((await save({ ...draft, forceOff: ['Alice'] })).statusCode, 400);
+  assert.equal((await save({ ...draft, key: 'UnknownGate' })).statusCode, 400);
+  const published = await save(draft);
+  assert.equal(published.statusCode, 200);
+  assert.deepEqual(published.body.forceOn, ['alice']);
+  assert.equal((await save(draft)).statusCode, 409);
+  const alice = await evaluate(usernameHash('alice'));
+  assert.deepEqual(alice.body.gateValues, { [original.key]: true });
+  assert.equal(alice.headers['Vercel-CDN-Cache-Control'], 'no-store');
+  assert.equal(alice.headers['Cache-Control'], 'no-store');
+  for (const subject of [usernameHash('bob'), usernameHash('charlie'), null])
+    assert.deepEqual((await evaluate(subject)).body.gateValues, { [original.key]: false });
+  assert.equal((await evaluate('raw-user')).statusCode, 400);
+  assert.doesNotMatch(JSON.stringify(alice.body), /forceOn|alice|bob|SnowBackground/);
+  assert.ok(!Object.hasOwn((await call(publicApi, { method: 'GET' })).body, 'gateValues'));
+  const next = await save({ ...published.body, rollout: 50 });
+  const cohort = async () => Promise.all(Array.from({ length: 20 }, async (_, i) =>
+    (await evaluate(usernameHash('member' + i))).body.gateValues[original.key]));
+  const first = await cohort();
+  assert.ok(first.includes(false) && first.includes(true)); assert.deepEqual(await cohort(), first);
+  await save({ ...next.body, rollout: 100 });
+  assert.equal((await evaluate(null)).body.gateValues[original.key], true);
+  assert.equal((await evaluate(usernameHash('bob'))).body.gateValues[original.key], false);
 });
 
 test('app-controls grant permits saving fields without admin status or app-usage access', async () => {
@@ -240,7 +290,15 @@ test('security updates reject CSRF, invalid bodies, reused codes, and rate-limit
 });
 
 test('schema migration is idempotent and database failures fail closed', async () => {
-  await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
+  const existing = await createUser(['app-controls']);
+  await db.exec(`UPDATE dashboard_users SET pages = array_remove(pages, 'gates');
+    ALTER TABLE dashboard_users DROP CONSTRAINT dashboard_users_pages_v3,
+      ADD CONSTRAINT dashboard_users_pages_v2 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache']::text[])`);
+  const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
+  await db.exec(schema);
+  await db.exec(schema);
+  assert.deepEqual((await userStore(query, env).get(existing.id)).pages, ['app-controls']);
+  assert.equal((await call(users, { method: 'PUT', body: { id: existing.id, version: existing.version, isAdmin: false, pages: ['gates'] } })).statusCode, 200);
   const broken = async () => { throw new Error(env.ADMIN_PASSWORD); };
   const result = await call(usersHandler({ database: broken, env, now: () => time }), { method: 'GET' });
   assert.equal(result.statusCode, 503); assert.equal(JSON.stringify(result).includes(env.ADMIN_PASSWORD), false);

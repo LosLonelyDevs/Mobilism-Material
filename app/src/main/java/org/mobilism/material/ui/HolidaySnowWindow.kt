@@ -21,7 +21,7 @@ internal fun isHolidaySnowAvailable(clock: Clock = Clock.systemDefaultZone()): B
     LocalDate.now(clock) in holidaySnowDates
 
 @Composable
-internal fun rememberHolidaySnowAvailable(): Boolean {
+internal fun rememberHolidaySnowAvailable(preview: Boolean): Boolean {
     val context = LocalContext.current
     var available by remember { mutableStateOf(isHolidaySnowAvailable()) }
     LifecycleStartEffect(context) {
@@ -39,5 +39,5 @@ internal fun rememberHolidaySnowAvailable(): Boolean {
         available = isHolidaySnowAvailable()
         onStopOrDispose { context.unregisterReceiver(receiver) }
     }
-    return available
+    return available || preview
 }

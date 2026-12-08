@@ -130,6 +130,14 @@ CREATE TABLE IF NOT EXISTS app_control (
     updated_at timestamptz NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS feature_gates (
+    key text PRIMARY KEY,
+    revision integer NOT NULL CHECK (revision > 0),
+    rollout smallint NOT NULL CHECK (rollout BETWEEN 0 AND 100),
+    force_on text[] NOT NULL DEFAULT '{}',
+    force_off text[] NOT NULL DEFAULT '{}'
+);
+
 CREATE TABLE IF NOT EXISTS dashboard_users (
     id text PRIMARY KEY,
     username varchar(64) NOT NULL,
@@ -138,16 +146,17 @@ CREATE TABLE IF NOT EXISTS dashboard_users (
     is_admin boolean NOT NULL DEFAULT false,
     pages text[] NOT NULL DEFAULT '{}',
     auth_version integer NOT NULL DEFAULT 1,
-    CONSTRAINT dashboard_users_pages_v2 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache']::text[]),
+    CONSTRAINT dashboard_users_pages_v3 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache', 'gates']::text[]),
     CHECK (id <> 'owner' OR (is_admin AND pages @> ARRAY['overview', 'app-usage', 'app-controls']::text[]))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS dashboard_users_username ON dashboard_users (lower(username));
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'dashboard_users'::regclass AND conname = 'dashboard_users_pages_v2') THEN
-        ALTER TABLE dashboard_users DROP CONSTRAINT dashboard_users_pages_check,
-            ADD CONSTRAINT dashboard_users_pages_v2 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache']::text[]);
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'dashboard_users'::regclass AND conname = 'dashboard_users_pages_v3') THEN
+        ALTER TABLE dashboard_users DROP CONSTRAINT IF EXISTS dashboard_users_pages_check,
+            DROP CONSTRAINT IF EXISTS dashboard_users_pages_v2,
+            ADD CONSTRAINT dashboard_users_pages_v3 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache', 'gates']::text[]);
     END IF;
 END $$;
 

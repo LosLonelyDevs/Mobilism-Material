@@ -90,7 +90,7 @@ http.createServer(async (req, res) => {
       await handler(req, res);
       return;
     }
-    const route = ['/', '/index.html', '/following-cache', '/following-cache/', '/app-usage', '/app-usage/', '/app-controls', '/app-controls/', '/users', '/users/', '/account', '/account/'].includes(path);
+    const route = ['/', '/index.html', '/following-cache', '/following-cache/', '/app-usage', '/app-usage/', '/app-controls', '/app-controls/', '/gates', '/gates/', '/users', '/users/', '/account', '/account/'].includes(path);
     const file = resolve(staticRoot, route ? 'index.html' : `.${path}`);
     if (!file.startsWith(resolve(staticRoot) + sep) || req.method !== 'GET') { res.writeHead(404); res.end(); return; }
     res.setHeader('Cache-Control', 'no-store');

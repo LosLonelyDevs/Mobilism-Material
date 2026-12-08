@@ -2,6 +2,16 @@
 
 App controls manage notices, required updates, and API thresholds through the existing Vercel service. No app version changes are needed to edit a published configuration. Older builds without this feature cannot receive it.
 
+## Feature gates
+
+Open **Gates** to edit a boolean rollout. The dashboard owner has access. Admins can grant or revoke **Gates** under **Users**. Dashboard access and app rollout membership are independent.
+
+For a private test, set rollout to 0%, add the signed-in Mobilism username under **Always on for usernames**, and save. Exact username overrides take priority. A percentage rollout assigns signed-in users consistently per feature. Signed-out users receive true only at 100%.
+
+Register each new feature and its boolean fallback in `services/daily-usage/lib/feature-catalog.json`. The Android build generates a typed `FeatureGate` entry and the dashboard reads the same catalog. Give each feature a permanent wire ID. The gate response contains only IDs and booleans. The dashboard API returns names and targeting rules to accounts with Gates access. Read a value through `remoteControl.featureGates` using the registered entry. The app uses its own fallback until it receives an override.
+
+When a gate check is due, Android sends a POST to `/api/app-config` in place of its usual GET. The request includes the normalized username's SHA-256 hash, or null for a guest. The private response includes all configured booleans. Shared GET responses continue using the CDN cache. The app keeps the last successful gate values per account across restarts and failed requests. It attempts a refresh at most once per 24 hours per account while config checks run. A successful response replaces the saved values. Missing keys return to their compiled fallbacks.
+
 ## Existing installations
 
 The v0.1.19 API error handler already displays `error.text` from a JSON error response, limited to 240 characters. The API owner can return HTTP 403 with `Content-Type: application/json` and [this response body](update-required-response.json) for blocked old clients. This displays an error on the requested screen. It does not create a global notice or clickable link. An HTML block page or browser challenge will instead show the app's generic connection error.
@@ -158,7 +168,7 @@ before publishing it.
 
 Failure cooldowns double after repeated failures, up to the configured maximum. The effective maximum is never below the initial cooldown. Message checks use their normal interval as the initial cooldown. Background message work keeps Android's 15-minute minimum scheduling interval; the policy also applies to foreground checks. These controls preserve the request deduplication and refresh behavior introduced in 0.1.21.
 
-The app keeps its hardcoded defaults. Missing or invalid fields fall back individually. Failed requests, invalid documents, and expired configuration discard remote values and notices. Remote values are never cached on disk. A cold start begins with defaults.
+Notices, API limits, and the other shared app controls stay in memory. A cold start begins with their shipped defaults. Failed requests, invalid documents, and expired configuration discard these overrides. Account-specific feature gates use the separate 24-hour device cache described above.
 
 Open apps check every five minutes. Schedules update within 30 seconds while foregrounded. Configuration expires after 15 minutes without a successful refresh. Foregrounding checks freshness without hammering the service. Required notices include **Refresh notice**, limited to one attempt per 15 seconds. An outage releases the notice gate and restores defaults.
 
@@ -198,7 +208,7 @@ Discussion category activity has a separate 5-minute hold per category, includin
 
 Run the idempotent `services/daily-usage/schema.sql` against the existing database. It adds the singleton `app_control` table without changing usage or sign-in records. Deploy `services/daily-usage` to its existing Vercel project.
 
-The initial configuration contains no notices or threshold overrides. Editing controls requires the existing admin session. Writes also require a matching Origin and JSON content type. The Android app receives only the validated public configuration. Both endpoints disable response caching.
+The initial configuration contains no notices or threshold overrides. Editing controls requires a session with the relevant page grant, a matching Origin, and a JSON content type. Shared configuration GETs use the CDN cache. Dashboard responses and personalized app-config POSTs use `no-store`.
 
 ## User-Agent
 

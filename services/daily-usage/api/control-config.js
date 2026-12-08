@@ -4,6 +4,7 @@ import { sameOrigin } from '../lib/admin-auth.js';
 import { authorize, sessionUser } from '../lib/access.js';
 import { respond } from '../lib/protocol.js';
 import { validateConfig } from '../public/config-schema.js';
+import { manageGates } from '../lib/feature-gates.js';
 
 function controlsView(config) {
   const limits = { ...config.limits };
@@ -14,6 +15,8 @@ function controlsView(config) {
 
 export function createHandler(database = query, session = req => sessionUser(req, { database })) {
   return async (req, res) => {
+    if (new URL(req.url || '/', 'http://localhost').searchParams.get('view') === 'gates')
+      return manageGates(req, res, database, session);
     const user = await authorize(req, res, 'app-controls', session);
     if (!user) return;
     if (!['GET', 'PUT'].includes(req.method)) {
