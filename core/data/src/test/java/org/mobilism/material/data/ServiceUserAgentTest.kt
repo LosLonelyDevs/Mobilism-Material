@@ -22,7 +22,7 @@ class ServiceUserAgentTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(body.toResponseBody()).build()
         }.build()
-        val config = RemoteConfigClient("https://config.example/api/ping", client)
+        val config = RemoteConfigClient("https://config.example/api/ping", client, androidApi = 36)
         assertNull(config.fetch().gateValues)
         assertTrue(config.fetch(GateRequest(digest)).gateValues!![gate])
         assertEquals(listOf("GET", "POST"), requests.map { it.method })
@@ -30,7 +30,10 @@ class ServiceUserAgentTest {
         assertNull(requests.first().body)
         val buffer = okio.Buffer()
         requests.last().body!!.writeTo(buffer)
-        assertEquals("""{"usernameHash":"$digest"}""", buffer.readUtf8())
+        val body = org.json.JSONObject(buffer.readUtf8())
+        assertEquals(setOf("usernameHash", "androidApi"), body.keys().asSequence().toSet())
+        assertEquals(digest, body.getString("usernameHash"))
+        assertEquals(36, body.getInt("androidApi"))
     }
 
     @Test fun sharedTransportSendsOneCurrentIdentityOnEveryRedirectHop() {

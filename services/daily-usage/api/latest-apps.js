@@ -1,6 +1,6 @@
 import { query } from '../lib/database.js';
 import { authorizeAppWrite, enrollmentEnabled } from '../lib/app-writes.js';
-import { respond } from '../lib/protocol.js';
+import { clientAppVersion, respond } from '../lib/protocol.js';
 import { appKey, catalogCutoffSql, discoverApps, installedApps, lookup, parseLookup, publicRelease, retainedCatalogSql, visibleSnapshot } from '../lib/follow-lookup.js';
 import { publicReadCache } from '../lib/public-cache.js';
 import { defaultStorage } from '../public/config-schema.js';
@@ -215,11 +215,9 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
       if (requested) {
         const mode = req.headers?.['x-following-check'];
         const check = mode === 'background' || mode === 'manual' ? mode : null;
-        const agent = req.headers?.['user-agent'];
-        const version = check && typeof agent === 'string' && agent.length <= 1024
-          ? /(?:^| )MobilismMaterial\/(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?) \(Android; build \d{1,19}\)$/.exec(agent)?.[1] : null;
+        const version = check ? clientAppVersion(req.headers?.['user-agent']).versionName : null;
         return respond(res, 200, await lookup(database, requested, body.adultFiltered, now, body.day, check,
-          version && version.length <= 50 ? version : null, allowed));
+          version ?? null, allowed));
       }
       await savePage(database, page, firstPage, now);
       return respond(res, 200, { accepted: true });

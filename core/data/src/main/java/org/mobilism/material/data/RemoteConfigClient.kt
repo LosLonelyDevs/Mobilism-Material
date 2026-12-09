@@ -13,7 +13,8 @@ import org.json.JSONObject
 
 class RemoteConfigClient(usageEndpoint: String,
     private val client: OkHttpClient = AppHttp.builder().callTimeout(10, TimeUnit.SECONDS)
-        .followRedirects(false).retryOnConnectionFailure(false).build()) {
+        .followRedirects(false).retryOnConnectionFailure(false).build(),
+    private val androidApi: Int = android.os.Build.VERSION.SDK_INT) {
     private val endpoint = endpoint(usageEndpoint)
 
     suspend fun fetch(gates: GateRequest? = null): RemoteAppConfig = withContext(Dispatchers.IO) {
@@ -21,6 +22,7 @@ class RemoteConfigClient(usageEndpoint: String,
         val request = Request.Builder().url(url).header("Accept", "application/json")
         if (gates != null) {
             val body = JSONObject().put("usernameHash", gates.usernameHash ?: JSONObject.NULL)
+                .put("androidApi", androidApi)
             request.post(body.toString().toRequestBody("application/json".toMediaType()))
         }
         client.newCall(request.build()).execute().use { response ->

@@ -1,6 +1,6 @@
 import { query } from '../lib/database.js';
 import { readConfig, publicConfig } from '../lib/app-config.js';
-import { respond } from '../lib/protocol.js';
+import { clientAppVersion, respond } from '../lib/protocol.js';
 import { publicConfigTag, publicReadCache } from '../lib/public-cache.js';
 import { evaluateGates } from '../lib/feature-gates.js';
 import { requestBody } from '../lib/request-body.js';
@@ -13,13 +13,17 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
       res.setHeader('Allow', 'GET, POST');
       return respond(res, 405, { error: 'Use GET or POST' });
     }
-    let subject;
+    let context;
     if (personalized) {
       const request = requestBody(req, res, respond, 256);
       if (!request) return;
-      subject = request.usernameHash;
-      if (Object.keys(request).length !== 1 || !(subject === null || (typeof subject === 'string' && /^[0-9a-f]{64}$/.test(subject))))
+      const subject = request.usernameHash;
+      if (Object.keys(request).some(key => !['usernameHash', 'androidApi'].includes(key)) ||
+          (Object.hasOwn(request, 'androidApi') && (!Number.isInteger(request.androidApi) || request.androidApi < 1 || request.androidApi > 100)) ||
+          !(subject === null || (typeof subject === 'string' && /^[0-9a-f]{64}$/.test(subject))))
         return respond(res, 400, { error: 'Invalid gate subject.' });
+      context = { usernameHash: subject, signedIn: subject !== null, androidApi: request.androidApi,
+        ...clientAppVersion(req.headers?.['user-agent']) };
     }
     try {
       const { body, expiresAt } = await cached('config', async () => {
@@ -29,7 +33,7 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
       if (personalized) {
         res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
         // A gate outage must not suppress notices or replace a device's last good gate values.
-        try { return respond(res, 200, { ...body, gateValues: await evaluateGates(database, subject) }); }
+        try { return respond(res, 200, { ...body, gateValues: await evaluateGates(database, context) }); }
         catch { return respond(res, 200, body); }
       }
       res.setHeader('Vercel-Cache-Tag', publicConfigTag);

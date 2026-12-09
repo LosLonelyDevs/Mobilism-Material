@@ -138,6 +138,13 @@ CREATE TABLE IF NOT EXISTS feature_gates (
     force_off text[] NOT NULL DEFAULT '{}'
 );
 
+-- Existing saved rollouts were live before gates had a publication switch.
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true;
+ALTER TABLE feature_gates ALTER COLUMN enabled SET DEFAULT false;
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS name varchar(120);
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS description varchar(500) NOT NULL DEFAULT '';
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS audience jsonb NOT NULL DEFAULT '{"type":"everyone"}';
+
 CREATE TABLE IF NOT EXISTS dashboard_users (
     id text PRIMARY KEY,
     username varchar(64) NOT NULL,
@@ -159,6 +166,9 @@ BEGIN
             ADD CONSTRAINT dashboard_users_pages_v3 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache', 'gates']::text[]);
     END IF;
 END $$;
+
+UPDATE dashboard_users SET pages = array_append(pages, 'gates')
+WHERE id = 'owner' AND NOT ('gates' = ANY(pages));
 
 CREATE TABLE IF NOT EXISTS dashboard_sessions (
     nonce text PRIMARY KEY,

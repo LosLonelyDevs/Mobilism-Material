@@ -4,13 +4,15 @@ App controls manage notices, required updates, and API thresholds through the ex
 
 ## Feature gates
 
-Open **Gates** to edit a boolean rollout. The dashboard owner has access. Admins can grant or revoke **Gates** under **Users**. Dashboard access and app rollout membership are independent.
+Open **Gates** from the top bar or Overview. The owner has access. Admins can grant or revoke **Gates** under **Users**.
 
-For a private test, set rollout to 0%, add the signed-in Mobilism username under **Always on for usernames**, and save. Exact username overrides take priority. A percentage rollout assigns signed-in users consistently per feature. Signed-out users receive true only at 100%.
+Choose **Add gate**, enter a name and description, then choose an audience and rollout. Saving a new gate creates a disabled card. Enable it on the card when ready. Editing a saved gate preserves its switch and permanent ID.
 
-Register each new feature and its boolean fallback in `services/daily-usage/lib/feature-catalog.json`. The Android build generates a typed `FeatureGate` entry and the dashboard reads the same catalog. Give each feature a permanent wire ID. The gate response contains only IDs and booleans. The dashboard API returns names and targeting rules to accounts with Gates access. Read a value through `remoteControl.featureGates` using the registered entry. The app uses its own fallback until it receives an override.
+For a private test, select **Selected audience**, add a username condition and use 100% rollout. Combine username, sign-in, app version, build and Android API conditions using the same ALL/ANY groups as notices. **Test audience** checks these conditions. Disabled gates and requests outside the audience resolve to false. Within the audience, username overrides take priority over the percentage. Percentage rollouts assign signed-in users consistently per gate. Guests participate at 100%.
 
-When a gate check is due, Android sends a POST to `/api/app-config` in place of its usual GET. The request includes the normalized username's SHA-256 hash, or null for a guest. The private response includes all configured booleans. Shared GET responses continue using the CDN cache. The app keeps the last successful gate values per account across restarts and failed requests. It attempts a refresh at most once per 24 hours per account while config checks run. A successful response replaces the saved values. Missing keys return to their compiled fallbacks.
+To use a dashboard-created gate in Android, copy its ID into `services/daily-usage/lib/feature-catalog.json` with a code name and a required boolean fallback. The Android build generates the typed `FeatureGate` entry used by `remoteControl.featureGates`. Dashboard names and descriptions can change independently. Installed builds ignore IDs they do not recognize.
+
+Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration. Gate checks run at most once per 24 hours per account for the same app and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
 
 ## Existing installations
 

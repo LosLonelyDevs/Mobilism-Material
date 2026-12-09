@@ -59,6 +59,12 @@ export function createHandler(database = query, session = req => sessionUser(req
         if (!validDay(from) || !validDay(to) || from > to || to > today || new Date(to) - new Date(from) > 364 * DAY)
           return respond(res, 400, { error: 'Invalid date range' });
         if (!available) return respond(res, 200, { available: false });
+        if (params.get('view') === 'overview') {
+          const [lookups] = await database(`SELECT coalesce(sum(hits),0)::text AS hits,
+            coalesce(sum(measured_misses),0)::text AS "measuredMisses" FROM daily_followed_apps
+            WHERE day BETWEEN $1::date AND $2::date`, [from, to]);
+          return respond(res, 200, { available, lookups });
+        }
         const [cacheUsage, [totals], snapshot, config] = await Promise.all([database(rates, [from, to]), database(ranks, [from, to, followingRankingLimit, today]),
           visibleSnapshot(database, Math.floor(asOf.getTime() / 1000), false, true), readConfig(database)]);
         const apps = new Map(snapshot.items.map(item => [item.key, item]));

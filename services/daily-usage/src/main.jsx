@@ -9,6 +9,7 @@ import Users from './users';
 import Account from './account';
 import VersionShare from './version-share';
 import { canAccess, navigation, PAGES } from '../public/access';
+import { percentage } from '../public/metrics';
 import { mountUsage } from './usage';
 import usageMarkup from './usage.html?raw';
 import calendarMarkup from './report-calendar.html?raw';
@@ -82,6 +83,10 @@ function Overview({ user }) {
   const usageAllowed = canAccess(user, 'app-usage'), controlsAllowed = canAccess(user, 'app-controls');
   const stats = useOverviewSnapshot(usageAllowed ? `/api/stats?from=${day}&to=${day}` : null);
   const settings = useOverviewSnapshot(controlsAllowed ? '/api/control-config' : null);
+  const cacheAllowed = canAccess(user, 'following-cache');
+  const cache = useOverviewSnapshot(cacheAllowed ? `/api/following-cache?view=overview&from=${day}&to=${day}` : null);
+  const lookups = cache?.data?.lookups;
+  const measured = lookups && BigInt(lookups.hits) + BigInt(lookups.measuredMisses);
   const showUsage = usageAllowed && stats?.error?.status !== 403;
   const showControls = controlsAllowed && settings?.error?.status !== 403;
   const usage = stats?.data, config = settings?.data;
@@ -98,9 +103,12 @@ function Overview({ user }) {
         </>}
         <span className="destination-action">View usage <Icon name="arrow" size={17} /></span>
       </Card></a>}
-      {canAccess(user, 'following-cache') && <a href="/following-cache" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
+      {cacheAllowed && cache?.error?.status !== 403 && <a href="/following-cache" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
         <div className="destination-top"><span className="destination-icon"><Icon name="cache" size={26} /></span><Icon name="arrow" /></div>
         <Heading level={2}>Cache</Heading><Text>Cache hit rates, most followed apps, and pull-to-refresh.</Text>
+        {cache?.error ? <Notice variant="danger">{cache.error.message}</Notice> : cache?.data?.available === false ? null :
+          <div className="destination-metrics"><div><span className="metric-value">{lookups ? BigInt(lookups.hits).toLocaleString() : <Skeleton width={70} height={38} />}</span><span className="muted">Hits today</span></div>
+            <div><span className="metric-value">{!lookups ? '…' : measured ? percentage(lookups.hits, measured) + '%' : '—'}</span><span className="muted">Hit rate</span></div></div>}
         <span className="destination-action">View cache <Icon name="arrow" size={17} /></span>
       </Card></a>}
       {showControls && <a href="/app-controls" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>

@@ -278,16 +278,18 @@ test('a search contribution fills a miss and dates include the current partial U
   assert.deepEqual(next.body.items.map(item => item.version), ['2.0']);
   const yesterday = new Date((now - 86400) * 1000).toISOString().slice(0, 10);
   await query('INSERT INTO daily_followed_apps(day, app_key, name, followers, misses) VALUES ($1,$2,$2,1,5)', [yesterday, 'older']);
-  const report = async (from, to, at = now) => {
+  const report = async (from, to, at = now, view = '') => {
     const res = { setHeader() {}, end(value) { this.body = JSON.parse(value); } };
     await followingHandler(query, () => true, async () => ({ versions: [{ version: '0.1.25', versionCode: 26, prerelease: false }] }),
-      () => new Date(at * 1000))({ method: 'GET', url: '/api/following-cache?from=' + from + '&to=' + to }, res);
+      () => new Date(at * 1000))({ method: 'GET', url: '/api/following-cache?from=' + from + '&to=' + to + '&view=' + view }, res);
     assert.equal(res.statusCode, 200);
     return res.body;
   };
   assert.deepEqual((await report(day, day)).lookups, { hits: '1', misses: '1', measuredMisses: '1' });
   const range = await report(yesterday, day);
   assert.deepEqual(range.lookups, { hits: '1', misses: '6', measuredMisses: '1' });
+  assert.deepEqual(await report(yesterday, day, now, 'overview'),
+    { available: true, lookups: { hits: '1', measuredMisses: '1' } });
   assert.deepEqual(range.todayLookups, { hits: '1', misses: '1', measuredMisses: '1',
     backgroundHits: '0', backgroundMisses: '0', manualHits: '0', manualMisses: '0' });
   const names = { apps: [...apps, { name: 'Missing', receipt: randomUUID() }], adultFiltered: true, day };

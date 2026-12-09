@@ -24,10 +24,10 @@ const query = async (sql, values) => (await db.query(sql, values)).rows;
 const cookies = response => [response.headers['Set-Cookie']].flat().filter(Boolean).map(value => value.split(';')[0]).join('; ');
 const owner = { username: env.ADMIN_USERNAME, password: env.ADMIN_PASSWORD, totpSecret: env.ADMIN_TOTP_SECRET };
 const access = req => sessionUser(req, { database: query, env, now: time });
-async function call(handler, { body, method = 'POST', cookie = ownerCookie, origin = 'https://usage.example', type = 'application/json', ip = '192.0.2.1', url = '/api/test' } = {}) {
+async function call(handler, { body, method = 'POST', cookie = ownerCookie, origin = 'https://usage.example', type = 'application/json', ip = '192.0.2.1', url = '/api/test', agent } = {}) {
   const response = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, end(value) { this.body = JSON.parse(value); } };
   await handler({ method, body, url, headers: { host: 'usage.example', origin, cookie,
-    'x-forwarded-proto': 'https', 'x-vercel-forwarded-for': ip, 'content-type': type } }, response);
+    'x-forwarded-proto': 'https', 'x-vercel-forwarded-for': ip, 'content-type': type, 'user-agent': agent } }, response);
   return response;
 }
 async function signIn(credentials, ip = '192.0.2.1') {
@@ -125,8 +125,11 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   assert.equal((await save(draft, { origin: 'https://elsewhere.example' })).statusCode, 403);
   assert.equal((await save({ ...draft, forceOff: ['Alice'] })).statusCode, 400);
   assert.equal((await save({ ...draft, key: 'UnknownGate' })).statusCode, 400);
-  const published = await save(draft);
-  assert.equal(published.statusCode, 200);
+  const created = await save({ ...draft, enabled: true });
+  assert.equal(created.statusCode, 200);
+  assert.equal(created.body.enabled, false);
+  assert.equal((await evaluate(usernameHash('alice'))).body.gateValues[original.key], false);
+  const published = await save({ key: original.key, revision: created.body.revision, enabled: true });
   assert.deepEqual(published.body.forceOn, ['alice']);
   assert.equal((await save(draft)).statusCode, 409);
   const alice = await evaluate(usernameHash('alice'));
@@ -146,6 +149,40 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   await save({ ...next.body, rollout: 100 });
   assert.equal((await evaluate(null)).body.gateValues[original.key], true);
   assert.equal((await evaluate(usernameHash('bob'))).body.gateValues[original.key], false);
+
+  const audience = { type: 'all', conditions: [
+    { type: 'rule', field: 'username', operator: 'in', values: ['Alice'] },
+    { type: 'rule', field: 'versionCode', operator: 'lte', value: 30 },
+    { type: 'any', conditions: [{ type: 'rule', field: 'androidApi', operator: 'gte', value: 35 },
+      { type: 'rule', field: 'versionName', operator: 'in', values: ['0.1.28'] }] },
+  ] };
+  const custom = await manage({ cookie: editor.cookie, method: 'POST', body: { name: 'New feature', description: 'Preview',
+    audience, rollout: 100, forceOn: ['other'], forceOff: [] } });
+  assert.equal(custom.statusCode, 201);
+  const { key, revision } = custom.body;
+  assert.notEqual(key, original.key);
+  assert.equal(custom.body.enabled, false);
+  assert.equal(custom.body.fallback, null);
+  assert.ok((await manage({ cookie: editor.cookie })).body.gates.some(g => g.key === key));
+  const active = (await save({ key, revision, enabled: true })).body;
+  const edited = (await save({ ...active, name: 'Renamed', description: 'Edited' })).body;
+  assert.equal(edited.key, key);
+  assert.equal(edited.enabled, true);
+  async function targeted(username, version = '0.1.29', build = 30, sdk) {
+    const res = await call(publicApi, { cookie: '', agent: `MobilismMaterial/${version} (Android; build ${build})`,
+      body: { usernameHash: username && usernameHash(username), ...(sdk && { androidApi: sdk }) } });
+    return res.body.gateValues[key];
+  }
+  assert.equal(await targeted('alice', '0.1.29', 30, 36), true);
+  assert.equal(await targeted('alice', '0.1.29', 31, 36), false);
+  assert.equal(await targeted('other', '0.1.29', 30, 36), false);
+  assert.equal(await targeted(null, '0.1.28', 29), false);
+  assert.equal(await targeted('alice', '0.1.28', 29), true);
+  assert.equal(await targeted('alice'), false);
+  assert.equal((await call(publicApi, { cookie: '', body: { usernameHash: null, androidApi: '36' } })).statusCode, 400);
+  assert.equal((await save({ key, revision, enabled: false })).statusCode, 409);
+  await save({ key, revision: edited.revision, enabled: false });
+  assert.equal(await targeted('alice', '0.1.29', 30, 36), false);
 });
 
 test('app-controls grant permits saving fields without admin status or app-usage access', async () => {
@@ -292,11 +329,19 @@ test('security updates reject CSRF, invalid bodies, reused codes, and rate-limit
 test('schema migration is idempotent and database failures fail closed', async () => {
   const existing = await createUser(['app-controls']);
   await db.exec(`UPDATE dashboard_users SET pages = array_remove(pages, 'gates');
+    ALTER TABLE feature_gates DROP COLUMN enabled, DROP COLUMN name, DROP COLUMN description, DROP COLUMN audience;
+    INSERT INTO feature_gates (key, revision, rollout, force_on) VALUES ('f1', 4, 25, ARRAY['tester']);
     ALTER TABLE dashboard_users DROP CONSTRAINT dashboard_users_pages_v3,
       ADD CONSTRAINT dashboard_users_pages_v2 CHECK (pages <@ ARRAY['overview', 'app-usage', 'app-controls', 'following-cache']::text[])`);
   const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
   await db.exec(schema);
+  await db.exec("INSERT INTO feature_gates (key, revision, rollout) VALUES ('f2', 1, 100)");
   await db.exec(schema);
+  assert.deepEqual(await query('SELECT key, revision, enabled, rollout, force_on, audience FROM feature_gates ORDER BY key'), [
+    { key: 'f1', revision: 4, enabled: true, rollout: 25, force_on: ['tester'], audience: { type: 'everyone' } },
+    { key: 'f2', revision: 1, enabled: false, rollout: 100, force_on: [], audience: { type: 'everyone' } },
+  ]);
+  assert.ok((await userStore(query, env).get('owner')).pages.includes('gates'));
   assert.deepEqual((await userStore(query, env).get(existing.id)).pages, ['app-controls']);
   assert.equal((await call(users, { method: 'PUT', body: { id: existing.id, version: existing.version, isAdmin: false, pages: ['gates'] } })).statusCode, 200);
   const broken = async () => { throw new Error(env.ADMIN_PASSWORD); };

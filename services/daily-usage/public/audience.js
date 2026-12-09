@@ -56,12 +56,12 @@ export function matchesAudience(audience, context) {
   if (audience.type === 'everyone') return true;
   if (audience.type === 'all') return audience.conditions.every(rule => matchesAudience(rule, context));
   if (audience.type === 'any') return audience.conditions.some(rule => matchesAudience(rule, context));
-  if (audience.field === 'username' || audience.field === 'versionName') {
+  if (['username', 'usernameHash', 'versionName'].includes(audience.field)) {
     const raw = context[audience.field];
     // Missing identity never satisfies a username exclusion either.
     if (typeof raw !== 'string' || !raw.trim()) return false;
     let value;
-    try { value = audience.field === 'username' ? normalizeUsername(raw) : normalizeVersion(raw); } catch { return false; }
+    try { value = audience.field === 'versionName' ? normalizeVersion(raw) : normalizeUsername(raw); } catch { return false; }
     const included = audience.values.includes(value);
     return audience.operator === 'in' ? included : !included;
   }

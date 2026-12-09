@@ -62,3 +62,10 @@ export function respond(res, status, body) {
   res.statusCode = status;
   res.end(JSON.stringify(body));
 }
+export function clientAppVersion(agent) {
+  if (typeof agent !== 'string' || agent.length > 1024) return {};
+  const match = /(?:^| )MobilismMaterial\/(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?) \(Android; build (\d{1,19})\)$/.exec(agent);
+  if (!match || match[1].length > 50) return {};
+  const build = Number(match[2]);
+  return { versionName: match[1], versionCode: Number.isSafeInteger(build) && build <= 2147483647 ? build : undefined };
+}

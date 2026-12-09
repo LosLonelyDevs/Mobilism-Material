@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from './api';
 import { Action, Button, Chip, Help, HStack, InputField, Modal, MultiTextInput, Notice, SelectField, Switch, Tabs } from './ui';
 import { listOperators, numberOperators, ruleFields, validateAudience, matchesAudience } from '../public/audience.js';
 import { isVersionRule, selectedVersions, versionOperators, versionRule } from '../public/notice-editor.js';
@@ -50,35 +51,60 @@ function Group({ group, depth = 0, onChange, onRemove, usernames, room, catalog 
   </section>;
 }
 
+export function useReleaseCatalog(url) {
+  const [catalog, setCatalog] = useState({ versions: [], comparisonsAvailable: false });
+  const [catalogError, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const abort = new AbortController();
+    setError('');
+    api(url, { signal: abort.signal }).then(result => {
+      if (abort.signal.aborted) return;
+      setCatalog(result);
+      if (result.stale) setError('Using the last verified release list. GitHub could not be refreshed.');
+      else if (!result.comparisonsAvailable) setError('Some release metadata could not be verified. Version lists work; new range comparisons are unavailable.');
+    }).catch(error => { if (!abort.signal.aborted) setError(error.message); });
+    return () => abort.abort();
+  }, [url, attempt]);
+  return { catalog, catalogError, loadCatalog: () => setAttempt(n => n + 1) };
+}
+
 export default function Audience({ audience, onChange, usernames, catalog }) {
-  return <div className="audience-section"><div className="section-label"><h3>Audience</h3><Help label="About notice audiences">Only matching users see a notice or required update. App version targeting belongs here. An optional schedule limits when it appears. Signed-out users never match a username rule, including exclusions.</Help></div>
+  return <div className="audience-section"><div className="section-label"><h3>Audience</h3><Help label="About audiences">Choose everyone or combine conditions. Username rules require a signed-in account, including exclusions.</Help></div>
     <Tabs variant="fill" value={audience.type === 'everyone' ? 'everyone' : 'rules'} items={[{ key: 'everyone', label: 'Everyone' }, { key: 'rules', label: 'Selected audience' }]} onChange={value => onChange(value === 'everyone' ? { type: 'everyone' } : { type: 'all', conditions: [newRule()] })} />
     {audience.type !== 'everyone' && <Group group={audience.type === 'rule' ? { type: 'all', conditions: [audience] } : audience} onChange={onChange} usernames={usernames} room={24 - countRules(audience)} catalog={catalog} />}
   </div>;
 }
 
-export function NoticeTest({ notice, onClose, catalog }) {
+export function AudienceTest({ audience, check, title, onClose, catalog }) {
   const [context, setContext] = useState({ username: '', versionName: catalog.versions.find(row => !row.prerelease)?.version || catalog.versions[0]?.version || '', androidApi: 36, signedIn: true });
   const [result, setResult] = useState(null);
   function update(key, value) { setContext(old => ({ ...old, [key]: value })); setResult(null); }
   function test() {
     try {
-      const audience = validateAudience(notice.audience);
+      const rule = validateAudience(audience);
       const versionCode = catalog.versions.find(row => row.version === context.versionName)?.versionCode;
       if (!versionCode) throw new Error('Choose an app version to test.');
-      const now = Date.now(), reasons = [];
-      if (!notice.enabled) reasons.push('Notice is disabled.');
-      if (notice.startsAt && Date.parse(notice.startsAt) > now) reasons.push('Schedule has not started.');
-      if (notice.endsAt && Date.parse(notice.endsAt) <= now) reasons.push('Schedule has ended.');
-      if (!matchesAudience(audience, { ...context, versionCode, username: context.signedIn ? context.username : '' })) reasons.push('Audience rules do not match.');
-      setResult({ matches: reasons.length === 0, text: reasons.join(' ') || 'This user would see this notice.' });
+      const matches = matchesAudience(rule, { ...context, versionCode, username: context.signedIn ? context.username : '' });
+      setResult(check ? check(matches) : { matches, text: matches ? 'This account matches the audience.' : 'Audience rules do not match.' });
     } catch (error) { setResult({ matches: false, text: error.message }); }
   }
-  return <Modal open onClose={onClose} title="Test this notice" size="medium" footer={<Button variant="filled" onClick={test}>Check match</Button>}>
+  return <Modal open onClose={onClose} title={title} size="medium" footer={<Button variant="filled" onClick={test}>Check match</Button>}>
     <div className="form-grid"><InputField label="Username" value={context.username} disabled={!context.signedIn} onChange={e => update('username', e.target.value)} />
       <VersionPicker versions={catalog.versions} value={context.versionName} onChange={value => update('versionName', value)} />
       <InputField label="Android API" type="number" min={1} max={100} value={context.androidApi} onChange={e => update('androidApi', Number(e.target.value))} />
     </div><div className="test-sign-in"><Switch label="Signed in" checked={context.signedIn} onChange={e => update('signedIn', e.target.checked)} /></div>
     {result && <div role="status" className="test-result"><Notice variant={result.matches ? 'success' : 'warning'} title={result.matches ? 'Matches' : 'Does not match'}>{result.text}</Notice></div>}
   </Modal>;
+}
+
+export function NoticeTest({ notice, onClose, catalog }) {
+  function check(matches) {
+    const now = Date.now(), reasons = [];
+    if (!notice.enabled) reasons.push('Notice is disabled.');
+    if (notice.startsAt && Date.parse(notice.startsAt) > now) reasons.push('Schedule has not started.');
+    if (notice.endsAt && Date.parse(notice.endsAt) <= now) reasons.push('Schedule has ended.');
+    if (!matches) reasons.push('Audience rules do not match.');
+    return { matches: !reasons.length, text: reasons.join(' ') || 'This user would see this notice.' };
+  }
+  return <AudienceTest title="Test this notice" audience={notice.audience} check={check} onClose={onClose} catalog={catalog} />;
 }

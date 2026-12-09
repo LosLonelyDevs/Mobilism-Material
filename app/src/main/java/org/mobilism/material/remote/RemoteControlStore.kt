@@ -190,7 +190,8 @@ internal class RemoteControlStore(
                 savePoll = { plan -> prefs.edit().putInt("poll-minutes", plan.minutes)
                     .putLong("poll-at", plan.lastAttempt).putBoolean("poll-succeeded", plan.succeeded).apply() },
                 reschedule = { minutes -> RemoteNoticeSchedule.update(context, minutes) },
-                gates = FeatureGateCache({ gatePrefs.getString(it, null) }, { key, value -> gatePrefs.edit().putString(key, value).apply() }),
+                gates = FeatureGateCache({ gatePrefs.getString(it, null) }, { key, value -> gatePrefs.edit().putString(key, value).apply() },
+                    clientVersion = "${BuildConfig.VERSION_NAME}/${BuildConfig.VERSION_CODE}/${android.os.Build.VERSION.SDK_INT}"),
                 readDismissed = { prefs.getStringSet("dismissed", emptySet()).orEmpty().toSet() },
                 saveDismissed = { prefs.edit().putStringSet("dismissed", it).apply() }, androidApi = android.os.Build.VERSION.SDK_INT,
                 syncNotifications = notifications::sync, diagnostics = diagnostics)

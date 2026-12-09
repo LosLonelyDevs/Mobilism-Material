@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { Action, Box, Button, Card, Chip, CollapsibleCard, DateTimePicker, Heading, Help, HStack, InputField, Modal, Notice, SelectField, Skeleton, Switch, Tabs, TextArea, TextPairing } from './ui';
-import Audience, { NoticeTest } from './audience';
+import Audience, { NoticeTest, useReleaseCatalog } from './audience';
 import NoticeWorkspace from './notice-workspace';
 import UserAgentControls from './user-agent-controls';
 import DeviceCaches, { selectLimits } from './device-caches';
@@ -58,9 +58,8 @@ export default function Controls({ isAdmin }) {
   const [noticeDirty, setNoticeDirty] = useState(false), [workspaceKey, setWorkspaceKey] = useState(0);
   const [headersDirty, setHeadersDirty] = useState(false), [apiTab, setApiTab] = useState('limits');
   const [confirmation, setConfirmation] = useState(null);
-  const [catalog, setCatalog] = useState({ versions: [], comparisonsAvailable: false }), [catalogError, setCatalogError] = useState('');
+  const { catalog, catalogError, loadCatalog } = useReleaseCatalog('/api/releases');
   const generation = useRef(0);
-  const catalogGeneration = useRef(0);
   const dirty = noticeDirty || headersDirty || (!!published && limitFields.some(([key]) => draft.limits[key] !== published.limits[key]));
   const usernames = collectUsernames(draft.notices);
   async function load() {
@@ -69,18 +68,6 @@ export default function Controls({ isAdmin }) {
     catch (failure) { if (id === generation.current) setError(failure.message); }
     finally { if (id === generation.current) setBusy(false); }
   }
-  async function loadCatalog() {
-    const id = ++catalogGeneration.current; setCatalogError('');
-    try {
-      const result = await api('/api/releases');
-      if (id === catalogGeneration.current) {
-        setCatalog(result);
-        if (result.stale) setCatalogError('Using the last verified release list. GitHub could not be refreshed.');
-        else if (!result.comparisonsAvailable) setCatalogError('Some release metadata could not be verified. Version lists work; new range comparisons are unavailable.');
-      }
-    } catch (failure) { if (id === catalogGeneration.current) setCatalogError(failure.message); }
-  }
-  useEffect(() => { loadCatalog(); return () => { catalogGeneration.current++; }; }, []);
   useEffect(() => { load(); return () => { generation.current++; }; }, []);
   useEffect(() => {
     if (!dirty) return;

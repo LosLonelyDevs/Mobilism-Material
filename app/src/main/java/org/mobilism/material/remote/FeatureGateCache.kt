@@ -11,6 +11,7 @@ internal class FeatureGateCache(
     private val read: (String) -> String? = { null },
     private val write: (String, String) -> Unit = { _, _ -> },
     private val now: () -> Long = System::currentTimeMillis,
+    private val clientVersion: String = "",
 ) {
     private val mutable = MutableStateFlow(FeatureGateValues.Defaults)
     val values = mutable.asStateFlow()
@@ -43,7 +44,8 @@ internal class FeatureGateCache(
         if (subject == identity) mutable.value = values
     }
 
-    private fun load(subject: GateRequest) = read(subject.cacheKey)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+    private fun load(subject: GateRequest) = read(subject.cacheKey)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        ?.takeIf { it.optString("clientVersion") == clientVersion } ?: JSONObject().put("clientVersion", clientVersion)
 
     private companion object { const val DAY_MS = 24 * 60 * 60_000L }
 }
