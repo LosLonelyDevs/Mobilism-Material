@@ -19,6 +19,14 @@ export function validateRequestTraffic(value, reportDay) {
   const ids = new Set();
   return value.every(bucket => {
     const keys = ['day', 'id', 'appVersion', 'versionCode', 'metrics'];
+    if (bucket && Object.hasOwn(bucket, 'gates')) {
+      keys.push('gates');
+      const gates = bucket.gates;
+      if (!gates || typeof gates !== 'object' || Array.isArray(gates) || !Object.keys(gates).length || Object.keys(gates).length > 64 ||
+          !Object.entries(gates).every(([id, row]) => /^[a-z0-9_]{1,120}$/.test(id) && exact(row, ['checks', 'passed']) &&
+            Number.isSafeInteger(row.checks) && row.checks > 0 && row.checks <= 1000000 &&
+            Number.isSafeInteger(row.passed) && row.passed >= 0 && row.passed <= row.checks)) return false;
+    }
     if (bucket && Object.hasOwn(bucket, 'caches')) {
       keys.push('caches');
       const caches = bucket.caches;
@@ -31,7 +39,7 @@ export function validateRequestTraffic(value, reportDay) {
         !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bucket.id) || ids.has(bucket.id.toLowerCase()) ||
         typeof bucket.appVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(bucket.appVersion) || bucket.appVersion.length > 50 ||
         !Number.isInteger(bucket.versionCode) || bucket.versionCode < 1 || bucket.versionCode > 2147483647 ||
-        !Array.isArray(bucket.metrics) || (!bucket.metrics.length && !bucket.caches) || bucket.metrics.length > 128) return false;
+        !Array.isArray(bucket.metrics) || (!bucket.metrics.length && !bucket.caches && !bucket.gates) || bucket.metrics.length > 128) return false;
     ids.add(bucket.id.toLowerCase());
     const rows = new Set();
     return bucket.metrics.every(metric => {

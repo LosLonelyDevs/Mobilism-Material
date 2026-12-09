@@ -16,6 +16,8 @@ From 1% to 99%, the service hashes the permanent gate ID with the normalized use
 
 To use a dashboard-created gate in Android, register its permanent ID in `services/daily-usage/lib/feature-catalog.json` with a code name and a false fallback. Read it with `remoteControl.featureGates.value["snow_background_feature"]` or use the generated `FeatureGate` entry. Installed builds ignore IDs they do not recognize.
 
+**Metrics sampling (%)** controls independent sampling at each client gate read. The default is 0. At 100 every eligible read counts. Rates take effect on the next personalized gate refresh. Checks use the gate boolean before any calendar or UI conditions. Participating clients batch check and pass counts by gate and UTC day with the next daily usage report. The card shows the last seven completed days with reported samples. Pass rate is passes divided by sampled checks. The service discards incoming samples for gates currently at 0%.
+
 Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration. Gate checks run at most once per 24 hours per account for the same app and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
 
 ## Existing installations
@@ -58,7 +60,7 @@ Diagnostics record `DeviceNotification/Posted` only after Android accepts the no
 
 Choose **Everyone** for a notice that applies to all matching installations, including signed-out users. Choose **Selected audience** to select usernames, app versions, and other conditions.
 
-Each group can match **ALL conditions (AND)** or **ANY condition (OR)**. Groups can nest three levels deep. Username fields accept multiple entries and suggest previously configured usernames. Version lists use a searchable multi-select; range comparisons use one release dropdown. This is a configured allowlist, not a directory collected from anonymous usage reports.
+Each group can match **ALL conditions (AND)** or **ANY condition (OR)**. Groups can nest three levels deep. Username fields accept multiple entries and suggest previously configured usernames. Version lists use a searchable multi-select; range comparisons use one release dropdown. This is a configured allowlist, not a directory collected from usage reports.
 
 | Field | Comparisons |
 | --- | --- |
@@ -185,7 +187,7 @@ While the app is open, it evaluates downloaded notice schedules every 30 seconds
 
 Vercel shares successful public configuration reads until the next UTC quarter hour. Saving a configuration invalidates its regional and CDN copies. If invalidation fails, copies expire at the same quarter-hour boundary. Dashboard settings read directly from Postgres. Latest, Discover and Installed share their public results within their existing freshness windows.
 
-Remote controls work independently of anonymous usage reporting and the user's optional update alerts. They use the service configured by `DAILY_USAGE_ENDPOINT`. Builds without that endpoint keep their defaults and show no remote notices.
+Remote controls work independently of usage reporting and the user's optional update alerts. They use the service configured by `DAILY_USAGE_ENDPOINT`. Builds without that endpoint keep their defaults and show no remote notices.
 
 ### Release images
 

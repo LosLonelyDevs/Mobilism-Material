@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appearance by app.appearance.state.collectAsStateWithLifecycle()
             val gateValues by app.remoteControl.featureGates.collectAsStateWithLifecycle()
+            val snowGate = remember(gateValues) { gateValues[FeatureGate.SnowBackground] }
             val theme = resolveAppTheme(appearance.theme)
             SideEffect {
                 val bars = if (theme.isDark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -102,7 +104,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             MobilismTheme(theme, appearance.font, appearance.reduceMotion, appearance.customFontFile) {
-                HolidaySnowHost(rememberHolidaySnowAvailable(gateValues[FeatureGate.SnowBackground]), appearance.holidaySnow) {
+                HolidaySnowHost(rememberHolidaySnowAvailable(snowGate), appearance.holidaySnow) {
                     org.mobilism.material.ui.ConnectionRecoveryHost(app.connectionRecovery) {
                         MobilismApp(app, notificationRelease, fromNotification = fromNotification, notificationMessage = notificationMessage, linkedPost = linkedPost) {
                             linkedPost = null

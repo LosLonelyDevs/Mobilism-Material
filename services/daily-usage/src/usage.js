@@ -3,7 +3,7 @@ import { compareVersions } from '../public/audience.js';
 import { cacheLabels, groupRequestTraffic, requestTrafficMinimumVersion } from '../public/request-traffic.js';
 import { mountUsageCalendar, offsetDay } from './usage-calendar';
 import { mountUsageTable } from './usage-table.js';
-import { dailySettingsRows } from '../public/settings-counts.js';
+import { dailySettingsRows, settingsSections } from '../public/settings-counts.js';
 import './usage.css';
 export function mountUsage(root, onExpired) {
 const $ = id => id === 'dashboard' ? root : root.querySelector('#' + id);
@@ -52,11 +52,21 @@ const cacheTable = mountUsageTable($('cache-table'), [
   { label: 'Hit rate', value: r => r.hitRate, display: r => shareLabel(r.hitRate) },
 ], 1);
 const calendar = mountUsageCalendar(root, today, loadReport);
-const settingsTable = mountUsageTable($('settings-counts'), [
-  { label: 'Setting', text: true, value: row => row.label },
-  { label: 'Selection', text: true, value: row => row.selection },
-  countColumn('Installations', row => BigInt(row.devices)),
-], 2);
+const settingsTables = settingsSections.map((section, index) => {
+  const panel = document.createElement('section');
+  const heading = text('h3', '', section.title);
+  heading.id = `settings-group-${index}`;
+  const table = document.createElement('table');
+  table.className = 'admin-traffic-table';
+  table.setAttribute('aria-labelledby', heading.id);
+  panel.append(heading, table);
+  $('settings-groups').append(panel);
+  const view = mountUsageTable(table, [
+    { label: section.choice ? 'Selection' : 'Setting', text: true, value: row => row.label },
+    countColumn(section.choice ? 'Installations' : 'Enabled installations', row => BigInt(row.devices)),
+  ], 1);
+  return { section, panel, view };
+});
 async function loadReport(selection) {
   controller?.abort();
   const request = new AbortController(); controller = request;
@@ -164,10 +174,16 @@ function renderSnapshot() {
   const versions = groupUsage(rows, 'versions'), models = groupUsage(rows, 'models');
   $('total').textContent = number(total);
   $('total-label').textContent = rangeView ? 'Daily reports in range' : 'Reporting clients';
+  $('reach-card').hidden = !rangeView;
   if (rangeView) {
     const peak = data.daily.reduce((max, row) => BigInt(row.devices) > max ? BigInt(row.devices) : max, 0n);
     const bounds = peak === total ? number(total) : `${number(peak)} to ${number(total)}`;
-    $('client-count-note').textContent = `${bounds} possible distinct ${total === 1n ? 'client' : 'clients'}. Anonymous IDs change daily.`;
+    const reach = data.reach;
+    const covered = BigInt(reach?.installDays ?? 0);
+    $('client-count-note').textContent = covered < total ? `${bounds} possible distinct installations across all reports.` : 'One report per active installation per UTC day.';
+    $('reach-total').textContent = covered ? number(reach.installs) : total ? 'Unavailable' : '0';
+    $('reach-detail').textContent = covered ? `${number(reach.oneDay)} active one day · ${number(reach.returning)} active multiple days. Measured on ${number(covered)} of ${number(reach.reports)} daily reports.`
+      : total ? 'No installation IDs reported in this range.' : 'No reports in this range.';
   } else {
     $('client-count-note').textContent = 'Each installation reports its version on first activity that day.';
   }
@@ -235,11 +251,14 @@ function selectDay() {
   $('chart-slider').setAttribute('aria-valuetext', `${dateLabel(point.day)}, ${number(point.devices)} ${unit}`);
   [...$('chart').children].forEach((node, index) => node.classList.toggle('is-current', index === selected));
   selectedDay = point.day;
-  const settingsRows = dailySettingsRows((data.settingsCounts || []).filter(row => row.day === point.day));
-  settingsTable.setRows(settingsRows);
+  const settings = (data.settingsCounts || []).filter(row => row.day === point.day);
+  for (const { section, panel, view } of settingsTables) {
+    const rows = dailySettingsRows(settings, section);
+    view.setRows(rows);
+    panel.hidden = !rows.length;
+  }
   $('settings-day').textContent = dateLabel(point.day) + ' UTC';
-  $('settings-empty').hidden = settingsRows.length > 0;
-  $('settings-counts').hidden = !settingsRows.length;
+  $('settings-empty').hidden = settingsTables.some(({ panel }) => !panel.hidden);
   if (!rangeView) renderSnapshot();
 }
 function exploreDay() {

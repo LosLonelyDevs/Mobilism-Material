@@ -337,8 +337,8 @@
     <string name="settings_premium">Premium</string>
     <string name="settings_premium_summary">Manage verified Premium accounts.</string>
     <string name="settings_privacy">Privacy and diagnostics</string>
-    <string name="settings_usage">Anonymous usage</string>
-    <string name="settings_usage_summary">Device and settings counts</string>
+    <string name="settings_usage">Usage reporting</string>
+    <string name="settings_usage_summary">Counts installations using a random reporting ID.</string>
     <string name="settings_app">App</string>
     <string name="settings_developer_summary">Diagnostics and experimental features.</string>
     <string name="settings_about">About Mobilism Material</string>

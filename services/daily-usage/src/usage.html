@@ -9,6 +9,7 @@
         <div id="usage-record" class="admin-panel usage-record" role="status" hidden></div>
         <div class="admin-stats">
           <div class="admin-stat admin-stat-total"><span id="total-label">Reporting clients</span><strong id="total">0</strong><span id="client-count-note"></span></div>
+          <div id="reach-card" class="admin-stat" hidden><span>Distinct reporting installations</span><strong id="reach-total"></strong><span id="reach-detail"></span></div>
           <div class="admin-stat"><span>On today’s stable release</span><strong id="latest-share"></strong><span id="latest-count"></span></div>
           <div class="admin-stat"><span>On older versions</span><strong id="older-share"></strong><span id="older-count"></span></div>
         </div>
@@ -27,7 +28,7 @@
         <details class="admin-panel admin-details" open>
           <summary>Appearance and features</summary>
           <p class="admin-snapshot" id="settings-day"></p>
-          <div class="admin-traffic-scroll"><table id="settings-counts" class="admin-traffic-table" aria-label="Daily settings counts"></table></div>
+          <div id="settings-groups" class="settings-groups"></div>
           <p id="settings-empty" class="admin-zero-note" hidden>No settings reported for this day.</p>
         </details>
         <div class="admin-breakdowns">

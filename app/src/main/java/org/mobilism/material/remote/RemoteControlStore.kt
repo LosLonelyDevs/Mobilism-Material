@@ -177,7 +177,8 @@ internal class RemoteControlStore(
     }
 
     companion object {
-        fun create(context: Context, diagnostics: DiagnosticLogger = DiagnosticLogger.None): RemoteControlStore {
+        fun create(context: Context, diagnostics: DiagnosticLogger = DiagnosticLogger.None,
+            recordGateCheck: (org.mobilism.material.data.FeatureGate, Boolean) -> Unit = { _, _ -> }): RemoteControlStore {
             val prefs = context.getSharedPreferences("remote-notices", Context.MODE_PRIVATE)
             val notifications = RemoteNoticeNotifications(context, diagnostics)
             val gatePrefs = context.getSharedPreferences("feature-gates", Context.MODE_PRIVATE)
@@ -191,7 +192,7 @@ internal class RemoteControlStore(
                     .putLong("poll-at", plan.lastAttempt).putBoolean("poll-succeeded", plan.succeeded).apply() },
                 reschedule = { minutes -> RemoteNoticeSchedule.update(context, minutes) },
                 gates = FeatureGateCache({ gatePrefs.getString(it, null) }, { key, value -> gatePrefs.edit().putString(key, value).apply() },
-                    clientVersion = "${BuildConfig.VERSION_NAME}/${BuildConfig.VERSION_CODE}/${android.os.Build.VERSION.SDK_INT}"),
+                    clientVersion = "${BuildConfig.VERSION_NAME}/${BuildConfig.VERSION_CODE}/${android.os.Build.VERSION.SDK_INT}", recordCheck = recordGateCheck),
                 readDismissed = { prefs.getStringSet("dismissed", emptySet()).orEmpty().toSet() },
                 saveDismissed = { prefs.edit().putStringSet("dismissed", it).apply() }, androidApi = android.os.Build.VERSION.SDK_INT,
                 syncNotifications = notifications::sync, diagnostics = diagnostics)

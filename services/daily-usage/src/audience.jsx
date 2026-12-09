@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from './api';
-import { Action, Button, Chip, Help, HStack, InputField, Modal, MultiTextInput, Notice, SelectField, Switch, Tabs } from './ui';
+import { Action, Button, Chip, Help, HStack, InputField, Modal, MultiTextInput, Notice, SelectField, Switch, Tabs, TextInput } from './ui';
 import { listOperators, numberOperators, ruleFields, validateAudience, matchesAudience } from '../public/audience.js';
 import { isVersionRule, selectedVersions, versionOperators, versionRule } from '../public/notice-editor.js';
+
+const androidApiOptions = Array.from({ length: 100 }, (_, index) => [String(index + 1), String(index + 1)]);
 
 export function newRule(field = 'username') {
   return { type: 'rule', field, operator: ['username', 'versionName'].includes(field) ? 'in' : 'eq',
@@ -78,6 +80,7 @@ export default function Audience({ audience, onChange, usernames, catalog, maxDe
 }
 
 export function AudienceTest({ audience, check, evaluate, title, onClose, catalog }) {
+  const usernameId = useId();
   const [context, setContext] = useState({ username: '', versionName: catalog.versions.find(row => !row.prerelease)?.version || catalog.versions[0]?.version || '', androidApi: 36, signedIn: true });
   const [result, setResult] = useState(null);
   const attempt = useRef(0);
@@ -98,10 +101,15 @@ export function AudienceTest({ audience, check, evaluate, title, onClose, catalo
     } catch (error) { if (id === attempt.current) setResult({ matches: false, title: 'Check the test inputs', text: error.message }); }
   }
   return <Modal open onClose={onClose} title={title} size="medium" footer={<Button variant="filled" onClick={test}>Check match</Button>}>
-    <div className="form-grid"><InputField label="Username" value={context.username} disabled={!context.signedIn} onChange={e => update('username', e.target.value)} />
+    <div className="test-context"><div className="test-identity">
+      <div className="field"><label className="field-label" htmlFor={usernameId}>Username</label>
+        <TextInput fullWidth id={usernameId} value={context.username} disabled={!context.signedIn} onChange={e => update('username', e.target.value)} /></div>
+      <Switch label="Signed in" checked={context.signedIn} onChange={e => update('signedIn', e.target.checked)} />
+    </div><div className="test-device">
       <VersionPicker versions={catalog.versions} value={context.versionName} onChange={value => update('versionName', value)} />
-      <InputField label="Android API" type="number" min={1} max={100} value={context.androidApi} onChange={e => update('androidApi', Number(e.target.value))} />
-    </div><div className="test-sign-in"><Switch label="Signed in" checked={context.signedIn} onChange={e => update('signedIn', e.target.checked)} /></div>
+      <SelectField label="Android API" searchable options={androidApiOptions} value={String(context.androidApi)}
+        onChange={value => update('androidApi', Number(value))} />
+    </div></div>
     {result && <div role="status" className="test-result"><Notice variant={result.matches ? 'success' : 'warning'} title={result.title ?? (result.matches ? 'Matches' : 'Does not match')}>{result.text}</Notice></div>}
   </Modal>;
 }

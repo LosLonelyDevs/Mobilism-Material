@@ -13,6 +13,23 @@ class FeatureGateTest {
     private val snow = FeatureGate.SnowBackground
     private val day = 86_400_000L
 
+    @Test fun cachedSamplingCountsEachReadAtFullRateAndDefaultsToOff() {
+        val disk = mutableMapOf<String, String>()
+        val checks = mutableListOf<Boolean>()
+        fun cache() = FeatureGateCache(disk::get, { k, v -> disk[k] = v }, recordCheck = { _, passed -> checks += passed })
+        val gates = cache()
+        gates.accountChanged(null, true)
+        val request = gates.beginIfDue()!!
+        fun value(rate: Int) = RemoteAppConfig.parse("""{"schema":2,"gateValues":{"f1":false},"gateSampling":{"f1":$rate}}""", true).gateValues!!
+        gates.accept(request, value(100))
+        assertFalse(gates.values.value[snow])
+        val restart = cache().apply { accountChanged(null, true) }
+        assertFalse(restart.values.value["f1"])
+        restart.accept(request, value(0))
+        assertFalse(restart.values.value[snow])
+        assertEquals(listOf(false, false), checks)
+    }
+
     @Test fun dailyValuesPiggybackSurviveRestartsAndOnlyChangeAfterAValidResponse() = runBlocking {
         val disk = mutableMapOf<String, String>()
         val requests = mutableListOf<GateRequest?>()

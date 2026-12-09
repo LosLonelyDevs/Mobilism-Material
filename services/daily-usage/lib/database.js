@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { createHash } from 'node:crypto';
 import { capacitySql, catalogByteLimit, catalogCutoffSql, categoryTopByteLimit, chartLifetimeSql, retainedCatalogSql } from './follow-lookup.js';
 
 let sql;
@@ -22,6 +23,9 @@ export async function recordReport(query, report) {
                         AND (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
       ON CONFLICT DO NOTHING
       RETURNING day
+    ), distinct_install AS (
+      INSERT INTO reporting_install_days (day, install_hash)
+      SELECT day, decode($10, 'hex') FROM receipt WHERE $10::text IS NOT NULL ON CONFLICT DO NOTHING
     ), usage AS (
     INSERT INTO daily_usage (day, app_version, version_code, android_api, manufacturer, model, devices)
     SELECT day, $3, $4, $5, $6, $7, 1 FROM receipt
@@ -35,13 +39,22 @@ export async function recordReport(query, report) {
       ON CONFLICT (day, setting, choice) DO UPDATE SET devices = daily_setting_counts.devices + 1
     ), traffic_input AS (
       SELECT * FROM jsonb_to_recordset($8::jsonb)
-        AS input(day date, id uuid, "appVersion" text, "versionCode" integer, metrics jsonb, caches jsonb)
+        AS input(day date, id uuid, "appVersion" text, "versionCode" integer, metrics jsonb, caches jsonb, gates jsonb)
     ), traffic_receipts AS (
       INSERT INTO request_receipts (day, ping_id)
       SELECT day, id FROM traffic_input
       WHERE day BETWEEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 14
                     AND (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 1
       ON CONFLICT DO NOTHING RETURNING day, ping_id
+    ), gate_checks AS (
+      INSERT INTO daily_gate_checks (day, gate_key, checks, passed)
+      SELECT input.day, item.key, sum((item.value->>'checks')::bigint), sum((item.value->>'passed')::bigint)
+      FROM traffic_input input JOIN traffic_receipts receipt ON receipt.day = input.day AND receipt.ping_id = input.id
+      CROSS JOIN LATERAL jsonb_each(input.gates) item
+      JOIN feature_gates gate ON gate.key = item.key AND gate.sample_rate > 0
+      GROUP BY input.day, item.key ORDER BY input.day, item.key
+      ON CONFLICT (day, gate_key) DO UPDATE SET checks = daily_gate_checks.checks + EXCLUDED.checks,
+        passed = daily_gate_checks.passed + EXCLUDED.passed
     ), cache_usage AS (
       INSERT INTO daily_cache_usage (day, app_version, version_code, cache, hits, misses)
       SELECT input.day, input."appVersion", input."versionCode", item.key,
@@ -70,7 +83,8 @@ export async function recordReport(query, report) {
         duration_ms = daily_requests.duration_ms + EXCLUDED.duration_ms
       RETURNING day
     ) SELECT (SELECT count(*) FROM usage)::int AS inserted`, [report.day, report.pingId, report.appVersion, report.versionCode,
-      report.androidApi, report.manufacturer, report.model, JSON.stringify(report.requestTraffic || []), JSON.stringify(report.settings ?? {})]);
+      report.androidApi, report.manufacturer, report.model, JSON.stringify(report.requestTraffic || []), JSON.stringify(report.settings ?? {}),
+      report.installId ? createHash('sha256').update('usage-install-v1\0' + report.installId.toLowerCase()).digest('hex') : null]);
   return rows[0]?.inserted > 0;
 }
 
@@ -93,6 +107,10 @@ export function cleanReports(query, now = Math.floor(Date.now() / 1000)) {
     DELETE FROM daily_cache_usage WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
   ), setting_counts AS (
     DELETE FROM daily_setting_counts WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
+  ), install_days AS (
+    DELETE FROM reporting_install_days WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
+  ), gate_checks AS (
+    DELETE FROM daily_gate_checks WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
   ), follow_usage AS (
     DELETE FROM daily_followed_apps WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 364
   ), lookup_receipts AS (

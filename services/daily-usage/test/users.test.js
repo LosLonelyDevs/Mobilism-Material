@@ -107,6 +107,7 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   const publicApi = appConfigHandler(query);
   const evaluate = hash => call(publicApi, { cookie: '', body: { usernameHash: hash } });
   const original = (await manage()).body.gates.find(gate => gate.name === 'SnowBackground');
+  assert.equal(original.sampleRate, 0);
   assert.equal(original.fallback, false);
   assert.equal(original.revision, 0);
   assert.deepEqual((await evaluate(null)).body.gateValues, {});
@@ -132,7 +133,9 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   assert.equal((await save({ ...draft, rules: [{ audience: everyone, rollout: 101 }] })).statusCode, 400);
   assert.equal((await save({ ...draft, forceOff: ['Alice'] })).statusCode, 409);
   assert.equal((await save({ ...draft, key: 'UnknownGate' })).statusCode, 400);
-  const created = await save({ ...draft, enabled: true });
+  assert.equal((await save({ ...draft, sampleRate: 101 })).statusCode, 400);
+  const created = await save({ ...draft, enabled: true, sampleRate: 82 });
+  assert.equal(created.body.sampleRate, 82);
   assert.equal(created.statusCode, 200);
   assert.equal(created.body.enabled, false);
   assert.equal((await evaluate(usernameHash('alice'))).body.gateValues[original.key], false);

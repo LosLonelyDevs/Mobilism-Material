@@ -10,10 +10,11 @@ import { collectUsernames, normalizeUsername, usernameHashInput } from '../publi
 import { audienceSummary } from '../public/notice-editor.js';
 import { gateAudienceLimits, maxGateRules, resolveGate, sha256, validateGateRules } from '../public/gate-rules.js';
 import { gateIdFromName } from '../public/gate-id.js';
+import { percentage } from '../public/metrics.js';
 
 const endpoint = '/api/control-config?view=gates';
 const newRule = () => ({ audience: { type: 'everyone' }, rollout: 100 });
-const newGate = () => ({ name: '', description: '', rules: [newRule()] });
+const newGate = () => ({ name: '', description: '', sampleRate: 0, rules: [newRule()] });
 const outcome = rollout => rollout === 0 ? 'False' : rollout === 100 ? 'True' : `True for ${rollout}%`;
 
 function CopyGateId({ value }) {
@@ -82,6 +83,7 @@ function GateTest({ gate, draft, catalog, onClose }) {
 
 export default function Gates() {
   const [gates, setGates] = useState(null), [draft, setDraft] = useState(null), [test, setTest] = useState(null);
+  const [metrics, setMetrics] = useState([]);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [attempt, setAttempt] = useState(0);
   const { catalog, catalogError, loadCatalog } = useReleaseCatalog('/api/releases?view=gates');
   const heading = useRef(null), returnToList = useRef(false);
@@ -99,7 +101,9 @@ export default function Gates() {
   };
   useEffect(() => {
     const abort = new AbortController();
-    api(endpoint, { signal: abort.signal }).then(result => { if (!abort.signal.aborted) setGates(result.gates); })
+    api(endpoint, { signal: abort.signal }).then(result => {
+      if (!abort.signal.aborted) { setGates(result.gates); setMetrics(result.metrics || []); }
+    })
       .catch(failure => { if (!abort.signal.aborted) setError(failure.message); });
     return () => abort.abort();
   }, [attempt]);
@@ -153,6 +157,9 @@ export default function Gates() {
           <div className="field"><span className="field-label">Permanent gate ID</span>
             <CopyGateId key={draftId} value={draftId} /></div>
           <div className="full-width"><TextArea label="Description" rows={2} maxLength={500} value={draft.description} onChange={e => set('description', e.target.value)} /></div>
+          <InputField label="Metrics sampling (%)" type="number" required min={0} max={100} step={1} inputMode="numeric"
+            value={draft.sampleRate} onChange={e => set('sampleRate', e.target.value === '' ? '' : e.target.valueAsNumber)}
+            help="0 turns reporting off. 100 counts every check on participating installations." />
         </div>
         {catalogError && <Notice variant="warning">{catalogError} <Button size="sm" onClick={loadCatalog}>Retry</Button></Notice>}
         <Heading level={2}>Audience rules</Heading>
@@ -177,6 +184,13 @@ export default function Gates() {
         onEdit={() => edit(gate)} onEnable={enabled => save({ key: gate.key, revision: gate.revision, enabled })}
         testLabel={`Test ${gate.name}`} testButtonText="Test gate" onTest={() => setTest(gate)}>
         <GateRuleSummary rules={gate.rules} catalog={catalog} />
+        <details className="gate-checks"><summary>Daily checks · {gate.sampleRate}% sampling</summary>
+          {metrics.some(row => row.key === gate.key) ? <table aria-label={`Sampled checks for ${gate.name}`}>
+            <thead><tr><th>Day (UTC)</th><th>Sampled checks</th><th>Pass rate</th></tr></thead>
+            <tbody>{metrics.filter(row => row.key === gate.key).map(row => <tr key={row.day}><th scope="row">{row.day}</th>
+              <td>{BigInt(row.checks).toLocaleString()}</td><td>{percentage(row.passed, row.checks)}%</td></tr>)}</tbody>
+          </table> : <p>No sampled checks reported for the last seven completed days.</p>}
+        </details>
       </RuleCard>)}</div>}
     {test && <GateTest gate={test} draft={!!draft} onClose={() => setTest(null)} catalog={catalog} />}
   </div>;

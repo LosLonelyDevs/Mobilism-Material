@@ -59,6 +59,10 @@
 .usage-page .admin-snapshot { color: var(--admin-muted); font-size: 13px; margin: 0 0 12px; }
 
 .usage-page .admin-breakdowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.settings-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.settings-groups section { min-width: 0; }
+.settings-groups h3 { margin: 0 0 8px; font-size: 16px; }
+.settings-groups .admin-traffic-table tbody th { white-space: normal; overflow-wrap: anywhere; }
 .usage-page .admin-breakdowns .admin-panel-heading { flex-wrap: wrap; gap: 6px 12px; }
 .usage-page .admin-share { padding: 12px 0; }
 .usage-page .admin-share-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
@@ -87,6 +91,7 @@
 .usage-page .admin-details[open] > summary { margin-bottom: 16px; }
 
 @media (max-width: 720px) {
+  .settings-groups { grid-template-columns: minmax(0, 1fr); }
   .usage-page .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .usage-page .admin-breakdowns { grid-template-columns: minmax(0, 1fr); }
   .usage-page .admin-breakdowns { gap: 0; }

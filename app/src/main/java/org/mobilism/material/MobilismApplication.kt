@@ -63,7 +63,14 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
     }
     val customCategories by lazy { org.mobilism.material.data.CustomCategoryStore(this) }
     internal val connectionRecovery by lazy { org.mobilism.material.ui.ConnectionRecoveryController() }
-    internal val remoteControl by lazy { org.mobilism.material.remote.RemoteControlStore.create(this, diagnostics) }
+    internal val remoteControl by lazy {
+        org.mobilism.material.remote.RemoteControlStore.create(this, diagnostics) { gate, passed ->
+            if (org.mobilism.material.usage.DailyUsageSchedule.configured && dailyUsage.enabled.value) {
+                val day = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                scope.launch(Dispatchers.IO) { dailyUsage.recordGate(day, gate, passed) }
+            }
+        }
+    }
     internal val appWriteAttestation by lazy { org.mobilism.material.usage.AppWriteAttestation(this, BuildConfig.DAILY_USAGE_ENDPOINT) }
     private val observationPrefs by lazy { getSharedPreferences("public-app-observations", MODE_PRIVATE) }
     internal fun clearAppObservations() = latestApps.clearObservations()

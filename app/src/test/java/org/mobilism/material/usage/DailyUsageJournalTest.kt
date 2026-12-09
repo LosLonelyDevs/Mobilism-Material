@@ -9,6 +9,16 @@ import java.util.concurrent.Callable
 class DailyUsageJournalTest {
     private val day = LocalDate.of(2026, 11, 4)
 
+    @Test fun installationKeySurvivesRestartsAndResetsWithAppData() {
+        val storage = Storage().apply { writable = false }
+        assertNull(DailyUsageJournal(storage).installationId())
+        storage.writable = true
+        val key = DailyUsageJournal(storage).installationId()
+        assertEquals(4, java.util.UUID.fromString(key).version())
+        assertEquals(key, DailyUsageJournal(storage).installationId())
+        assertNotEquals(key, DailyUsageJournal(Storage()).installationId())
+    }
+
     @Test fun restartAndRetriesReuseThePersistedPayload() {
         val storage = Storage()
         assertEquals("first ID and version", DailyUsageJournal(storage).prepare(day) { "first ID and version" })

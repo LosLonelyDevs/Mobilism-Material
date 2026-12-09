@@ -10,6 +10,20 @@ class RequestTrafficJournalTest {
     private val day = LocalDate.of(2026, 11, 17)
     private val event = RequestTraffic("api/search", "POST", 0, 24)
 
+    @Test fun sampledGateChecksShareTheSealedDailyBatch() {
+        val journal = RequestTrafficJournal(Storage(), "0.1.29", 30)
+        val gate = org.mobilism.material.data.FeatureGate.SnowBackground
+        journal.recordGate(day, gate, true)
+        journal.recordGate(day, gate, false)
+        assertEquals(0, journal.closedDays(day).length())
+        val bucket = journal.closedDays(day.plusDays(1)).getJSONObject(0)
+        val counts = bucket.getJSONObject("gates").getJSONObject(gate.wireKey)
+        assertEquals(2, counts.getInt("checks"))
+        assertEquals(1, counts.getInt("passed"))
+        journal.clear()
+        assertEquals(0, journal.closedDays(day.plusDays(1)).length())
+    }
+
     @Test fun cacheOnlyDaySurvivesRestartAndCannotChangeAfterSealing() {
         val storage = Storage()
         val journal = RequestTrafficJournal(storage, "0.1.24", 25)

@@ -9,7 +9,7 @@
 .permissions { display: grid; gap: 16px; border: 1px solid var(--border); border-radius: 16px; padding: 16px; min-width: 0; }
 .permissions legend { padding: 0 6px; font-weight: 600; }
 .copy-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.copy-value input { font-family: monospace; }
+.copy-value input { font-family: inherit; }
 .copy-value [role='status'] { grid-column: 1 / -1; font-size: 13px; color: var(--text-secondary); }
 .header-inner { flex-wrap: wrap; gap: 12px; }
 .header-inner nav { flex-wrap: wrap; }

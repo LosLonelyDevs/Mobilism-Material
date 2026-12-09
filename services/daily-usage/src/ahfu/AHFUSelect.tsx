@@ -308,19 +308,6 @@ export default function AHFUSelect({
     setSearch('');
   }, [closeMenu]);
 
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        handleClose();
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
-  }, [open, handleClose]);
-
   const handleSelect = useCallback((optValue: string) => {
     if (multiple) {
       const next = new Set(selectedSet);
@@ -372,7 +359,13 @@ export default function AHFUSelect({
   }, [multiple, selectedSet, options, handleRemoveTag]);
 
   return (
-    <div data-ahfu-field style={{ ...S.wrapper, ...style }}>
+    <div data-ahfu-field style={{ ...S.wrapper, ...style }} onKeyDown={event => {
+      if (open && event.key === 'Escape') {
+        event.stopPropagation();
+        handleClose();
+        triggerRef.current?.focus();
+      }
+    }}>
       {label && <span className="ahfu-field-label" style={{ display: 'block', marginBottom: 6 }}>{label}</span>}
       {/* Trigger */}
       <div
@@ -404,12 +397,10 @@ export default function AHFUSelect({
         <span style={{ ...S.arrow, ...(open ? S.arrowOpen : {}) }}>&#9660;</span>
       </div>
 
-      {/* Dropdown (portaled to body to escape overflow clipping). Stays
-          mounted through its exit transition; the backdrop only blocks
-          clicks while logically open. */}
+      {/* Escape the scroll container while staying in the owning dialog's focus scope. */}
       {menuMounted && createPortal(
         <>
-          {open && <div style={S.backdrop} onClick={(e) => { e.stopPropagation(); handleClose(); }} />}
+          {open && <div style={S.backdrop} onClick={(e) => { e.stopPropagation(); handleClose(); triggerRef.current?.focus(); }} />}
           <div
             ref={popupRef}
             id={menuId}
@@ -499,7 +490,7 @@ export default function AHFUSelect({
             )}
           </div>
         </>,
-        document.body,
+        triggerRef.current?.closest('[role="dialog"]') ?? document.body,
       )}
     </div>
   );

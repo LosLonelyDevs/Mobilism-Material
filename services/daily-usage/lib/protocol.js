@@ -14,12 +14,14 @@ export function validDay(value) {
 
 export function validateReport(report, now = new Date()) {
   if (!report || Array.isArray(report) || typeof report !== 'object' ||
-      Object.keys(report).some(key => !keys.includes(key) && key !== 'requestTraffic' && key !== 'settings') || keys.some(key => !Object.hasOwn(report, key))) return false;
+      Object.keys(report).some(key => !keys.includes(key) && !['requestTraffic', 'settings', 'installId'].includes(key)) || keys.some(key => !Object.hasOwn(report, key))) return false;
   const text = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max &&
     !/[\u0000-\u001f\u007f]/.test(value);
   return report.schema === 1 && validDay(report.day) && report.day <= utcDay(now) &&
     report.day >= utcDay(new Date(now.getTime() - 7 * DAY)) &&
     typeof report.pingId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(report.pingId) &&
+    (!Object.hasOwn(report, 'installId') || (typeof report.installId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(report.installId))) &&
     text(report.appVersion, 50) && Number.isInteger(report.versionCode) && report.versionCode > 0 && report.versionCode <= 2147483647 &&
     Number.isInteger(report.androidApi) && report.androidApi >= 26 && report.androidApi <= 100 &&
     text(report.manufacturer, 80) && text(report.model, 120) && validSettings(report.settings) && validateRequestTraffic(report.requestTraffic, report.day);

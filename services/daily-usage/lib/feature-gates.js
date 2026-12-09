@@ -7,7 +7,7 @@ import { respond } from './protocol.js';
 import { requestBody } from './request-body.js';
 import { gateIdFromName } from '../public/gate-id.js';
 
-const fields = 'key, name, description, revision, enabled, rules, audience, rollout, force_on, force_off';
+const fields = 'key, name, description, revision, enabled, rules, audience, rollout, force_on, force_off, sample_rate';
 
 function legacyRules(row) {
   if (!row.revision) return [];
@@ -26,7 +26,7 @@ function gateView(row) {
   const declared = Object.hasOwn(catalog, row.key) ? catalog[row.key] : null;
   return { key: row.key, name: row.name ?? declared?.name ?? row.key, fallback: declared?.fallback ?? null,
     description: row.description ?? '', revision: row.revision ?? 0, enabled: row.enabled ?? false,
-    rules: row.rules ?? legacyRules(row) };
+    sampleRate: row.sample_rate ?? 0, rules: row.rules ?? legacyRules(row) };
 }
 
 async function readGates(database) {
@@ -37,9 +37,10 @@ async function readGates(database) {
 
 export async function evaluateGates(database, context) {
   const saved = (await readGates(database)).filter(gate => gate.revision);
-  return Object.fromEntries(await Promise.all(saved.map(async gate => [
+  const gateValues = Object.fromEntries(await Promise.all(saved.map(async gate => [
     gate.key, gate.enabled && (await resolveGate(gate.key, gate.rules, context, hashedAudience)).value,
   ])));
+  return { gateValues, gateSampling: Object.fromEntries(saved.filter(g => g.sampleRate > 0).map(g => [g.key, g.sampleRate])) };
 }
 
 export async function manageGates(req, res, database, session) {
@@ -52,7 +53,9 @@ export async function manageGates(req, res, database, session) {
         return respond(res, 200, { enabled: enabled.length, rules: rules.length,
           gradual: rules.filter(rule => rule.rollout > 0 && rule.rollout < 100).length });
       }
-      return respond(res, 200, { gates: await readGates(database) });
+      const [gates, metrics] = await Promise.all([readGates(database), database(`SELECT day::text, gate_key AS key, checks::text, passed::text
+        FROM daily_gate_checks WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7 ORDER BY day DESC, gate_key`)]);
+      return respond(res, 200, { gates, metrics });
     }
     if (!['POST', 'PUT'].includes(req.method)) {
       res.setHeader('Allow', 'GET, POST, PUT');
@@ -80,6 +83,8 @@ export async function manageGates(req, res, database, session) {
     try { rules = validateGateRules(body.rules); }
     catch (error) { return respond(res, 400, { error: error.message }); }
     const params = [body.name.trim(), body.description.trim(), JSON.stringify(rules)];
+    if (Object.hasOwn(body, 'sampleRate') && (!Number.isInteger(body.sampleRate) || body.sampleRate < 0 || body.sampleRate > 100))
+      return respond(res, 400, { error: 'Metrics sampling must be a whole percentage from 0 to 100.' });
     let rows;
     if (creating || revision === 0) {
       if (!creating && !Object.hasOwn(catalog, key)) return respond(res, 400, { error: 'Unknown gate.' });
@@ -90,16 +95,17 @@ export async function manageGates(req, res, database, session) {
         return respond(res, 409, { error: 'This gate ID is already registered. Choose another name.' });
       // Declared gates reserve capacity even before their first save.
       const capacity = creating ? `WHERE (SELECT count(*) FROM
-        (SELECT key FROM feature_gates UNION SELECT unnest($5::text[])) reserved) < 64` : '';
-      rows = await database(`INSERT INTO feature_gates (key, revision, enabled, name, description, rules, rollout)
-        SELECT $4, 1, false, $1, $2, $3::jsonb, 0 ${capacity}
-        ON CONFLICT DO NOTHING RETURNING ${fields}`, creating ? [...params, id, Object.keys(catalog)] : [...params, id],
+        (SELECT key FROM feature_gates UNION SELECT unnest($6::text[])) reserved) < 64` : '';
+      const insert = [...params, id, body.sampleRate ?? 0];
+      rows = await database(`INSERT INTO feature_gates (key, revision, enabled, name, description, rules, rollout, sample_rate)
+        SELECT $4, 1, false, $1, $2, $3::jsonb, 0, $5 ${capacity}
+        ON CONFLICT DO NOTHING RETURNING ${fields}`, creating ? [...insert, Object.keys(catalog)] : insert,
         { serializable: creating });
       if (creating && !rows.length) return respond(res, 409, { error: 'This gate ID already exists or all 64 gates are in use.' });
     } else {
       rows = await database(`UPDATE feature_gates SET name = $1, description = $2, rules = $3::jsonb,
         rollout = 0, force_on = '{}', force_off = '{}', audience = '{"type":"everyone"}',
-        revision = revision + 1 WHERE key = $4 AND revision = $5 RETURNING ${fields}`, [...params, key, revision]);
+        sample_rate = coalesce($6, sample_rate), revision = revision + 1 WHERE key = $4 AND revision = $5 RETURNING ${fields}`, [...params, key, revision, body.sampleRate ?? null]);
     }
     return rows.length ? respond(res, creating ? 201 : 200, gateView(rows[0])) : conflict();
   } catch (error) {

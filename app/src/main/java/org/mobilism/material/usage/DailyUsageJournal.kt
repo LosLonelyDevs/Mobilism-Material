@@ -10,6 +10,9 @@ internal interface UsageStorage {
 }
 
 internal class DailyUsageJournal(private val storage: UsageStorage) {
+    @Synchronized fun installationId(): String? = storage.get("install-id") ?: java.util.UUID.randomUUID().toString()
+        .takeIf { storage.put("install-id", it) }
+
     @Synchronized fun prepare(day: LocalDate, create: () -> String): String? {
         if (storage.get("sent-$day") == "true") return null
         storage.get("report-$day")?.let { return it }

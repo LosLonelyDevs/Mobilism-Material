@@ -1,3 +1,5 @@
+@import '@fontsource-variable/inter';
+
 :root {
   --control-radius: 12px;
   color-scheme: dark;
@@ -18,8 +20,8 @@
   --md-sys-color-warning-container: #3f3322; --md-sys-color-on-warning-container: #f2d6a3;
   --elevation-1: 0 2px 5px #080a141a; --elevation-2: 0 5px 14px #080a1433; --elevation-3: 0 12px 32px #080a1466;
   --shadow: 0 10px 32px #080a1466; --shadow-hover: 0 12px 32px #080a144d;
-  --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --mono: ui-monospace, monospace; --pairing-ts-title: 17px; --pairing-fw-title: 650;
+  --sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --mono: var(--sans); --pairing-ts-title: 17px; --pairing-fw-title: 650;
   --pairing-ts-subtitle: 14px; --pairing-fw-subtitle: 400; --pairing-ts-line-height: 1.5;
   --modal-ts-heading: 22px; --modal-fw-heading: 650; --modal-ts-body: 15px; --modal-fw-body: 400; --modal-ts-line-height: 1.5;
   font-family: var(--sans); background: var(--background); color: var(--text-primary);
@@ -28,6 +30,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
 button, input, textarea, select { font: inherit; }
+code, pre, kbd, samp { font-family: var(--sans); }
 button, [role='button'], [role='combobox'], a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
@@ -100,13 +103,17 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .gate-drag-handle svg { stroke-width: 3; }
 .gate-branch[data-dragging] { position: relative; z-index: 2; border-color: var(--primary); background: var(--surface-alt); box-shadow: var(--elevation-2); }
 @media (prefers-reduced-motion: reduce) { .gate-branch { transition: none !important; } }
-.gate-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); align-items: start; gap: 16px; }
+.gate-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .gate-cards > * { min-width: 0; }
 .gate-cards .notice-preview-heading h2 { margin: 0 !important; }
 .gate-meta { display: flex; flex-wrap: wrap; column-gap: 12px; align-items: center; color: var(--text-muted); font-size: 13px; }
 .gate-meta .gate-id-text { min-height: 32px; }
 .gate-cards .notice-preview-details { border: 0; padding: 0; margin-top: 14px; }
-.gate-cards .notice-preview-actions { justify-content: flex-start; flex-wrap: wrap; gap: 20px; margin-top: 12px; }
+.gate-cards .notice-preview-actions { justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.gate-checks summary { cursor: pointer; color: var(--text-primary); padding-block: 8px; }
+.gate-checks table { width: 100%; }
+.gate-checks :is(th, td) { text-align: end; padding: 6px; font-variant-numeric: tabular-nums; }
+.gate-checks :is(th, td):first-child { text-align: start; }
 .gate-rule-summary { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; }
 .gate-rule-summary :is(th, td) { padding: 9px 10px; border-bottom: 1px solid var(--border); }
 .gate-rule-summary thead th { text-align: start; color: var(--text-muted); font-size: 12px; font-weight: 500; background: var(--surface); }
@@ -204,7 +211,12 @@ body:has(.gates-page) :is([role="dialog"], [role="listbox"]) button { min-height
 .header-version-picker, .header-trigger, .header-preview { margin-top: 24px; }
 .header-trigger { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; }
 .header-preview code { display: block; overflow-wrap: anywhere; white-space: pre-wrap; padding: 14px; margin-top: 12px; border-radius: var(--control-radius); background: var(--surface); border: 1px solid var(--border); font-size: 12px; line-height: 1.7; }
-.test-sign-in { margin: 24px 0 8px; }
+.test-context { --editor-control-height: 48px; display: grid; gap: 18px; }
+.test-identity { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.test-identity > label { align-self: end; min-height: var(--editor-control-height); white-space: nowrap; }
+.test-device { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.test-context .field-label { min-height: 20px; }
+.test-context :is(input:not([role="switch"]), button[role="combobox"]) { height: var(--editor-control-height); }
 .test-result { margin-top: 20px; }
 .control-loading { display: grid; gap: 20px; }
 .login-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; }

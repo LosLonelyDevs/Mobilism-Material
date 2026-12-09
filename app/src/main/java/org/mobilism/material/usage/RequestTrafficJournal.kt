@@ -43,6 +43,17 @@ internal class RequestTrafficJournal(private val storage: UsageStorage, private 
         storage.put("traffic-$day-$code", bucket.toString())
     }
 
+    @Synchronized fun recordGate(day: LocalDate, gate: org.mobilism.material.data.FeatureGate, passed: Boolean) {
+        val bucket = openBucket(day) ?: return
+        val gates = bucket.optJSONObject("gates") ?: JSONObject().also { bucket.put("gates", it) }
+        val row = gates.optJSONObject(gate.wireKey) ?: JSONObject().put("passed", 0).also { gates.put(gate.wireKey, it) }
+        val checks = row.optLong("checks")
+        if (checks >= RequestTrafficProtocol.MAX_REQUESTS) return
+        row.put("checks", checks + 1)
+        if (passed) row.put("passed", row.getLong("passed") + 1)
+        storage.put("traffic-$day-$code", bucket.toString())
+    }
+
     private fun openBucket(day: LocalDate): JSONObject? {
         prune(day)
         val existing = storage.get("traffic-$day-$code")

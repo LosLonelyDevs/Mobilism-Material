@@ -174,9 +174,9 @@ data class RemoteAppConfig(val limits: ApiRequestLimits = ApiRequestLimits.Defau
                 ImageCacheControls(json.opt("imageCacheEnabled") as? Boolean ?: true,
                     json.opt("imageRetriesEnabled") as? Boolean ?: true,
                     (json.opt("imageRetryGeneration") as? Int)?.takeIf { it in 1 until Int.MAX_VALUE } ?: 0),
-                if (withGates) FeatureGateValues.parse(json.optJSONObject("gateValues")) else null)
+                if (withGates) FeatureGateValues.parse(json.optJSONObject("gateValues"), json.optJSONObject("gateSampling")) else null)
         }
 
-        internal fun maxResponseBytes(withGates: Boolean) = 65_536 + if (withGates) 4096 else 0
+        internal fun maxResponseBytes(withGates: Boolean) = 65_536 + if (withGates) 17_408 else 0
     }
 }

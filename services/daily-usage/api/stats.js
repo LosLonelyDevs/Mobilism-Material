@@ -69,11 +69,16 @@ export function createHandler(database = query, token = () => process.env.STATS_
       let record;
       const settingsCounts = await database(`SELECT day::text, setting, choice, devices::text FROM daily_setting_counts
         WHERE day BETWEEN $1::date AND $2::date ORDER BY day, setting, choice`, [from, to]);
+      const [reach] = period ? await database(`SELECT count(*)::text AS installs, count(*) FILTER (WHERE days = 1)::text AS "oneDay",
+        count(*) FILTER (WHERE days > 1)::text AS returning, coalesce(sum(days),0)::text AS "installDays",
+        (SELECT coalesce(sum(devices),0)::text FROM daily_usage WHERE day BETWEEN $1::date AND $2::date) AS reports
+        FROM (SELECT count(*) AS days FROM reporting_install_days WHERE day BETWEEN $1::date AND $2::date GROUP BY install_hash) active`,
+        [from, to]) : [];
       if (params.get('record') === '1') {
         const [best, runnerUp] = await database(usageRecord);
         record = best ? { ...best, previous: runnerUp?.devices ?? null } : null;
       }
-      return respond(res, 200, { from, to, daily, breakdown, record, latestStable: latestStableVersion(releases), trafficAvailable, requestTraffic, cacheUsage, settingsCounts });
+      return respond(res, 200, { from, to, daily, breakdown, record, reach, latestStable: latestStableVersion(releases), trafficAvailable, requestTraffic, cacheUsage, settingsCounts });
     } catch { return respond(res, 503, { error: 'Statistics unavailable' }); }
   };
 }

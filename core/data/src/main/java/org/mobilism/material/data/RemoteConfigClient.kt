@@ -23,7 +23,7 @@ class RemoteConfigClient(usageEndpoint: String,
         if (gates != null) {
             val body = JSONObject().put("usernameHash", gates.usernameHash ?: JSONObject.NULL)
                 .put("androidApi", androidApi)
-            request.post(body.toString().toRequestBody("application/json".toMediaType()))
+            request.header("X-Gate-Sampling", "1").post(body.toString().toRequestBody("application/json".toMediaType()))
         }
         client.newCall(request.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Remote configuration unavailable")

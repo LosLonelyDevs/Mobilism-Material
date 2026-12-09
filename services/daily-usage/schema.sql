@@ -138,6 +138,20 @@ CREATE TABLE IF NOT EXISTS feature_gates (
     force_off text[] NOT NULL DEFAULT '{}'
 );
 
+CREATE TABLE IF NOT EXISTS reporting_install_days (
+    day date NOT NULL,
+    install_hash bytea NOT NULL CHECK (octet_length(install_hash) = 32),
+    PRIMARY KEY (day, install_hash)
+);
+CREATE TABLE IF NOT EXISTS daily_gate_checks (
+    day date NOT NULL,
+    gate_key text NOT NULL REFERENCES feature_gates(key),
+    checks bigint NOT NULL CHECK (checks > 0),
+    passed bigint NOT NULL CHECK (passed BETWEEN 0 AND checks),
+    PRIMARY KEY (day, gate_key)
+);
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS sample_rate smallint NOT NULL DEFAULT 0 CHECK (sample_rate BETWEEN 0 AND 100);
+
 -- Existing saved rollouts were live before gates had a publication switch.
 ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true;
 ALTER TABLE feature_gates ALTER COLUMN enabled SET DEFAULT false;

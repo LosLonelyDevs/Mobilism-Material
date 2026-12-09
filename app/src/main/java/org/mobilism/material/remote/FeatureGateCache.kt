@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import org.mobilism.material.data.FeatureGateValues
+import org.mobilism.material.data.FeatureGate
 import org.mobilism.material.data.GateRequest
 import org.mobilism.material.data.NoticeAudience
 
@@ -12,6 +13,7 @@ internal class FeatureGateCache(
     private val write: (String, String) -> Unit = { _, _ -> },
     private val now: () -> Long = System::currentTimeMillis,
     private val clientVersion: String = "",
+    private val recordCheck: (FeatureGate, Boolean) -> Unit = { _, _ -> },
 ) {
     private val mutable = MutableStateFlow(FeatureGateValues.Defaults)
     val values = mutable.asStateFlow()
@@ -25,7 +27,8 @@ internal class FeatureGateCache(
         if (identity == next) return
         identity = next
         record = next?.let { load(it) } ?: JSONObject()
-        mutable.value = FeatureGateValues.parse(record.optJSONObject("values")) ?: FeatureGateValues.Defaults
+        mutable.value = FeatureGateValues.parse(record.optJSONObject("values"), record.optJSONObject("sampling"))?.withRecorder(recordCheck)
+            ?: FeatureGateValues.Defaults
     }
 
     @Synchronized fun beginIfDue(): GateRequest? {
@@ -40,8 +43,9 @@ internal class FeatureGateCache(
     @Synchronized fun accept(subject: GateRequest, values: FeatureGateValues) {
         val saved = if (subject == identity) record else load(subject)
         saved.put("values", values.toJson())
+        saved.put("sampling", values.samplingJson())
         write(subject.cacheKey, saved.toString())
-        if (subject == identity) mutable.value = values
+        if (subject == identity) mutable.value = values.withRecorder(recordCheck)
     }
 
     private fun load(subject: GateRequest) = read(subject.cacheKey)?.let { runCatching { JSONObject(it) }.getOrNull() }

@@ -8,7 +8,7 @@ import { createHandler as statsHandler } from '../api/stats.js';
 import { createHandler as cleanupHandler } from '../api/cleanup.js';
 import { recordReport } from '../lib/database.js';
 import { DAY, utcDay, validateReport } from '../lib/protocol.js';
-import { dailySettingsRows } from '../public/settings-counts.js';
+import { dailySettingsRows, settingsSections } from '../public/settings-counts.js';
 
 let db;
 const query = async (sql, values) => (await db.query(sql, values)).rows;
@@ -32,7 +32,7 @@ before(async () => {
   db = new PGlite();
   await db.exec(await readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
 });
-beforeEach(async () => { await db.exec('TRUNCATE usage_receipts, daily_usage, daily_setting_counts, request_receipts, daily_requests'); });
+beforeEach(async () => { await db.exec('TRUNCATE usage_receipts, daily_usage, daily_setting_counts, request_receipts, daily_requests, reporting_install_days, daily_gate_checks'); });
 after(async () => { await db.close(); });
 
 test('concurrent duplicate requests count one device and acknowledge every retry', async () => {
@@ -44,16 +44,44 @@ test('concurrent duplicate requests count one device and acknowledge every retry
   assert.equal((await query('SELECT count(*)::int AS count FROM usage_receipts'))[0].count, 1);
 });
 
-test('different daily IDs count separately, with no cross-day identifier', async () => {
+test('different daily receipts count separately when clients omit their installation ID', async () => {
   await recordReport(query, report());
   await recordReport(query, report());
   await recordReport(query, report({ day: dateAgo(1) }));
   assert.deepEqual((await query('SELECT devices::text FROM daily_usage ORDER BY day')).map(row => row.devices), ['1', '2']);
 });
 
+test('distinct reach counts installations across UTC days, with separate coverage for legacy clients', async () => {
+  const first = randomUUID(), second = randomUUID();
+  const one = report({ installId: first });
+  await Promise.all([recordReport(query, one), recordReport(query, one)]);
+  await recordReport(query, report({ day: dateAgo(1), installId: first }));
+  await recordReport(query, report({ installId: second }));
+  await recordReport(query, report());
+  assert.equal(validateReport(report({ installId: 'some-user' })), false);
+  const stats = statsHandler(query, () => token, () => new Date(), () => false, async () => ({ versions: [] }));
+  const res = await call(stats, { method: 'GET', url: `/api/stats?from=${dateAgo(1)}&to=${today()}&group=period`,
+    headers: { authorization: `Bearer ${token}` } });
+  assert.deepEqual(res.body.reach, { installs: '2', oneDay: '1', returning: '1', installDays: '3', reports: '4' });
+  assert.ok(!JSON.stringify(res.body).includes(first));
+});
+
+test('gate counter batches deduplicate retries and skip unknown or unsampled gates', async () => {
+  await query("INSERT INTO feature_gates (key,revision,rollout,sample_rate) VALUES ('f1',1,10,75),('off',1,0,0)");
+  const bucket = { day: dateAgo(1), id: randomUUID(), appVersion: '0.1.29', versionCode: 30, metrics: [],
+    gates: Object.fromEntries(['f1','off','unknown'].map(key => [key, { checks: 6, passed: 2 }])) };
+  const body = report({ requestTraffic: [bucket] });
+  assert.equal(validateReport(body), true);
+  assert.equal(validateReport(report({ requestTraffic: [{ ...bucket, gates: { f1: { checks: 1, passed: 2 } } }] })), false);
+  await Promise.all([recordReport(query, body), recordReport(query, body)]);
+  await recordReport(query, report({ requestTraffic: [bucket] }));
+  assert.deepEqual(await query('SELECT gate_key, checks::int, passed::int FROM daily_gate_checks'), [{ gate_key: 'f1', checks: 6, passed: 2 }]);
+});
+
 test('settings count the first daily receipt and distinguish disabled from unreported', async () => {
   const oldDay = dateAgo(1);
-  const body = report({ settings: { developerOptions: true, theme: 'custom', font: 'Custom' } });
+  const body = report({ settings: { developerOptions: true, reduceMotion: false, compactFeed: true,
+    customCategories: false, theme: 'custom', font: 'Custom' } });
   await Promise.all(Array.from({ length: 4 }, () => call(pingHandler(query), { body })));
   await call(pingHandler(query), { body: { ...body, settings: { theme: 'dracula', developerOptions: false } } });
   await recordReport(query, report());
@@ -63,13 +91,17 @@ test('settings count the first daily receipt and distinguish disabled from unrep
     const result = await call(stats, { method: 'GET', url: `/api/stats?from=${oldDay}&to=${today()}${suffix}`,
       headers: { authorization: `Bearer ${token}` } });
     assert.equal(result.statusCode, 200);
-    const forDay = day => dailySettingsRows(result.body.settingsCounts.filter(row => row.day === day));
+    const forDay = day => settingsSections.flatMap(section => {
+      const rows = dailySettingsRows(result.body.settingsCounts.filter(row => row.day === day), section);
+      return rows.map(row => [section.title, row.label, row.devices]);
+    });
     assert.deepEqual(forDay(today()), [
-      { label: 'Developer options', selection: 'Enabled', devices: '1' },
-      { label: 'Theme', selection: 'Custom theme', devices: '1' },
-      { label: 'Font', selection: 'Custom font', devices: '1' },
+      ['Theme', 'Custom theme', '1'], ['Font', 'Custom font', '1'],
+      ['Features', 'Compact feed', '1'], ['Features', 'Custom categories', '0'],
+      ['Accessibility & Developer Options', 'Reduce motion', '0'],
+      ['Accessibility & Developer Options', 'Developer options', '1'],
     ]);
-    assert.deepEqual(forDay(oldDay), [{ label: 'Developer options', selection: 'Enabled', devices: '0' }]);
+    assert.deepEqual(forDay(oldDay), [['Accessibility & Developer Options', 'Developer options', '0']]);
     assert.deepEqual(forDay(dateAgo(2)), []);
     assert.equal(result.body.daily.at(-1).devices, '2');
   }

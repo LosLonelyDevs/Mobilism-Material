@@ -44,7 +44,7 @@ class DailyUsageStore(context: Context, private val clearAppObservations: () -> 
             androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag(DailyUsageSchedule.TAG)
             traffic.clear()
             storage.keys().filter { it.startsWith("report-") }.forEach { key ->
-                runCatching { JSONObject(storage.get(key)!!).apply { remove("requestTraffic"); remove("settings") } }
+                runCatching { JSONObject(storage.get(key)!!).apply { remove("requestTraffic"); remove("settings"); remove("installId") } }
                     .getOrNull()?.let { storage.put(key, it.toString()) }
             }
         }
@@ -60,6 +60,10 @@ class DailyUsageStore(context: Context, private val clearAppObservations: () -> 
 
     internal fun storedReport(day: LocalDate): String? = storage.get("report-$day")
 
+    @Synchronized internal fun recordGate(day: LocalDate, gate: org.mobilism.material.data.FeatureGate, passed: Boolean) {
+        if (enabled.value) traffic.recordGate(day, gate, passed)
+    }
+
     @Synchronized internal fun report(day: LocalDate, settings: () -> JSONObject): String? {
         if (!enabled.value) return null
         return journal.prepare(day) {
@@ -67,6 +71,7 @@ class DailyUsageStore(context: Context, private val clearAppObservations: () -> 
                 .put("appVersion", BuildConfig.VERSION_NAME).put("versionCode", BuildConfig.VERSION_CODE)
                 .put("androidApi", Build.VERSION.SDK_INT).put("manufacturer", Build.MANUFACTURER.take(80))
                 .put("model", Build.MODEL.take(120)).apply {
+                    journal.installationId()?.let { put("installId", it) }
                     put("settings", settings())
                     val completed = traffic.closedDays(day)
                     if (completed.length() > 0) put("requestTraffic", completed)
