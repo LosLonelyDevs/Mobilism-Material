@@ -7,6 +7,15 @@ class HiddenReleaseTest {
     private fun release(title: String, section: ContentSection = ContentSection.Books, id: Long = 1, pkg: String? = null) =
         Release(id, title, "", null, 0, 0, 0, section = section, storePackage = pkg)
 
+    @Test fun savedArtworkIsOptionalAndDoesNotAffectMatching() {
+        val release = release("Atlas v1.2", ContentSection.Apps, pkg = "org.example.atlas")
+        val legacy = HiddenRelease.from(release)
+        val withImage = HiddenRelease.from(release.copy(thumbnail = "https://example.org/atlas.png"))
+        assertNull(HiddenRelease.decode(legacy.encode()).thumbnail)
+        assertEquals(withImage, HiddenRelease.decode(withImage.encode()))
+        assertTrue(legacy.matches(withImage))
+    }
+
     @Test fun matchesVersionsUsingPackageThenTitleWithinSection() {
         for (section in listOf(ContentSection.Apps, ContentSection.Games)) {
             val rules = listOf(HiddenRelease.from(release("Atlas v1.2 [Paid]", section, pkg = "org.example.atlas")))

@@ -162,11 +162,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
     val localCategories by model.customCategories.state.collectAsStateWithLifecycle()
     val customCategoriesEnabled by model.contentPreferences.customCategoriesEnabled.collectAsStateWithLifecycle()
     val categoryStore = model.customCategories.takeIf { customCategoriesEnabled }
-    val hidden by model.contentPreferences.hidden.collectAsStateWithLifecycle()
-    val allLibrary by model.library.state.collectAsStateWithLifecycle()
-    val library = remember(allLibrary, hidden) {
-        allLibrary.filterNot { hidden.hides(it.release) || it.latest?.let(hidden::hides) == true || it.update?.let(hidden::hides) == true }
-    }
+    val library by model.library.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val followPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val app = context.applicationContext as MobilismApplication
@@ -246,6 +242,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
         popEnterTransition = { motion.popEnter }, popExitTransition = { motion.popExit },
     ) {
         composable("feed") { entry ->
+            val hidden by model.contentPreferences.hidden.collectAsStateWithLifecycle()
             val home: HomeViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
                 initializer { HomeViewModel(app.repository, feed.section, model.contentPreferences.hideAdult,
                     observeNewReleases = model::observeNewReleases, discover = app::discoverApps) }
@@ -360,11 +357,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val state by search.state.collectAsStateWithLifecycle()
             val searchCategories by search.categories.collectAsStateWithLifecycle()
             val recentQueries by search.recentQueries.collectAsStateWithLifecycle()
-            val visible = remember(state, hidden) {
-                val items = state.items.filterNot(hidden::hides)
-                state.copy(items = items, awaitingMore = state.awaitingMore || (items.isEmpty() && state.items.isNotEmpty() && state.canLoadMore))
-            }
-            SearchScreen(visible, search::editQuery, search::submit, search::selectScope, search::loadMore,
+            SearchScreen(state, search::editQuery, search::submit, search::selectScope, search::loadMore,
                 categories = searchCategories, onLoadCategories = search::loadCategories, onFilters = search::applyFilters,
                 recentQueries = recentQueries, onRecentQuery = search::searchRecent,
                 onRemoveRecent = search::removeRecent, onClearRecent = search::clearRecent,
@@ -378,7 +371,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             })
             val installed by libraryModel.installed.collectAsStateWithLifecycle()
             val selectedTab by entry.savedStateHandle.getStateFlow("libraryTab", LibraryTab.Installed).collectAsStateWithLifecycle()
-            LibraryScreen(library, installed, model.library, hideAdult = hideAdult, loadCatalog = app::installedCatalog, hidden = hidden,
+            LibraryScreen(library, installed, model.library, hideAdult = hideAdult, loadCatalog = app::installedCatalog,
                 onRefresh = libraryModel::refreshInstalled,
                 onSearch = { nav.navigate("search?query=${android.net.Uri.encode(it)}") },
                 onRelease = nav::openReleaseTopic, onBack = { nav.popBackStack() },
@@ -468,6 +461,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             }
         }
         composable("settings") {
+            val hidden by model.contentPreferences.hidden.collectAsStateWithLifecycle()
             val debrid = premiumForScreen(model.debrid.state, auth, developer.debridEnabled)
             val dailyUsageEnabled by app.dailyUsage.enabled.collectAsStateWithLifecycle()
             val hideAdult by model.contentPreferences.hideAdult.collectAsStateWithLifecycle()
@@ -509,7 +503,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             }
             if (customCategoriesEnabled) CustomCategoriesScreen(
                 org.mobilism.material.data.ContentSection.valueOf(requireNotNull(entry.arguments?.getString("section"))),
-                model.customCategories, onBack = { nav.popBackStack() }, hidden = hidden,
+                model.customCategories, onBack = { nav.popBackStack() },
                 onRelease = nav::openReleaseTopic)
         }
         composable("about") {

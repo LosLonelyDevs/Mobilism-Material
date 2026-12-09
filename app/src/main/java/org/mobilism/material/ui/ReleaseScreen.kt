@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.FilterList
 import org.mobilism.material.data.HiddenRelease
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -230,14 +230,14 @@ fun ReleaseScreen(
                         AppIconButton(Icons.Outlined.MoreVert, resources.getString(R.string.release_options), { menu = true })
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.extraLarge) {
                             if (onHide != null) {
-                                val item = remember(it) { HiddenRelease.from(it) }
+                                val item = remember(it) { HiddenRelease.from(it, thumbnail = it.homeArtwork) }
                                 RoundedMenuItem(
                                     label = resources.getString(when (item.section) {
                                         ContentSection.Apps -> R.string.hide_app
                                         ContentSection.Games -> R.string.hide_game
                                         ContentSection.Books -> if (item.series) R.string.hide_series else R.string.hide_book
                                         null -> R.string.hide_release
-                                    }), accent = theme.featured, icon = Icons.Outlined.VisibilityOff,
+                                    }), accent = theme.featured, icon = Icons.Outlined.FilterList,
                                     onClick = { menu = false; onHide(item) },
                                 )
                             }

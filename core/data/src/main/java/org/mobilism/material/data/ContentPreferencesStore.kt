@@ -14,7 +14,12 @@ class ContentPreferencesStore(context: Context) {
     val hidden = mutableHidden.asStateFlow()
 
     fun hide(item: HiddenRelease) {
-        if (mutableHidden.value.none { it.matches(item) }) saveHidden((mutableHidden.value + item).sortedBy { it.name.lowercase() })
+        val saved = mutableHidden.value
+        val existing = saved.firstOrNull { it.matches(item) }
+        if (existing == null) saveHidden((saved + item).sortedBy { it.name.lowercase() })
+        else if (existing.thumbnail == null && item.thumbnail != null) {
+            saveHidden(saved.map { if (it == existing) it.copy(thumbnail = item.thumbnail) else it })
+        }
     }
 
     fun unhide(item: HiddenRelease) = saveHidden(mutableHidden.value - item)

@@ -94,11 +94,14 @@ internal fun SettingsToggleRow(title: String, description: String?, icon: ImageV
 
 @Composable
 internal fun SettingsRow(title: String, description: String?, icon: ImageVector?, modifier: Modifier,
+    leading: @Composable () -> Unit = {
+        if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+    },
     trailing: @Composable () -> Unit = { Icon(Icons.Outlined.ChevronRight, null) }) {
     Row(Modifier.clip(MaterialTheme.shapes.large).then(modifier).fillMaxWidth().heightIn(min = 72.dp)
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        leading()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SettingsTitle(title)
             description?.let { SettingsSubtitle(it) }

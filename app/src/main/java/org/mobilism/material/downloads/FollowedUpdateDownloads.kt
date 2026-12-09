@@ -30,12 +30,13 @@ internal object FollowedUpdateDownloads {
     }
 
     fun topicTag(id: Long) = "$TOPIC$id"
+    fun topicId(tags: Set<String>) = tags.firstOrNull { it.startsWith(TOPIC) }?.removePrefix(TOPIC)?.toLongOrNull()
     fun attemptTag() = "$ATTEMPT${System.currentTimeMillis()}"
 
     fun byRelease(work: List<WorkInfo>): Map<Long, WorkInfo> = work
         .filter { BATCH in it.tags || !it.state.isFinished }
         .mapNotNull { info ->
-            info.tags.firstOrNull { it.startsWith(TOPIC) }?.removePrefix(TOPIC)?.toLongOrNull()?.let { it to info }
+            topicId(info.tags)?.let { it to info }
         }
         .groupBy({ it.first }, { it.second }).mapValues { (_, items) ->
             items.firstOrNull { !it.state.isFinished } ?: items.maxBy { info ->
@@ -44,6 +45,8 @@ internal object FollowedUpdateDownloads {
         }
 
     fun eligible(info: WorkInfo?) = info == null || info.state == WorkInfo.State.FAILED || info.state == WorkInfo.State.CANCELLED
+
+    fun activeBatch(info: WorkInfo) = BATCH in info.tags && !info.state.isFinished
 
     fun selectLink(release: Release, prefs: DownloadPreferences, premium: DebridState, deviceAbis: List<String>): String? {
         val content = ReleaseContentParser.parse(release.contentHtml, release.downloadLinks, release.browserUrl ?: "https://forum.mobilism.org/")

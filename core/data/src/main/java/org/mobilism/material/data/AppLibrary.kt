@@ -61,6 +61,26 @@ object AppLibrary {
         )
     }
 
+    fun completedDownload(entries: List<LibraryEntry>, release: Release): List<LibraryEntry> {
+        val saved = downloaded(entries, release, true)
+        if (release.section != ContentSection.Apps) return saved
+        val candidatePackage = release.storePackage ?: ReleaseVersions.packageName(release)
+        val previous = saved.singleOrNull { entry ->
+            val knownPackage = entry.linkedPackage ?: entry.release.storePackage ?: ReleaseVersions.packageName(entry.release)
+            entry.watched && ReleaseVersions.isNewer(release, entry.release) &&
+                (candidatePackage == null || knownPackage == null || candidatePackage == knownPackage)
+        } ?: return saved
+        val newer = FollowingVersions.evaluate(previous, null, listOf(release)).latest
+            ?.takeIf { ReleaseVersions.isNewer(it, release) }
+        return saved.mapNotNull { entry ->
+            when (entry.release.id) {
+                release.id -> previous.copy(release = compact(release), downloaded = true, latest = newer, update = newer)
+                previous.release.id -> entry.takeIf { it.downloaded }?.copy(watched = false, latest = null, update = null)
+                else -> entry
+            }
+        }
+    }
+
     fun restore(entries: List<LibraryEntry>, entry: LibraryEntry): List<LibraryEntry> {
         val existing = entries.firstOrNull { it.release.id == entry.release.id }
         val otherWatch = entries.any { it.release.id != entry.release.id && it.watched && ReleaseVersions.sameApp(it.release, entry.release) }
@@ -70,7 +90,10 @@ object AppLibrary {
     }
 }
 
-internal object LibraryJson {
+object LibraryJson {
+    fun encodeRelease(value: Release): String = releaseJson(value).toString()
+    fun decodeRelease(value: String): Release = release(JSONObject(value))
+
     fun encode(entries: List<LibraryEntry>): String = JSONArray().apply {
         entries.forEach { entry -> put(JSONObject().apply {
             put("release", releaseJson(entry.release)); put("watched", entry.watched); put("downloaded", entry.downloaded)

@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 data class HiddenRelease(
     val id: Long, val section: ContentSection?, val name: String, val author: String?,
-    val series: Boolean, val packageName: String?,
+    val series: Boolean, val packageName: String?, val thumbnail: String? = null,
 ) {
     fun matches(other: HiddenRelease): Boolean {
         if (id == other.id) return true
@@ -15,7 +15,8 @@ data class HiddenRelease(
     }
 
     internal fun encode(): String = JSONObject().put("id", id).put("section", section?.name)
-        .put("name", name).put("author", author).put("series", series).put("package", packageName).toString()
+        .put("name", name).put("author", author).put("series", series).put("package", packageName)
+        .put("thumbnail", thumbnail).toString()
 
     companion object {
         private const val month = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Autumn|Winter)"
@@ -25,7 +26,7 @@ data class HiddenRelease(
         private val edition = Regex("""(?i)[\s,:(-]+(?:\d+(?:st|nd|rd|th)|first|second|third|revised|updated)\s+edition\)?$""")
         private val trailingVersion = Regex("""\s+\d+(?:\.\d+)+$""")
 
-        fun from(release: Release): HiddenRelease {
+        fun from(release: Release, thumbnail: String? = release.thumbnail): HiddenRelease {
             val book = release.section == ContentSection.Books
             val title = if (book) ReleaseTitles.parse(release.title, ContentSection.Books) else release.appTitle
             val seriesName = BookTitles.seriesName(title.series)
@@ -38,20 +39,21 @@ data class HiddenRelease(
                 else if (title.version == null) title.name.replace(trailingVersion, "") else title.name
             val pkg = if (book) null else release.storePackage ?: release.contentHtml.takeIf { it.isNotBlank() }
                 ?.let { ReleaseVersions.packageName(release) }
-            return HiddenRelease(release.id, release.section, name, title.bookAuthor, seriesName != null || publication != null, pkg)
+            return HiddenRelease(release.id, release.section, name, title.bookAuthor, seriesName != null || publication != null,
+                pkg, thumbnail?.takeIf(String::isNotBlank))
         }
 
         internal fun decode(value: String): HiddenRelease = JSONObject(value).run {
             HiddenRelease(getLong("id"), optString("section").takeIf(String::isNotEmpty)?.let(ContentSection::valueOf),
                 getString("name"), optString("author").takeIf(String::isNotEmpty), getBoolean("series"),
-                optString("package").takeIf(String::isNotEmpty))
+                optString("package").takeIf(String::isNotEmpty), (opt("thumbnail") as? String)?.takeIf(String::isNotBlank))
         }
     }
 }
 
 fun List<HiddenRelease>.hides(release: Release): Boolean {
     if (isEmpty()) return false
-    // All-releases search can omit the section. Compare only against saved sections in that case.
+    // A release can omit its section. Compare against saved sections in that case.
     if (release.section == null) {
         return groupBy { it.section }.any { (section, rules) ->
             val candidate = HiddenRelease.from(release.copy(section = section))

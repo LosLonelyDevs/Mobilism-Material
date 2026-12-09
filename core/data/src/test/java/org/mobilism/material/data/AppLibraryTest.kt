@@ -20,6 +20,27 @@ class AppLibraryTest {
         assertTrue(entries.single().downloaded)
     }
 
+    @Test fun finishedDownloadAdvancesWatchAndKeepsHistoryAndNewerUpdate() {
+        val old = release(1, "1.0")
+        val saved = release(2, "2.0")
+        val newer = release(3, "3.0")
+        val watched = LibraryEntry(old, watched = true, downloaded = true, linkedPackage = "org.example.app",
+            checkedAt = 123L, latest = newer, update = newer)
+        val entries = AppLibrary.completedDownload(listOf(watched), saved)
+        val current = entries.single { it.watched }
+        assertEquals(2L, current.release.id)
+        assertEquals("org.example.app", current.linkedPackage)
+        assertEquals(123L, current.checkedAt)
+        assertEquals(3L, FollowingVersions.evaluate(current, null, emptyList()).update?.id)
+        assertEquals(setOf(1L, 2L), entries.filter { it.downloaded }.map { it.release.id }.toSet())
+        assertEquals(entries, AppLibrary.completedDownload(entries, old))
+        assertEquals(entries, AppLibrary.completedDownload(entries, saved))
+        val finished = AppLibrary.completedDownload(entries, newer).single { it.watched }
+        assertNull(FollowingVersions.evaluate(finished, null, emptyList()).update)
+        assertEquals(3L, FollowingVersions.evaluate(finished, InstalledVersion("org.example.app", "Example", "2.0", 0),
+            emptyList()).update?.id)
+    }
+
     @Test fun olderFollowsRecoverOnlyForumCategoriesAndNewFollowsRememberTheirCategoryName() {
         fun restored(url: String, id: Long? = null, name: String? = null): Release {
             val original = release(42, "1.0").copy(browserUrl = url, categoryId = id, categoryName = name)

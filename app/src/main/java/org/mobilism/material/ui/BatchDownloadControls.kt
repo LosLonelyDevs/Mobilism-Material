@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.mobilism.material.R
@@ -28,36 +30,47 @@ import org.mobilism.material.settings.DownloadPreferences
 @Composable
 internal fun BatchDownloadControls(updates: List<Release>, owner: String, preferences: DownloadPreferences, onRelease: (Long) -> Unit) {
     val context = LocalContext.current.applicationContext
-    val work by remember(context, owner) {
+    val observed: Map<Long, WorkInfo>? by remember(context, owner) {
         WorkManager.getInstance(context).getWorkInfosByTagFlow(FollowedUpdateDownloads.accountTag(owner))
             .map(FollowedUpdateDownloads::byRelease)
-    }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val work = observed.orEmpty()
     val scope = rememberCoroutineScope()
     val askNotifications = rememberDownloadNotificationRequest()
-    var submitting by remember { mutableStateOf(false) }
+    var submitting by remember(owner) { mutableStateOf(false) }
+    var attempt by rememberSaveable(owner) { mutableStateOf<String?>(null) }
     var queueError by remember { mutableStateOf(false) }
     var showFailures by remember { mutableStateOf(false) }
     val failed = updates.filter { work[it.id]?.state == WorkInfo.State.FAILED }
-    val pending = updates.count { work[it.id]?.state?.isFinished == false }
-    val saved = updates.count { work[it.id]?.state == WorkInfo.State.SUCCEEDED }
+    val pending = work.values.count(FollowedUpdateDownloads::activeBatch)
+    val attemptWork = work.values.filter { attempt in it.tags }
+    val saved = attemptWork.count { it.state == WorkInfo.State.SUCCEEDED }
+    val busy = submitting || pending > 0
+    if (updates.isEmpty() && !busy && saved == 0) return
     val folder = preferences.downloadFolder?.takeIf { preferences.internalDownloads }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(enabled = !submitting && folder != null && updates.any { FollowedUpdateDownloads.eligible(work[it.id]) },
+            FilledTonalButton(enabled = observed != null && !busy && folder != null && updates.any { FollowedUpdateDownloads.eligible(work[it.id]) },
                 onClick = {
-                    if (folder != null && !submitting) {
+                    if (folder != null && !busy) {
                         submitting = true
                         queueError = false
                         askNotifications()
                         scope.launch {
-                            try { ReleaseDownloads.enqueueUpdates(context, updates, owner, folder, preferences.extractZips) }
+                            try {
+                                ReleaseDownloads.enqueueUpdates(context, updates, owner, folder, preferences.extractZips)?.let { queued ->
+                                    attempt = queued
+                                    snapshotFlow { observed }.first { rows -> rows?.values?.any { queued in it.tags } == true }
+                                }
+                            }
                             catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) { queueError = true }
                             finally { submitting = false }
                         }
                     }
                 }) {
-                Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.batch_download_all))
             }

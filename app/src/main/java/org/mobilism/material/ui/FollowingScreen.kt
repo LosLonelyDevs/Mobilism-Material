@@ -116,7 +116,7 @@ fun FollowingScreen(
                 val retry = if (failure.fromManualCheck) onCheck.takeIf { manualCheckEnabled } else onRefresh
                 ErrorPanel(failure.detail, onRetry = retry)
             } }
-            if (batchDownloads != null && updates.isNotEmpty()) item(key = "batch-downloads") {
+            if (batchDownloads != null) item(key = "batch-downloads") {
                 batchDownloads(updates)
             }
             if (followed.isNotEmpty()) item(key = "filter") {

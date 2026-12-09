@@ -19,6 +19,13 @@ class AppLibraryStore(context: Context) {
     fun watch(release: Release, enabled: Boolean) = change { AppLibrary.watch(it, release, enabled) }
     fun downloaded(release: Release, enabled: Boolean, autoWatch: Boolean = false) =
         change { AppLibrary.downloaded(it, release, enabled, autoWatch) }
+    fun completedDownload(id: Long, release: Release?) = change { entries ->
+        val saved = release ?: entries.firstNotNullOfOrNull { entry ->
+            listOfNotNull(entry.release, entry.latest, entry.update).firstOrNull { it.id == id }
+        }
+        if (saved != null && (release != null || saved.section == ContentSection.Apps)) AppLibrary.completedDownload(entries, saved)
+        else entries
+    }
     fun remove(entry: LibraryEntry) = change { entries -> entries.filterNot { it.release.id == entry.release.id } }
     fun restore(entry: LibraryEntry) = change { AppLibrary.restore(it, entry) }
 

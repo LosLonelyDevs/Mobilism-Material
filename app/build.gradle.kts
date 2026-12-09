@@ -71,8 +71,8 @@ android {
         applicationId = "cum.ahfu.mobi.material"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.1.28"
+        versionCode = 30
+        versionName = "0.1.29"
         buildConfigField("String", "TORBOX_REFERRAL_LINK", referralLink("TORBOX_REFERRAL_LINK", "torbox.app").buildConfigString())
         buildConfigField("String", "REAL_DEBRID_REFERRAL_LINK", referralLink("REAL_DEBRID_REFERRAL_LINK", "real-debrid.com").buildConfigString())
         val encodedEndpoint = Base64.getEncoder().encodeToString(dailyUsageEndpoint.toByteArray(Charsets.UTF_8))

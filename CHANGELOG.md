@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Hide releases. Discover skips downloaded apps.
-- Filter installed and followed apps, compare versions, acknowledge updates, and adjust checks.
-- Expand languages, see transferred sizes, search Premium sites, get Premium, and resume TorBox downloads.
-- Anonymous usage counts appearance and feature settings.
+## 0.1.29
+
+- New: Filter releases from Discover, Latest, and Top views
+- New: TorBox support
+- Followed apps and downloader improvements
+- Bug fixes
 
 ## 0.1.28
 

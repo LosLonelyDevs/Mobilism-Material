@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Download
@@ -69,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.mobilism.material.R
@@ -76,7 +78,10 @@ import org.mobilism.material.BuildConfig
 import org.mobilism.material.data.HiddenRelease
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -131,7 +136,11 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
             SettingsList(Modifier.padding(padding)) {
                 items(hidden, key = { it.id }) { item ->
                     val label = item.author?.let { stringResource(R.string.hidden_book_author, item.name, it) } ?: item.name
-                    SettingsRow(label, null, null, Modifier) {
+                    SettingsRow(label, null, null, Modifier, leading = {
+                        ReleaseArtwork(item.thumbnail, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
+                            .testTag("filtered-artwork-${item.id}"),
+                            contentScale = ContentScale.Crop, error = painterResource(R.drawable.ic_mobilism))
+                    }) {
                         androidx.compose.material3.TextButton(onClick = {
                             if (hidden.size == 1) managingHidden = false
                             onUnhide(item)
@@ -161,7 +170,7 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
             item("landing-page") { LandingPageSetting(landingPage, onLandingPage) }
             item("content") { ContentVisibilitySetting(hideAdult, onHideAdult) }
             if (hidden.isNotEmpty()) item("hidden-releases") {
-                SettingsNavigationRow(stringResource(R.string.hidden_releases), null, Icons.Outlined.VisibilityOff) { managingHidden = true }
+                SettingsNavigationRow(stringResource(R.string.hidden_releases), null, Icons.Outlined.FilterList) { managingHidden = true }
             }
             item("custom-categories") { CustomCategoriesSetting(customCategoriesEnabled, onCustomCategories) }
             item("downloads-section") { SettingsSectionLabel(stringResource(R.string.settings_downloads)) }

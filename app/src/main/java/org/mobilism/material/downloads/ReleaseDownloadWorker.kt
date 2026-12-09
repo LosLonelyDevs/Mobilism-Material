@@ -34,10 +34,13 @@ import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.mobilism.material.R
 import org.mobilism.material.data.AppHttp
+import org.mobilism.material.data.AppLibraryStore
 import org.mobilism.material.data.KeystoreText
 import org.mobilism.material.MobilismApplication
 import org.mobilism.material.data.PremiumDownloadAccess
 import org.mobilism.material.data.Release
+import org.mobilism.material.data.ContentSection
+import org.mobilism.material.data.LibraryJson
 import org.mobilism.material.data.ReleaseTitle
 import org.mobilism.material.data.ReleaseTitles
 import org.mobilism.material.data.retryAfterMillis
@@ -70,6 +73,7 @@ internal object ReleaseDownloads {
             val manager = WorkManager.getInstance(context)
             val ownerTag = FollowedUpdateDownloads.accountTag(owner)
             val existing = FollowedUpdateDownloads.byRelease(manager.getWorkInfosByTagFlow(ownerTag).first())
+            if (existing.values.any(FollowedUpdateDownloads::activeBatch)) return@withLock null
             val encryptedOwner = links.encrypt(owner)
             val attempt = FollowedUpdateDownloads.attemptTag()
             val requests = releases.distinctBy { it.id }.filter { FollowedUpdateDownloads.eligible(existing[it.id]) }.map { release ->
@@ -82,7 +86,9 @@ internal object ReleaseDownloads {
                     .build()
             }
             // A WorkManager chain would cancel later releases after a failure.
-            if (requests.isNotEmpty()) manager.enqueue(requests).await()
+            if (requests.isEmpty()) return@withLock null
+            manager.enqueue(requests).await()
+            attempt
         }
     }
 
@@ -114,11 +120,16 @@ internal object ReleaseDownloads {
             if (parsed == null || !parsed.isHttps || parsed.username.isNotEmpty() || parsed.password.isNotEmpty())
                 throw DownloadProblem(context.getString(R.string.download_link_needs_browser))
             val title = ReleaseTitles.parse(release.title, release.section)
+            val input = workDataOf("link" to links.encrypt(url), "owner" to links.encrypt(owner),
+                "original" to links.encrypt(original), "folder" to folder, "extract" to extract,
+                "title" to release.title.take(120), "notificationTitle" to title.downloadNotificationTitle(context.getString(R.string.download_title)))
+            // Large release records can exceed WorkManager's input limit. History also stores the release by ID.
+            val metadata = if (release.section == ContentSection.Apps) try {
+                androidx.work.Data.Builder().putAll(input).putString("libraryRelease", LibraryJson.encodeRelease(release)).build()
+            } catch (_: IllegalStateException) { input } else input
             val request = OneTimeWorkRequestBuilder<ReleaseDownloadWorker>()
                 .addTag(TAG).addTag(ownerTag).addTag(topicTag)
-                .setInputData(workDataOf("link" to links.encrypt(url), "owner" to links.encrypt(owner),
-                    "original" to links.encrypt(original), "folder" to folder, "extract" to extract,
-                    "title" to release.title.take(120), "notificationTitle" to title.downloadNotificationTitle(context.getString(R.string.download_title))))
+                .setInputData(metadata)
                 .build()
             manager.enqueueUniqueWork(key, ExistingWorkPolicy.KEEP, request).await()
             true
@@ -127,6 +138,7 @@ internal object ReleaseDownloads {
 }
 
 class ReleaseDownloadWorker internal constructor(context: Context, params: WorkerParameters, private val http: OkHttpClient,
+    private val library: AppLibraryStore? = (context.applicationContext as? MobilismApplication)?.library,
     private val resolveUpdate: suspend (Long, String, String) -> FollowedUpdateDownloads.Resolved = { id, owner, folder ->
         FollowedUpdateDownloads.resolve(context.applicationContext as MobilismApplication, id, owner, folder)
     }) :
@@ -207,7 +219,10 @@ class ReleaseDownloadWorker internal constructor(context: Context, params: Worke
                     "name" to displayName, "multiple" to (created.size > 1))
                 check(journal.edit().remove(id.toString()).commit())
                 created.clear()
-                if (update != null) (applicationContext as? MobilismApplication)?.library?.downloaded(update.release, true)
+                val release = update?.release ?: inputData.getString("libraryRelease")?.let(LibraryJson::decodeRelease)
+                (release?.id ?: FollowedUpdateDownloads.topicId(tags))?.let { releaseId ->
+                    library?.completedDownload(releaseId, release)
+                }
                 notifyResult(message, target, tree)
                 Result.success(result)
             }

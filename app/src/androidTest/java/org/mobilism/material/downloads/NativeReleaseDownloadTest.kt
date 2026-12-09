@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.IntentCompat
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -46,6 +47,8 @@ import org.mobilism.material.data.AuthState
 import org.mobilism.material.data.DefaultMobilismRepository
 import org.mobilism.material.data.DebridProvider
 import org.mobilism.material.data.Release
+import org.mobilism.material.data.AppLibraryStore
+import org.mobilism.material.data.ContentSection
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.settings.DownloadPreferencesStore
 import org.mobilism.material.ui.DownloadCompletionHost
@@ -60,6 +63,31 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 @RunWith(AndroidJUnit4::class)
 class NativeReleaseDownloadTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun downloadAllStaysDisabledWhileAnotherUpdateIsQueued() {
+        val context = compose.activity
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        val manager = WorkManager.getInstance(context)
+        val owner = "Batch button fixture"
+        val queued = OneTimeWorkRequestBuilder<ReleaseDownloadWorker>()
+            .addTag(FollowedUpdateDownloads.accountTag(owner)).addTag(FollowedUpdateDownloads.BATCH)
+            .addTag(FollowedUpdateDownloads.topicTag(10)).setInitialDelay(1, TimeUnit.DAYS).build()
+        manager.enqueue(queued).result.get()
+        try {
+            val prefs = org.mobilism.material.settings.DownloadPreferences(internalDownloads = true, downloadFolder = "fixture")
+            val other = Release(11, "Other app v2", "", null, 0, 0, 0)
+            compose.setContent { MobilismTheme(reduceMotion = true) {
+                org.mobilism.material.ui.BatchDownloadControls(listOf(other), owner, prefs) {}
+            } }
+            compose.waitUntil(10_000) { compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate),
+                useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Download all").assertIsNotEnabled()
+            manager.cancelWorkById(queued.id).result.get()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Download all") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            manager.cancelWorkById(queued.id).result.get()
+        }
+    }
 
     @Test fun selectedFolderReceivesRawApkAndFlatZipWithOneRequestPerTap() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -121,12 +149,15 @@ class NativeReleaseDownloadTest {
             .eventListener(object : okhttp3.EventListener() {
                 override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { hostFailure = ioe }
             }).build()
-        val broken = Release(901, "Broken Reader v2", "", null, 0, 0, 0)
+        val library = AppLibraryStore(preferencesContext)
+        val broken = Release(901, "Broken Reader v2", "", null, 0, 0, 0, section = ContentSection.Apps)
         val working = broken.copy(id = 902, title = "Working Reader v2")
+        library.watch(broken.copy(id = 801, title = "Broken Reader v1"), true)
+        library.watch(working.copy(id = 802, title = "Working Reader v1"), true)
         lateinit var resolvedBatchUrl: String
         val factory = object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
-                if (workerClassName == ReleaseDownloadWorker::class.java.name) ReleaseDownloadWorker(appContext, workerParameters, client) { id, _, _ ->
+                if (workerClassName == ReleaseDownloadWorker::class.java.name) ReleaseDownloadWorker(appContext, workerParameters, client, library) { id, _, _ ->
                     if (id == broken.id) throw DownloadProblem(context.getString(R.string.batch_resolve_failed))
                     check(id == working.id)
                     FollowedUpdateDownloads.Resolved(working, "https://files.example/batch.apk", resolvedBatchUrl)
@@ -146,7 +177,8 @@ class NativeReleaseDownloadTest {
             val landingPage = "https://files.example/landing.apk"
             val html = "<b>Download Instructions:</b><br>" + listOf(direct, wrapped, cancel, unavailable, landingPage)
                 .joinToString("<br>") { "<a href='$it'>File</a>" }
-            val release = Release(81, "Pocket Reader v1.2.3 [Premium]", "Fixture", null, 0, 0, 0, contentHtml = html)
+            val release = Release(81, "Pocket Reader v1.2.3 [Premium]", "Fixture", null, 0, 0, 0, contentHtml = html, section = ContentSection.Apps)
+            library.watch(release.copy(id = 80, title = "Pocket Reader v1.0 [Premium]"), true)
             var settings by mutableStateOf(true)
             var batch by mutableStateOf(false)
             var openedFailure by mutableLongStateOf(0L)
@@ -327,6 +359,9 @@ class NativeReleaseDownloadTest {
                 compose.onNodeWithText("1 failed").performClick()
                 compose.onNodeWithText("Broken Reader").performClick()
                 compose.runOnIdle { assertEquals(broken.id, openedFailure) }
+                val watched = AppLibraryStore(preferencesContext).state.value.filter { it.watched }.map { it.release.id }
+                assertTrue(watched.containsAll(listOf(81L, 801L, 902L)))
+                assertFalse(watched.any { it in listOf(80L, 802L, 901L) })
                 assertEquals(6, server.requestCount)
                 resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)!!.use {
                     assertEquals("Good update was saved despite the other failure", 4, it.count)
