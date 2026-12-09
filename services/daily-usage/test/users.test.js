@@ -103,6 +103,7 @@ test('page grants control navigation and API access, including direct endpoint r
 test('Gates is owner-only until explicitly granted; only the requesting subject gets resolved booleans', async () => {
   const controls = controlsHandler(query, access);
   const manage = options => call(controls, { url: '/api/control-config?view=gates', method: 'GET', ...options });
+  const summary = options => manage({ url: '/api/control-config?view=gates&summary=1', ...options });
   const publicApi = appConfigHandler(query);
   const evaluate = hash => call(publicApi, { cookie: '', body: { usernameHash: hash } });
   const original = (await manage()).body.gates.find(gate => gate.name === 'SnowBackground');
@@ -113,6 +114,7 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   const credentials = await createUser(['app-controls'], true, 'second-admin');
   const signedIn = await signIn(credentials);
   assert.equal(canAccess(signedIn.user, 'gates'), false);
+  assert.equal((await summary({ cookie: signedIn.cookie })).statusCode, 403);
   for (const method of ['GET', 'PUT']) assert.equal((await manage({ method, cookie: signedIn.cookie })).statusCode, 403);
   const change = await call(users, { method: 'PUT', body: { id: credentials.id, version: credentials.version, isAdmin: false, pages: ['gates'] } });
   assert.equal(change.statusCode, 200);
@@ -120,17 +122,22 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   const editor = await signIn(credentials);
   assert.deepEqual(navigation(editor.user).map(p => p.id), ['gates', 'account']);
   assert.equal((await call(controls, { method: 'GET', cookie: editor.cookie })).statusCode, 403);
-  const draft = { ...original, forceOn: ['  Ａlice  '], forceOff: ['bob'], rollout: 0 };
+  const names = values => ({ type: 'rule', field: 'username', operator: 'in', values });
+  const everyone = { type: 'everyone' };
+  const draft = { ...original, rules: [
+    { audience: names(['  Ａlice  ']), rollout: 100 }, { audience: names(['bob']), rollout: 0 }, { audience: everyone, rollout: 0 },
+  ] };
   const save = (body, extra) => manage({ body, cookie: editor.cookie, method: 'PUT', ...extra });
   assert.equal((await save(draft, { origin: 'https://elsewhere.example' })).statusCode, 403);
-  assert.equal((await save({ ...draft, forceOff: ['Alice'] })).statusCode, 400);
+  assert.equal((await save({ ...draft, rules: [{ audience: everyone, rollout: 101 }] })).statusCode, 400);
+  assert.equal((await save({ ...draft, forceOff: ['Alice'] })).statusCode, 409);
   assert.equal((await save({ ...draft, key: 'UnknownGate' })).statusCode, 400);
   const created = await save({ ...draft, enabled: true });
   assert.equal(created.statusCode, 200);
   assert.equal(created.body.enabled, false);
   assert.equal((await evaluate(usernameHash('alice'))).body.gateValues[original.key], false);
   const published = await save({ key: original.key, revision: created.body.revision, enabled: true });
-  assert.deepEqual(published.body.forceOn, ['alice']);
+  assert.deepEqual(published.body.rules[0].audience.values, ['alice']);
   assert.equal((await save(draft)).statusCode, 409);
   const alice = await evaluate(usernameHash('alice'));
   assert.deepEqual(alice.body.gateValues, { [original.key]: true });
@@ -141,12 +148,18 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   assert.equal((await evaluate('raw-user')).statusCode, 400);
   assert.doesNotMatch(JSON.stringify(alice.body), /forceOn|alice|bob|SnowBackground/);
   assert.ok(!Object.hasOwn((await call(publicApi, { method: 'GET' })).body, 'gateValues'));
-  const next = await save({ ...published.body, rollout: 50 });
+  const changeLast = (gate, rollout) => save({ ...gate, rules: [...gate.rules.slice(0, -1), { ...gate.rules.at(-1), rollout }] });
+  const next = await changeLast(published.body, 50);
   const cohort = async () => Promise.all(Array.from({ length: 20 }, async (_, i) =>
     (await evaluate(usernameHash('member' + i))).body.gateValues[original.key]));
   const first = await cohort();
   assert.ok(first.includes(false) && first.includes(true)); assert.deepEqual(await cohort(), first);
-  await save({ ...next.body, rollout: 100 });
+  const overlap = await save({ ...next.body, name: 'Renamed during rollout', rules: [...next.body.rules, { audience: everyone, rollout: 100 }] });
+  assert.deepEqual(await cohort(), first);
+  assert.equal((await evaluate(null)).body.gateValues[original.key], false);
+  const reordered = await save({ ...overlap.body, rules: [next.body.rules[1], next.body.rules[0], ...overlap.body.rules.slice(2)] });
+  assert.deepEqual(await cohort(), first);
+  await save({ ...reordered.body, rules: [...next.body.rules.slice(0, 2), { audience: everyone, rollout: 100 }] });
   assert.equal((await evaluate(null)).body.gateValues[original.key], true);
   assert.equal((await evaluate(usernameHash('bob'))).body.gateValues[original.key], false);
 
@@ -156,10 +169,17 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
     { type: 'any', conditions: [{ type: 'rule', field: 'androidApi', operator: 'gte', value: 35 },
       { type: 'rule', field: 'versionName', operator: 'in', values: ['0.1.28'] }] },
   ] };
-  const custom = await manage({ cookie: editor.cookie, method: 'POST', body: { name: 'New feature', description: 'Preview',
-    audience, rollout: 100, forceOn: ['other'], forceOff: [] } });
+  const custom = await manage({ cookie: editor.cookie, method: 'POST', body: { name: 'SnowBackground Feature', description: 'Preview',
+    rules: [{ audience, rollout: 100 }] } });
   assert.equal(custom.statusCode, 201);
   const { key, revision } = custom.body;
+  assert.equal(key, 'snow_background_feature');
+  const createNamed = name => manage({ cookie: editor.cookie, method: 'POST', body: { ...draft, name } });
+  assert.equal((await createNamed('Snow background FEATURE')).statusCode, 409);
+  assert.equal((await createNamed('f1')).statusCode, 409);
+  assert.equal((await createNamed('!!!')).statusCode, 400);
+  const acronym = await createNamed('HTTPServer 2.0');
+  assert.equal(acronym.body.key, 'http_server_2_0');
   assert.notEqual(key, original.key);
   assert.equal(custom.body.enabled, false);
   assert.equal(custom.body.fallback, null);
@@ -168,6 +188,13 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   const edited = (await save({ ...active, name: 'Renamed', description: 'Edited' })).body;
   assert.equal(edited.key, key);
   assert.equal(edited.enabled, true);
+  assert.deepEqual((await summary({ cookie: editor.cookie })).body, { enabled: 2, rules: 4, gradual: 0 });
+  const empty = await save({ ...edited, rules: [] });
+  assert.equal((await evaluate(usernameHash('alice'))).body.gateValues[key], false);
+  assert.deepEqual((await summary({ cookie: editor.cookie })).body, { enabled: 2, rules: 3, gradual: 0 });
+  const gradual = await save({ ...empty.body, rules: [{ audience, rollout: 25 }] });
+  assert.deepEqual((await summary({ cookie: editor.cookie })).body, { enabled: 2, rules: 4, gradual: 1 });
+  const resumed = await changeLast(gradual.body, 100);
   async function targeted(username, version = '0.1.29', build = 30, sdk) {
     const res = await call(publicApi, { cookie: '', agent: `MobilismMaterial/${version} (Android; build ${build})`,
       body: { usernameHash: username && usernameHash(username), ...(sdk && { androidApi: sdk }) } });
@@ -181,8 +208,31 @@ test('Gates is owner-only until explicitly granted; only the requesting subject 
   assert.equal(await targeted('alice'), false);
   assert.equal((await call(publicApi, { cookie: '', body: { usernameHash: null, androidApi: '36' } })).statusCode, 400);
   assert.equal((await save({ key, revision, enabled: false })).statusCode, 409);
-  await save({ key, revision: edited.revision, enabled: false });
+  await save({ key, revision: resumed.body.revision, enabled: false });
   assert.equal(await targeted('alice', '0.1.29', 30, 36), false);
+});
+
+test('legacy gates retain scoped exceptions and deterministic cohorts when saved as ordered rules', async () => {
+  const group = conditions => ({ type: 'all', conditions });
+  const signedIn = { type: 'rule', field: 'signedIn', operator: 'eq', value: true };
+  const recent = { type: 'rule', field: 'androidApi', operator: 'gte', value: 35 };
+  const audience = group([group(Array(12).fill(signedIn)), group([group([recent]), ...Array(7).fill(signedIn)])]);
+  await query(`INSERT INTO feature_gates(key, revision, enabled, audience, force_on, force_off, rollout)
+    VALUES ('f1', 9, true, $1::jsonb, ARRAY['alice'], ARRAY['bob'], 45)`, [JSON.stringify(audience)]);
+  const controls = controlsHandler(query, access), publicApi = appConfigHandler(query);
+  const opts = { url: '/api/control-config?view=gates' };
+  const result = async (name, androidApi) => (await call(publicApi, { body: { usernameHash: usernameHash(name), androidApi } })).body.gateValues.f1;
+  const members = ['alice', 'bob', 'tester', 'other'];
+  const before = await Promise.all(members.map(name => result(name, 36)));
+  assert.deepEqual(before.slice(0, 2), [true, false]);
+  assert.equal(await result('alice', 32), false);
+  const gate = (await call(controls, { ...opts, method: 'GET' })).body.gates[0];
+  assert.equal(gate.rules.length, 3);
+  const saved = await call(controls, { ...opts, method: 'PUT', body: gate });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.body.revision, 10);
+  assert.deepEqual(await Promise.all(members.map(name => result(name, 36))), before);
+  assert.equal(await result('alice', 32), false);
 });
 
 test('app-controls grant permits saving fields without admin status or app-usage access', async () => {

@@ -28,6 +28,8 @@ class FeatureGateTest {
         first.refresh()
         assertEquals(GateRequest(NoticeAudience.usernameHash("alice")), requests.single())
         assertTrue(first.featureGates.value[snow])
+        assertTrue(first.featureGates.value["f1"])
+        assertFalse(first.featureGates.value["unregistered_gate"])
         val next = launch()
         next.accountChanged("ALICE")
         assertTrue(next.featureGates.value[snow])

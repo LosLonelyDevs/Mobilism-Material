@@ -144,6 +144,7 @@ ALTER TABLE feature_gates ALTER COLUMN enabled SET DEFAULT false;
 ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS name varchar(120);
 ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS description varchar(500) NOT NULL DEFAULT '';
 ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS audience jsonb NOT NULL DEFAULT '{"type":"everyone"}';
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS rules jsonb CHECK (jsonb_typeof(rules) = 'array');
 
 CREATE TABLE IF NOT EXISTS dashboard_users (
     id text PRIMARY KEY,

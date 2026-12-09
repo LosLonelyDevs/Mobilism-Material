@@ -3,12 +3,12 @@ import { audienceSummary } from '../public/notice-editor.js';
 
 export function RuleCard({ title, type, message, audience, catalog, enabled, busy, canEnable = true,
   onEdit, onEnable, onTest, testLabel, children }) {
-  const summary = audienceSummary(audience, catalog.versions);
+  const summary = audience && audienceSummary(audience, catalog.versions);
   return <Card style={{ borderRadius: 20 }}><article className="notice-preview">
     <div className="notice-preview-heading"><div><Chip size="small" label={type} /><Heading level={2}>{title}</Heading></div>
       <Action icon="edit" label={`Edit ${title}`} disabled={busy} onClick={onEdit} /></div>
     {message && <p className="notice-preview-message">{message}</p>}
-    <div className="notice-preview-details"><Tooltip content={summary}><span className="notice-summary">{summary}</span></Tooltip>{children}</div>
+    <div className="notice-preview-details">{summary && <Tooltip content={summary}><span className="notice-summary">{summary}</span></Tooltip>}{children}</div>
     <div className="notice-preview-actions"><Switch label={enabled ? 'Enabled' : 'Disabled'} checked={enabled}
       disabled={busy || !canEnable} onChange={event => onEnable(event.target.checked)} />
       <Action icon="eye" label={testLabel || `Test ${title}`} onClick={onTest} disabled={busy} /></div>

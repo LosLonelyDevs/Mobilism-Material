@@ -62,16 +62,19 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .destination-card > div { transition: border-color 180ms ease, box-shadow 180ms ease; }
 .destination-card:hover > div { border-color: var(--primary) !important; box-shadow: var(--elevation-3) !important; }
 .destination-card > div > div { display: flex; flex-direction: column; height: 100%; padding: 28px !important; }
-.destination-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; color: var(--text-muted); }
+.destination-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; color: var(--text-muted); }
+.destination-heading { min-width: 0; }
 .destination-icon { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 18px; background: var(--primary-bg); color: var(--primary); }
 .destination-icon.violet { background: #382e50; color: #c7abff; }
-.destination-card h2 { font-size: 25px !important; line-height: 1.3 !important; margin-bottom: 8px !important; }
+.destination-card h2 { font-size: 25px !important; line-height: 1.3 !important; margin-bottom: 3px !important; }
 .destination-metrics { display: flex; gap: 48px; padding: 30px 0; }
 .destination-metrics > div { display: grid; gap: 6px; }
+.overview-grid .destination-metrics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; text-align: center; }
+.overview-grid .destination-metrics > div { align-content: start; justify-items: center; overflow-wrap: anywhere; }
 .following-report .destination-metrics { flex-wrap: wrap; justify-content: space-evenly; gap: 20px 36px; padding: 12px 0; text-align: center; }
 .metric-value { display: block; min-height: 42px; font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
-.version-share { margin: 0 0 24px; }
-.version-share figcaption { margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.version-share { width: min(100%, 390px); margin: 0 auto 20px; }
+.version-share figcaption { margin-bottom: 12px; text-align: center; font-size: 14px; font-weight: 600; }
 .version-share-body { display: flex; align-items: center; gap: 18px; }
 .version-share-pie { width: 84px; aspect-ratio: 1; flex: none; border-radius: 50%; }
 .version-share-legend { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
@@ -80,12 +83,20 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .version-share-count, .version-share-empty { color: var(--text-muted); }
 .version-share-legend strong { text-align: right; }
 .version-share-empty { font-size: 13px; margin: 0 0 20px; }
+.version-share-empty, .version-share-remainder { text-align: center; }
+.version-share-remainder { display: block; margin-top: 8px; color: var(--text-muted); }
 .destination-action { display: flex; align-items: center; gap: 9px; margin-top: auto; color: var(--primary); font-size: 14px; font-weight: 600; border-top: 1px solid var(--border); padding-top: 20px; }
 .overview-note { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 16px; color: var(--text-muted); font-size: 12px; }
 .controls-topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); margin-bottom: 26px; }
 .controls-topbar > div:first-child { flex: 1; }
 .workspace-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0 0 20px; }
 .control-workspace { padding: 0; margin: 0; min-width: 0; border: 0; }
+.gate-branch { display: grid; gap: 16px; margin: 16px 0; padding: clamp(12px, 3vw, 22px); border: 1px solid var(--border); border-radius: 16px; min-width: 0; }
+.gate-branch .audience-section { margin: 0; padding: 0; border: 0; }
+.gate-branch h3, .gate-rule-summary { margin: 0; }
+.gate-rule-summary { padding-inline-start: 20px; overflow-wrap: anywhere; }
+.gate-rule-summary:empty { display: none; }
+.gate-else { border-top: 1px solid var(--border); padding-top: 16px; }
 .control-feedback { display: grid; gap: 12px; }
 .control-feedback:not(:empty) { margin-bottom: 20px; }
 .notice-list { display: grid; gap: 16px; }
@@ -192,7 +203,11 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
   .heading-meta { gap: 2px; }
   .overview-grid { grid-template-columns: 1fr; gap: 18px; }
   .destination-card > div > div { padding: 24px !important; }
-  .destination-top { margin-bottom: 20px; }
+  .destination-top { gap: 10px; }
+  .overview-grid .metric-value { min-height: 0; font-size: clamp(20px, 5.2vw, 30px); }
+  .version-share-body { gap: 10px; }
+  .version-share-pie { width: 62px; }
+  .version-share-legend li { gap: 5px; }
   .destination-metrics { padding: 24px 0; }
   .following-report .destination-metrics { gap: 12px 6px; }
   .following-report .destination-metrics .metric-value { min-height: 0; font-size: clamp(18px, 5vw, 26px); }

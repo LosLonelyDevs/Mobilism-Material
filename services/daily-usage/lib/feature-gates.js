@@ -1,20 +1,32 @@
-import { createHash } from 'node:crypto';
 import catalog from './feature-catalog.json' with { type: 'json' };
-import { matchesAudience, normalizeUsername, validateAudience } from '../public/audience.js';
-import { hashedAudience, usernameHash } from './app-config.js';
+import { maxGateBodyBytes, resolveGate, validateGateRules } from '../public/gate-rules.js';
+import { hashedAudience } from './app-config.js';
 import { sameOrigin } from './admin-auth.js';
 import { authorize } from './access.js';
 import { respond } from './protocol.js';
 import { requestBody } from './request-body.js';
+import { gateIdFromName } from '../public/gate-id.js';
 
-const fields = 'key, name, description, revision, enabled, audience, rollout, force_on, force_off';
+const fields = 'key, name, description, revision, enabled, rules, audience, rollout, force_on, force_off';
+
+function legacyRules(row) {
+  if (!row.revision) return [];
+  const audience = row.audience ?? { type: 'everyone' };
+  const rules = [];
+  for (const [names, rollout] of [[row.force_on, 100], [row.force_off, 0]]) {
+    if (!names?.length) continue;
+    const users = { type: 'rule', field: 'username', operator: 'in', values: names };
+    rules.push({ audience: audience.type === 'everyone' ? users : { type: 'all', conditions: [audience, users] }, rollout });
+  }
+  rules.push({ audience, rollout: row.rollout });
+  return rules;
+}
 
 function gateView(row) {
-  const declared = catalog[row.key];
+  const declared = Object.hasOwn(catalog, row.key) ? catalog[row.key] : null;
   return { key: row.key, name: row.name ?? declared?.name ?? row.key, fallback: declared?.fallback ?? null,
     description: row.description ?? '', revision: row.revision ?? 0, enabled: row.enabled ?? false,
-    audience: row.audience ?? { type: 'everyone' }, rollout: row.rollout ?? (declared?.fallback ? 100 : 0),
-    forceOn: row.force_on ?? [], forceOff: row.force_off ?? [] };
+    rules: row.rules ?? legacyRules(row) };
 }
 
 async function readGates(database) {
@@ -24,47 +36,34 @@ async function readGates(database) {
 }
 
 export async function evaluateGates(database, context) {
-  const subject = context.usernameHash;
-  const values = {};
-  for (const gate of await readGates(database)) {
-    // Unconfigured gates belong to the installed client's own fallbacks.
-    if (!gate.revision) continue;
-    if (!gate.enabled || !matchesAudience(hashedAudience(gate.audience), context)) values[gate.key] = false;
-    else if (subject && gate.forceOn.some(name => usernameHash(name) === subject)) values[gate.key] = true;
-    else if (subject && gate.forceOff.some(name => usernameHash(name) === subject)) values[gate.key] = false;
-    else if (!subject) values[gate.key] = gate.rollout === 100;
-    else {
-      const bucket = createHash('sha256').update(gate.key + '\0' + subject).digest().readUInt32BE(0) / 2 ** 32;
-      values[gate.key] = bucket * 100 < gate.rollout;
-    }
-  }
-  return values;
-}
-
-function usernames(list) {
-  if (!Array.isArray(list) || list.length > 100) throw Error();
-  return [...new Set(list.map(name => {
-    if (typeof name !== 'string' || /[\u0000-\u001f\u007f]/.test(name)) throw Error();
-    const value = normalizeUsername(name);
-    if (!value || value.length > 100) throw Error();
-    return value;
-  }))];
+  const saved = (await readGates(database)).filter(gate => gate.revision);
+  return Object.fromEntries(await Promise.all(saved.map(async gate => [
+    gate.key, gate.enabled && (await resolveGate(gate.key, gate.rules, context, hashedAudience)).value,
+  ])));
 }
 
 export async function manageGates(req, res, database, session) {
   if (!await authorize(req, res, 'gates', session)) return;
   try {
-    if (req.method === 'GET') return respond(res, 200, { gates: await readGates(database) });
+    if (req.method === 'GET') {
+      if (new URL(req.url, 'http://localhost').searchParams.get('summary') === '1') {
+        const enabled = (await readGates(database)).filter(gate => gate.enabled);
+        const rules = enabled.flatMap(gate => gate.rules);
+        return respond(res, 200, { enabled: enabled.length, rules: rules.length,
+          gradual: rules.filter(rule => rule.rollout > 0 && rule.rollout < 100).length });
+      }
+      return respond(res, 200, { gates: await readGates(database) });
+    }
     if (!['POST', 'PUT'].includes(req.method)) {
       res.setHeader('Allow', 'GET, POST, PUT');
       return respond(res, 405, { error: 'Use GET, POST or PUT.' });
     }
     if (!sameOrigin(req)) return respond(res, 403, { error: 'Request denied.' });
-    const body = requestBody(req, res, respond, 32768);
+    const body = requestBody(req, res, respond, maxGateBodyBytes);
     if (!body) return;
-    const { key, revision, rollout } = body, creating = req.method === 'POST';
+    const { key, revision } = body, creating = req.method === 'POST';
     const conflict = () => respond(res, 409, { error: 'This gate changed elsewhere. Reload before saving.' });
-    if (!creating && (!/^f[1-9]\d{0,8}$/.test(key) || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647))
+    if (!creating && (typeof key !== 'string' || !/^[a-z0-9_]{1,120}$/.test(key) || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647))
       return respond(res, 400, { error: 'Invalid gate ID or revision.' });
     if (!creating && Object.keys(body).every(field => ['key', 'revision', 'enabled'].includes(field))) {
       if (typeof body.enabled !== 'boolean' || revision === 0) return respond(res, 400, { error: 'Save the gate before enabling it.' });
@@ -75,31 +74,36 @@ export async function manageGates(req, res, database, session) {
     if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 120 ||
         typeof body.description !== 'string' || body.description.length > 500)
       return respond(res, 400, { error: 'Use a name up to 120 characters and a description up to 500 characters.' });
-    if (!Number.isInteger(rollout) || rollout < 0 || rollout > 100)
-      return respond(res, 400, { error: 'Choose a percentage from 0 to 100.' });
-    let audience;
-    try { audience = validateAudience(body.audience); }
+    if (['audience', 'rollout', 'forceOn', 'forceOff'].some(field => Object.hasOwn(body, field)))
+      return respond(res, 409, { error: 'Gate rules have changed. Reload the dashboard before saving.' });
+    let rules;
+    try { rules = validateGateRules(body.rules); }
     catch (error) { return respond(res, 400, { error: error.message }); }
-    let on, off;
-    try { on = usernames(body.forceOn); off = usernames(body.forceOff); }
-    catch { return respond(res, 400, { error: 'Use up to 100 valid usernames per list.' }); }
-    if (on.some(name => off.includes(name))) return respond(res, 400, { error: 'A username can only appear in one list.' });
-    const params = [body.name.trim(), body.description.trim(), JSON.stringify(audience), rollout, on, off];
+    const params = [body.name.trim(), body.description.trim(), JSON.stringify(rules)];
     let rows;
     if (creating || revision === 0) {
       if (!creating && !Object.hasOwn(catalog, key)) return respond(res, 400, { error: 'Unknown gate.' });
-      // Allocate a permanent wire ID without reusing a code-declared or previously saved gate.
-      const chooseKey = creating ? `SELECT 'f' || n FROM generate_series(1,64) AS n
-        WHERE NOT ('f' || n = ANY($7::text[])) AND NOT EXISTS (SELECT 1 FROM feature_gates WHERE key = 'f' || n)
-        ORDER BY n LIMIT 1` : 'SELECT $7::text';
-      rows = await database(`INSERT INTO feature_gates (key, revision, enabled, name, description, audience, rollout, force_on, force_off)
-        SELECT id, 1, false, $1, $2, $3::jsonb, $4, $5, $6 FROM (${chooseKey}) candidate(id)
-        ON CONFLICT DO NOTHING RETURNING ${fields}`, [...params, creating ? Object.keys(catalog) : key]);
-      if (creating && !rows.length) return respond(res, 409, { error: 'No gate ID available. Reload and check the 64-gate limit.' });
+      const id = creating ? gateIdFromName(body.name) : key;
+      if (!id || id.length > 120)
+        return respond(res, 400, { error: 'Choose a name that generates a nonempty gate ID of at most 120 characters.' });
+      if (creating && Object.hasOwn(catalog, id))
+        return respond(res, 409, { error: 'This gate ID is already registered. Choose another name.' });
+      // Declared gates reserve capacity even before their first save.
+      const capacity = creating ? `WHERE (SELECT count(*) FROM
+        (SELECT key FROM feature_gates UNION SELECT unnest($5::text[])) reserved) < 64` : '';
+      rows = await database(`INSERT INTO feature_gates (key, revision, enabled, name, description, rules, rollout)
+        SELECT $4, 1, false, $1, $2, $3::jsonb, 0 ${capacity}
+        ON CONFLICT DO NOTHING RETURNING ${fields}`, creating ? [...params, id, Object.keys(catalog)] : [...params, id],
+        { serializable: creating });
+      if (creating && !rows.length) return respond(res, 409, { error: 'This gate ID already exists or all 64 gates are in use.' });
     } else {
-      rows = await database(`UPDATE feature_gates SET name = $1, description = $2, audience = $3::jsonb, rollout = $4,
-        force_on = $5, force_off = $6, revision = revision + 1 WHERE key = $7 AND revision = $8 RETURNING ${fields}`, [...params, key, revision]);
+      rows = await database(`UPDATE feature_gates SET name = $1, description = $2, rules = $3::jsonb,
+        rollout = 0, force_on = '{}', force_off = '{}', audience = '{"type":"everyone"}',
+        revision = revision + 1 WHERE key = $4 AND revision = $5 RETURNING ${fields}`, [...params, key, revision]);
     }
     return rows.length ? respond(res, creating ? 201 : 200, gateView(rows[0])) : conflict();
-  } catch { return respond(res, 503, { error: 'Gates unavailable. Try again.' }); }
+  } catch (error) {
+    if (error.code === '40001') return respond(res, 409, { error: 'Another gate was saved at the same time. Retry your save.' });
+    return respond(res, 503, { error: 'Gates unavailable. Try again.' });
+  }
 }

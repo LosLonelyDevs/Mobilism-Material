@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { Action, Button, Chip, Help, HStack, InputField, Modal, MultiTextInput, Notice, SelectField, Switch, Tabs } from './ui';
 import { listOperators, numberOperators, ruleFields, validateAudience, matchesAudience } from '../public/audience.js';
@@ -39,15 +39,15 @@ function Rule({ rule, onChange, onRemove, usernames, catalog }) {
     </div><Action label="Remove condition" icon="close" onClick={onRemove} />
   </div>;
 }
-function Group({ group, depth = 0, onChange, onRemove, usernames, room, catalog }) {
+function Group({ group, depth = 0, maxDepth, onChange, onRemove, usernames, room, catalog }) {
   function change(index, value) { onChange({ ...group, conditions: group.conditions.map((old, i) => i === index ? value : old) }); }
   return <section className={`rule-group depth-${depth}`}>
     <div className="rule-group-heading"><div className="group-mode"><SelectField label={depth ? 'Nested group' : 'Match rules'} help="ALL requires every condition. ANY requires at least one. Nested groups combine both." value={group.type} options={[['all', 'ALL · AND'], ['any', 'ANY · OR']]} onChange={type => onChange({ ...group, type })} /></div>{onRemove && <Action icon="close" label="Remove group" onClick={onRemove} />}</div>
     <div className="rule-list">{group.conditions.map((child, index) => <div key={index}>{index > 0 && <span className="rule-join">{group.type === 'all' ? 'AND' : 'OR'}</span>}{child.type === 'rule' ?
       <Rule rule={child} onChange={value => change(index, value)} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) })} usernames={usernames} catalog={catalog} /> :
-      <Group group={child} depth={depth + 1} onChange={value => change(index, value)} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) })} usernames={usernames} room={room} catalog={catalog} />}</div>)}</div>
+      <Group group={child} depth={depth + 1} maxDepth={maxDepth} onChange={value => change(index, value)} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) })} usernames={usernames} room={room} catalog={catalog} />}</div>)}</div>
     <HStack gap={8} style={{ flexWrap: 'wrap' }}><Button size="sm" disabled={!room || group.conditions.length >= 12} onClick={() => onChange({ ...group, conditions: [...group.conditions, newRule()] })}>+ Condition</Button>
-      {depth < 2 && <Button size="sm" disabled={room < 2 || group.conditions.length >= 12} onClick={() => onChange({ ...group, conditions: [...group.conditions, { type: 'any', conditions: [newRule('versionName')] }] })}>+ Group</Button>}</HStack>
+      {depth + 1 < maxDepth && <Button size="sm" disabled={room < 2 || group.conditions.length >= 12} onClick={() => onChange({ ...group, conditions: [...group.conditions, { type: 'any', conditions: [newRule('versionName')] }] })}>+ Group</Button>}</HStack>
   </section>;
 }
 
@@ -68,32 +68,39 @@ export function useReleaseCatalog(url) {
   return { catalog, catalogError, loadCatalog: () => setAttempt(n => n + 1) };
 }
 
-export default function Audience({ audience, onChange, usernames, catalog }) {
+export default function Audience({ audience, onChange, usernames, catalog, maxDepth = 3, maxNodes = 24 }) {
   return <div className="audience-section"><div className="section-label"><h3>Audience</h3><Help label="About audiences">Choose everyone or combine conditions. Username rules require a signed-in account, including exclusions.</Help></div>
     <Tabs variant="fill" value={audience.type === 'everyone' ? 'everyone' : 'rules'} items={[{ key: 'everyone', label: 'Everyone' }, { key: 'rules', label: 'Selected audience' }]} onChange={value => onChange(value === 'everyone' ? { type: 'everyone' } : { type: 'all', conditions: [newRule()] })} />
-    {audience.type !== 'everyone' && <Group group={audience.type === 'rule' ? { type: 'all', conditions: [audience] } : audience} onChange={onChange} usernames={usernames} room={24 - countRules(audience)} catalog={catalog} />}
+    {audience.type !== 'everyone' && <Group group={audience.type === 'rule' ? { type: 'all', conditions: [audience] } : audience} onChange={onChange} usernames={usernames} maxDepth={maxDepth} room={maxNodes - countRules(audience)} catalog={catalog} />}
   </div>;
 }
 
-export function AudienceTest({ audience, check, title, onClose, catalog }) {
+export function AudienceTest({ audience, check, evaluate, title, onClose, catalog }) {
   const [context, setContext] = useState({ username: '', versionName: catalog.versions.find(row => !row.prerelease)?.version || catalog.versions[0]?.version || '', androidApi: 36, signedIn: true });
   const [result, setResult] = useState(null);
-  function update(key, value) { setContext(old => ({ ...old, [key]: value })); setResult(null); }
-  function test() {
+  const attempt = useRef(0);
+  function update(key, value) { attempt.current++; setContext(old => ({ ...old, [key]: value })); setResult(null); }
+  async function test() {
+    const id = ++attempt.current;
     try {
-      const rule = validateAudience(audience);
       const versionCode = catalog.versions.find(row => row.version === context.versionName)?.versionCode;
+      const subject = { ...context, versionCode, username: context.signedIn ? context.username : '' };
+      if (evaluate) {
+        const outcome = await evaluate(subject);
+        if (id === attempt.current) setResult(outcome);
+        return;
+      }
       if (!versionCode) throw new Error('Choose an app version to test.');
-      const matches = matchesAudience(rule, { ...context, versionCode, username: context.signedIn ? context.username : '' });
+      const matches = matchesAudience(validateAudience(audience), subject);
       setResult(check ? check(matches) : { matches, text: matches ? 'This account matches the audience.' : 'Audience rules do not match.' });
-    } catch (error) { setResult({ matches: false, text: error.message }); }
+    } catch (error) { if (id === attempt.current) setResult({ matches: false, title: 'Check the test inputs', text: error.message }); }
   }
   return <Modal open onClose={onClose} title={title} size="medium" footer={<Button variant="filled" onClick={test}>Check match</Button>}>
     <div className="form-grid"><InputField label="Username" value={context.username} disabled={!context.signedIn} onChange={e => update('username', e.target.value)} />
       <VersionPicker versions={catalog.versions} value={context.versionName} onChange={value => update('versionName', value)} />
       <InputField label="Android API" type="number" min={1} max={100} value={context.androidApi} onChange={e => update('androidApi', Number(e.target.value))} />
     </div><div className="test-sign-in"><Switch label="Signed in" checked={context.signedIn} onChange={e => update('signedIn', e.target.checked)} /></div>
-    {result && <div role="status" className="test-result"><Notice variant={result.matches ? 'success' : 'warning'} title={result.matches ? 'Matches' : 'Does not match'}>{result.text}</Notice></div>}
+    {result && <div role="status" className="test-result"><Notice variant={result.matches ? 'success' : 'warning'} title={result.title ?? (result.matches ? 'Matches' : 'Does not match')}>{result.text}</Notice></div>}
   </Modal>;
 }
 

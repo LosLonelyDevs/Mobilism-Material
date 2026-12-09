@@ -6,11 +6,15 @@ App controls manage notices, required updates, and API thresholds through the ex
 
 Open **Gates** from the top bar or Overview. The owner has access. Admins can grant or revoke **Gates** under **Users**.
 
-Choose **Add gate**, enter a name and description, then choose an audience and rollout. Saving a new gate creates a disabled card. Enable it on the card when ready. Editing a saved gate preserves its switch and permanent ID.
+Choose **Add gate** and enter a name. The first save generates its permanent ID. For example, `SnowBackground Feature` becomes `snow_background_feature`. Choose another name if that ID already exists. Later edits can change the display name. SnowBackground keeps its existing `f1` ID.
 
-For a private test, select **Selected audience**, add a username condition and use 100% rollout. Combine username, sign-in, app version, build and Android API conditions using the same ALL/ANY groups as notices. **Test audience** checks these conditions. Disabled gates and requests outside the audience resolve to false. Within the audience, username overrides take priority over the percentage. Percentage rollouts assign signed-in users consistently per gate. Guests participate at 100%.
+1. Add audience rules in the order you want them checked. For a private test, choose **Selected audience**, add a username condition, and set **Return** to **True**. Put exceptions above broader rules. An **Everyone** rule matches every remaining request.
+2. Choose **True**, **False**, or **True for a percentage** for each rule. The first matching audience decides the result, including a false result. The final **Else** always returns false.
+3. Use **Test rules as enabled** to check a draft against an account or a guest. Save the gate, then enable it from its card when ready. New gates start disabled.
 
-To use a dashboard-created gate in Android, copy its ID into `services/daily-usage/lib/feature-catalog.json` with a code name and a required boolean fallback. The Android build generates the typed `FeatureGate` entry used by `remoteControl.featureGates`. Dashboard names and descriptions can change independently. Installed builds ignore IDs they do not recognize.
+A percentage selects a stable group of signed-in accounts. The service hashes the permanent gate ID with the normalized username hash. An account keeps its bucket across requests, renames and rule moves. Increasing a percentage includes more buckets. Guests receive false from a percentage rule and can receive true from an explicit **True** rule.
+
+To use a dashboard-created gate in Android, register its permanent ID in `services/daily-usage/lib/feature-catalog.json` with a code name and a false fallback. Read it with `remoteControl.featureGates.value["snow_background_feature"]` or use the generated `FeatureGate` entry. Installed builds ignore IDs they do not recognize.
 
 Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration. Gate checks run at most once per 24 hours per account for the same app and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
 

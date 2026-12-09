@@ -16,9 +16,9 @@ abstract class GenerateFeatureGates : DefaultTask() {
             val gate = definition as? Map<*, *>
             val name = gate?.get("name")
             val fallback = gate?.get("fallback")
-            require(id is String && id.matches(Regex("f[1-9][0-9]{0,8}")) && name is String &&
-                name.matches(Regex("[A-Z][a-zA-Z0-9]{0,47}")) && fallback is Boolean) {
-                "Every feature gate needs a stable ID, a name and a boolean fallback."
+            require(id is String && id.matches(Regex("[a-z0-9_]{1,120}")) && name is String &&
+                name.matches(Regex("[A-Z][a-zA-Z0-9]{0,47}")) && fallback == false) {
+                "Every feature gate needs a stable ID, a name and a false fallback."
             }
             "$name(\"$id\", $fallback)"
         }

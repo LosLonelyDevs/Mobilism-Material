@@ -6,10 +6,12 @@ data class GateRequest(val usernameHash: String?)
 
 class FeatureGateValues private constructor(private val values: Map<FeatureGate, Boolean>) {
     operator fun get(gate: FeatureGate): Boolean = values[gate] ?: gate.fallback
+    operator fun get(wireKey: String): Boolean = gatesByKey[wireKey]?.let { get(it) } ?: false
 
     fun toJson() = JSONObject(values.mapKeys { it.key.wireKey })
 
     companion object {
+        private val gatesByKey = FeatureGate.values().associateBy { it.wireKey }
         val Defaults = FeatureGateValues(emptyMap())
 
         fun parse(json: JSONObject?): FeatureGateValues? {

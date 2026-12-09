@@ -16,6 +16,7 @@ import { sessionUser } from '../lib/access.js';
 import { userStore, publicUser } from '../lib/user-store.js';
 import { createHandler as usersHandler } from '../api/users.js';
 import { createHandler as accountHandler } from '../api/account.js';
+import { maxGateBodyBytes } from '../public/gate-rules.js';
 
 const env = { ADMIN_USERNAME: 'preview', ADMIN_PASSWORD: randomBytes(32).toString('base64url'),
   ADMIN_TOTP_SECRET: encodeBase32(randomBytes(20)), ADMIN_SESSION_SECRET: randomBytes(48).toString('base64url') };
@@ -85,7 +86,8 @@ http.createServer(async (req, res) => {
       '/api/users': users, '/api/account': account }[path];
     if (handler) {
       const chunks = []; let length = 0;
-      for await (const chunk of req) { length += chunk.length; if (length > 65536) { res.writeHead(413); res.end(); return; } chunks.push(chunk); }
+      const maxBytes = path === '/api/control-config' && new URL(req.url, 'http://localhost').searchParams.get('view') === 'gates' ? maxGateBodyBytes : 65536;
+      for await (const chunk of req) { length += chunk.length; if (length > maxBytes) { res.writeHead(413); res.end(); return; } chunks.push(chunk); }
       req.body = Buffer.concat(chunks);
       await handler(req, res);
       return;

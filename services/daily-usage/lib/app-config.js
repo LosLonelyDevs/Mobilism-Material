@@ -2,7 +2,9 @@ import { defaultConfig, validateConfig } from '../public/config-schema.js';
 import { createHash } from 'node:crypto';
 import { expirePublicConfig } from './public-cache.js';
 
-export const usernameHash = normalized => createHash('sha256').update(`mobilism-notice-user-v1\0${normalized}`).digest('hex');
+import { usernameHashInput } from '../public/audience.js';
+
+export const usernameHash = normalized => createHash('sha256').update(usernameHashInput(normalized)).digest('hex');
 
 export function hashedAudience(rule) {
   if (rule.field === 'username') return { ...rule, field: 'usernameHash', values: rule.values.map(usernameHash) };

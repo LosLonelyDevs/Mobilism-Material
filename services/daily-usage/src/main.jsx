@@ -9,7 +9,7 @@ import Users from './users';
 import Account from './account';
 import VersionShare from './version-share';
 import { canAccess, navigation, PAGES } from '../public/access';
-import { percentage } from '../public/metrics';
+import { groupUsage, percentage, releaseAdoption } from '../public/metrics';
 import { mountUsage } from './usage';
 import usageMarkup from './usage.html?raw';
 import calendarMarkup from './report-calendar.html?raw';
@@ -78,6 +78,14 @@ function useOverviewSnapshot(url) {
   return result?.url === url ? result : null;
 }
 
+function DestinationHeader({ icon, title, subtitle }) {
+  return <div className="destination-top">
+    <span className={`destination-icon${icon === 'controls' ? ' violet' : ''}`}><Icon name={icon} size={26} /></span>
+    <div className="destination-heading"><Heading level={2}>{title}</Heading><Text>{subtitle}</Text></div>
+    <Icon name="arrow" />
+  </div>;
+}
+
 function Overview({ user }) {
   const [day] = useState(today);
   const usageAllowed = canAccess(user, 'app-usage'), controlsAllowed = canAccess(user, 'app-controls');
@@ -85,42 +93,55 @@ function Overview({ user }) {
   const settings = useOverviewSnapshot(controlsAllowed ? '/api/control-config' : null);
   const cacheAllowed = canAccess(user, 'following-cache');
   const cache = useOverviewSnapshot(cacheAllowed ? `/api/following-cache?view=overview&from=${day}&to=${day}` : null);
+  const gatesAllowed = canAccess(user, 'gates');
+  const gates = useOverviewSnapshot(gatesAllowed ? '/api/control-config?view=gates&summary=1' : null);
   const lookups = cache?.data?.lookups;
   const measured = lookups && BigInt(lookups.hits) + BigInt(lookups.measuredMisses);
   const showUsage = usageAllowed && stats?.error?.status !== 403;
   const showControls = controlsAllowed && settings?.error?.status !== 403;
   const usage = stats?.data, config = settings?.data;
+  const versions = usage ? groupUsage(usage.breakdown, 'versions') : [];
+  const adoption = releaseAdoption(versions, usage?.latestStable);
+  const versionTotal = versions.reduce((total, version) => total + version.devices, 0n);
   const count = usage?.daily.reduce((total, day) => total + BigInt(day.devices), 0n);
   const active = config?.notices.filter(n => n.enabled && (!n.startsAt || Date.parse(n.startsAt) <= Date.now()) && (!n.endsAt || Date.parse(n.endsAt) > Date.now())).length;
   return <div className="page overview-page"><header className="page-heading"><div><span className="eyebrow">ADMIN</span><Heading level={1}>Overview</Heading></div><span className="muted overview-date">{day} · UTC</span></header>
     <div className="overview-grid">
       {showUsage && <a href="/app-usage" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
-        <div className="destination-top"><span className="destination-icon"><Icon name="chart" size={26} /></span><Icon name="arrow" /></div>
-        <Heading level={2}>Usage</Heading><Text>Activity, versions, and devices.</Text>
+        <DestinationHeader icon="chart" title="Usage" subtitle="Activity, versions, and devices." />
         {stats?.error ? <Notice variant="danger">{stats.error.message}</Notice> : <>
-          <div className="destination-metrics"><div><span className="metric-value">{count === undefined ? <Skeleton width={90} height={38} /> : new Intl.NumberFormat().format(count)}</span><span className="muted">Active today</span></div><div><span className="metric-value">{usage ? new Set(usage.breakdown.map(r => r.appVersion)).size : '…'}</span><span className="muted">App versions</span></div></div>
-          {usage && <VersionShare rows={usage.breakdown} />}
+          <div className="destination-metrics">
+            <div><span className="metric-value">{count === undefined ? <Skeleton width={90} height={38} /> : count.toLocaleString()}</span><span className="muted">Active today</span></div>
+            <div><span className="metric-value">{usage ? versions.length : '…'}</span><span className="muted">App versions</span></div>
+            <div><span className="metric-value">{!usage ? '…' : adoption && versionTotal > 0n ? `${percentage(adoption.latest, versionTotal)}%` : 'N/A'}</span>
+              <span className="muted">On today’s stable release</span>
+              {adoption && <small className="muted">{adoption.latest.toLocaleString()} on v{usage.latestStable}</small>}</div>
+          </div>
+          {usage && <VersionShare versions={versions} total={versionTotal} />}
         </>}
         <span className="destination-action">View usage <Icon name="arrow" size={17} /></span>
       </Card></a>}
       {cacheAllowed && cache?.error?.status !== 403 && <a href="/following-cache" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
-        <div className="destination-top"><span className="destination-icon"><Icon name="cache" size={26} /></span><Icon name="arrow" /></div>
-        <Heading level={2}>Cache</Heading><Text>Cache hit rates, most followed apps, and pull-to-refresh.</Text>
+        <DestinationHeader icon="cache" title="Cache" subtitle="Cache hit rates, most followed apps, and pull-to-refresh." />
         {cache?.error ? <Notice variant="danger">{cache.error.message}</Notice> : cache?.data?.available === false ? null :
           <div className="destination-metrics"><div><span className="metric-value">{lookups ? BigInt(lookups.hits).toLocaleString() : <Skeleton width={70} height={38} />}</span><span className="muted">Hits today</span></div>
             <div><span className="metric-value">{!lookups ? '…' : measured ? percentage(lookups.hits, measured) + '%' : '—'}</span><span className="muted">Hit rate</span></div></div>}
         <span className="destination-action">View cache <Icon name="arrow" size={17} /></span>
       </Card></a>}
       {showControls && <a href="/app-controls" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
-        <div className="destination-top"><span className="destination-icon violet"><Icon name="controls" size={26} /></span><Icon name="arrow" /></div>
-        <Heading level={2}>Controls</Heading><Text>Notices, updates, and API limits.</Text>
+        <DestinationHeader icon="controls" title="Controls" subtitle="Notices, updates, and API limits." />
         {settings?.error ? <Notice variant="danger">{settings.error.message}</Notice> :
           <div className="destination-metrics"><div><span className="metric-value">{active ?? <Skeleton width={60} height={38} />}</span><span className="muted">Live notices</span></div><div><span className="metric-value">{config ? Object.keys(config.limits).length : '…'}</span><span className="muted">API overrides</span></div></div>}
         <span className="destination-action">Manage controls <Icon name="arrow" size={17} /></span>
       </Card></a>}
-      {canAccess(user, 'gates') && <a href="/gates" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
-        <div className="destination-top"><span className="destination-icon"><Icon name="gates" size={26} /></span><Icon name="arrow" /></div>
-        <Heading level={2}>Gates</Heading><Text>Feature rollouts and username overrides.</Text>
+      {gatesAllowed && gates?.error?.status !== 403 && <a href="/gates" className="destination-card"><Card style={{ borderRadius: 24, height: '100%' }}>
+        <DestinationHeader icon="gates" title="Gates" subtitle="Audience rules and feature rollouts." />
+        {gates?.error ? <Notice variant="danger">{gates.error.message}</Notice> :
+          <div className="destination-metrics">
+            <div><span className="metric-value">{gates?.data?.enabled ?? '…'}</span><span className="muted">Enabled gates</span></div>
+            <div><span className="metric-value">{gates?.data?.rules ?? '…'}</span><span className="muted">Audience rules</span></div>
+            <div><span className="metric-value">{gates?.data?.gradual ?? '…'}</span><span className="muted">Percentage rollouts</span></div>
+          </div>}
         <span className="destination-action">Manage gates <Icon name="arrow" size={17} /></span>
       </Card></a>}
     </div>

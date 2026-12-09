@@ -2,12 +2,13 @@ import { neon } from '@neondatabase/serverless';
 import { capacitySql, catalogByteLimit, catalogCutoffSql, categoryTopByteLimit, chartLifetimeSql, retainedCatalogSql } from './follow-lookup.js';
 
 let sql;
-export function query(text, parameters = []) {
+export function query(text, parameters = [], { serializable = false } = {}) {
   if (!sql) {
     if (!process.env.DATABASE_URL) throw new Error('Database not configured');
     sql = neon(process.env.DATABASE_URL);
   }
-  return sql.query(text, parameters);
+  const statement = sql.query(text, parameters);
+  return serializable ? sql.transaction([statement], { isolationLevel: 'Serializable' }).then(([rows]) => rows) : statement;
 }
 
 export async function recordReport(query, report) {

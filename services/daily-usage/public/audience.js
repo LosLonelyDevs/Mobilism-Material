@@ -5,6 +5,7 @@ export const ruleFields = [
 export const listOperators = [['in', 'is one of'], ['notIn', 'is not one of']];
 export const numberOperators = [['eq', 'equals'], ['lt', 'is below'], ['lte', 'is at most'], ['gt', 'is above'], ['gte', 'is at least']];
 export const normalizeUsername = value => value.normalize('NFKC').trim().toLowerCase();
+export const usernameHashInput = normalized => `mobilism-notice-user-v1\0${normalized}`;
 export function normalizeVersion(value) {
   const version = value.trim().replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(version) || version.split('.').some(part => Number(part) > 2147483647))
@@ -18,11 +19,11 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-export function validateAudience(audience) {
+export function validateAudience(audience, { maxDepth = 3, maxNodes = 24 } = {}) {
   let count = 0;
   function visit(item, depth) {
-    const fail = () => { throw new Error('Invalid audience. Use nonempty ALL/ANY groups, up to 3 levels and 24 rules.'); };
-    if (!item || typeof item !== 'object' || Array.isArray(item) || ++count > 24 || depth > 3) fail();
+    const fail = () => { throw new Error(`Invalid audience. Use nonempty ALL/ANY groups, up to ${maxDepth} levels and ${maxNodes} rules.`); };
+    if (!item || typeof item !== 'object' || Array.isArray(item) || ++count > maxNodes || depth > maxDepth) fail();
     const keys = allowed => { if (Object.keys(item).some(key => !allowed.includes(key)) || allowed.some(key => !Object.hasOwn(item, key))) fail(); };
     if (item.type === 'everyone' && depth === 0) { keys(['type']); return { type: 'everyone' }; }
     if (item.type === 'all' || item.type === 'any') {
