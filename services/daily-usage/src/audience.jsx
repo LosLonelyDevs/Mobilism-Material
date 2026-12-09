@@ -42,7 +42,9 @@ function Rule({ rule, onChange, onRemove, usernames, catalog }) {
 function Group({ group, depth = 0, maxDepth, onChange, onRemove, usernames, room, catalog }) {
   function change(index, value) { onChange({ ...group, conditions: group.conditions.map((old, i) => i === index ? value : old) }); }
   return <section className={`rule-group depth-${depth}`}>
-    <div className="rule-group-heading"><div className="group-mode"><SelectField label={depth ? 'Nested group' : 'Match rules'} help="ALL requires every condition. ANY requires at least one. Nested groups combine both." value={group.type} options={[['all', 'ALL · AND'], ['any', 'ANY · OR']]} onChange={type => onChange({ ...group, type })} /></div>{onRemove && <Action icon="close" label="Remove group" onClick={onRemove} />}</div>
+    <div className="rule-group-heading"><div className="group-mode"><SelectField aria-label={depth ? 'Nested group' : 'Match rules'}
+      value={group.type} options={[['all', 'AND'], ['any', 'OR']]} onChange={type => onChange({ ...group, type })} /></div>
+      {onRemove && <Action icon="close" label="Remove group" onClick={onRemove} />}</div>
     <div className="rule-list">{group.conditions.map((child, index) => <div key={index}>{index > 0 && <span className="rule-join">{group.type === 'all' ? 'AND' : 'OR'}</span>}{child.type === 'rule' ?
       <Rule rule={child} onChange={value => change(index, value)} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) })} usernames={usernames} catalog={catalog} /> :
       <Group group={child} depth={depth + 1} maxDepth={maxDepth} onChange={value => change(index, value)} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, i) => i !== index) })} usernames={usernames} room={room} catalog={catalog} />}</div>)}</div>

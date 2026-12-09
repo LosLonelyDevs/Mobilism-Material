@@ -93,9 +93,30 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .control-workspace { padding: 0; margin: 0; min-width: 0; border: 0; }
 .gate-branch { display: grid; gap: 16px; margin: 16px 0; padding: clamp(12px, 3vw, 22px); border: 1px solid var(--border); border-radius: 16px; min-width: 0; }
 .gate-branch .audience-section { margin: 0; padding: 0; border: 0; }
-.gate-branch h3, .gate-rule-summary { margin: 0; }
-.gate-rule-summary { padding-inline-start: 20px; overflow-wrap: anywhere; }
-.gate-rule-summary:empty { display: none; }
+.gate-branch h3 { margin: 0; }
+.gate-branch-header { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(4.25rem, 6rem) auto; gap: 8px; align-items: center; }
+.gate-branch-header > :last-child { align-self: start; }
+.gate-drag-handle { touch-action: none; }
+.gate-drag-handle svg { stroke-width: 3; }
+.gate-branch[data-dragging] { position: relative; z-index: 2; border-color: var(--primary); background: var(--surface-alt); box-shadow: var(--elevation-2); }
+@media (prefers-reduced-motion: reduce) { .gate-branch { transition: none !important; } }
+.gate-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); align-items: start; gap: 16px; }
+.gate-cards > * { min-width: 0; }
+.gate-cards .notice-preview-heading h2 { margin: 0 !important; }
+.gate-meta { display: flex; flex-wrap: wrap; column-gap: 12px; align-items: center; color: var(--text-muted); font-size: 13px; }
+.gate-meta .gate-id-text { min-height: 32px; }
+.gate-cards .notice-preview-details { border: 0; padding: 0; margin-top: 14px; }
+.gate-cards .notice-preview-actions { justify-content: flex-start; flex-wrap: wrap; gap: 20px; margin-top: 12px; }
+.gate-rule-summary { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; }
+.gate-rule-summary :is(th, td) { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+.gate-rule-summary thead th { text-align: start; color: var(--text-muted); font-size: 12px; font-weight: 500; background: var(--surface); }
+.gate-rule-summary thead th:last-child { width: 6.75rem; text-align: end; }
+.gate-rule-summary tbody th { text-align: start; color: var(--text-primary); font-weight: 500; overflow-wrap: anywhere; }
+.gate-when { display: inline-block; min-width: 3.25rem; color: var(--text-muted); font-weight: 400; }
+.gate-rule-summary td { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.pass-meter { display: inline-flex; vertical-align: middle; width: 2rem; height: 4px; margin-inline-end: 7px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.pass-meter i { background: var(--primary); }
+.gate-default-row :is(th, td) { color: var(--text-muted); }
 .gates-page, .audience-section, body:has(.gates-page) :is([role="dialog"], [role="listbox"]) {
   --editor-control-height: 48px; --editor-input-padding-y: 8px;
 }
@@ -150,7 +171,7 @@ body:has(.gates-page) :is([role="dialog"], [role="listbox"]) button { min-height
 .rule-group { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
 .rule-group .rule-group { background: var(--surface-alt); margin-top: 0; }
 .rule-group-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
-.group-mode { width: min(100%, 210px); }
+.group-mode { width: min(100%, 6rem); }
 .rule-list { display: grid; gap: 12px; margin-bottom: 16px; }
 .rule-row { --rule-label-height: var(--editor-control-height); --rule-field-gap: 7px; display: flex; align-items: flex-start; gap: 10px; }
 .rule-row .field-label { min-height: var(--rule-label-height); }
@@ -202,11 +223,19 @@ body:has(.gates-page) :is([role="dialog"], [role="listbox"]) button { min-height
   .limits-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .header-inner { flex-wrap: wrap; padding: 16px 16px 8px; gap: 14px; }
+  .gate-rule-summary thead th:last-child { width: 4.5rem; }
+  .gate-rule-summary :is(th, td) { padding-inline: 6px; }
+  .gate-when { display: block; font-size: 12px; margin-bottom: 2px; }
+  .pass-meter { width: 1rem; margin-inline-end: 4px; }
+  .gate-branch { padding: 12px 8px; }
+  .gate-branch-header { gap: 4px; grid-template-columns: auto minmax(0, 1fr) 4.25rem auto; }
+  .gate-branch .rule-group .rule-group { padding-inline: 6px; }
+  .header-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 8px 12px; gap: 6px; }
   .brand-name { display: inline; }
-  .header-inner nav { width: 100%; order: 3; justify-content: space-between; gap: 4px; margin-left: 0; }
-  .header-inner .nav-link { flex: 1; justify-content: center; font-size: 12px !important; padding: 12px 6px; gap: 6px; white-space: nowrap; }
-  .header-inner nav:not(:empty) + .account-actions { margin-left: auto; }
+  .header-inner nav { grid-column: 1 / -1; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0; }
+  .header-inner .nav-link { justify-content: center; font-size: 12px !important; padding: 6px; white-space: nowrap; }
+  .header-inner nav .nav-link { flex-direction: column; gap: 3px; padding-inline: 1px; font-size: 11px !important; }
+  .account-actions { grid-column: 2; grid-row: 1; gap: 6px; }
   .main-content { padding: 28px 16px 48px; }
   .page-heading { margin-bottom: 24px; align-items: flex-end; }
   .overview-date { display: none; }
@@ -231,6 +260,7 @@ body:has(.gates-page) :is([role="dialog"], [role="listbox"]) button { min-height
   .form-grid { grid-template-columns: 1fr; gap: 18px; }
   .rule-group { padding: 14px 12px; }
   .rule-row { gap: 3px; }
+  .gate-branch .rule-row { --rule-label-height: 24px; }
   .rule-fields, .depth-1 .rule-fields, .depth-2 .rule-fields { grid-template-columns: 1fr; gap: 14px; }
   .rule-values { grid-column: auto; }
   .rule-group .rule-group { padding: 12px 10px; }
@@ -239,6 +269,7 @@ body:has(.gates-page) :is([role="dialog"], [role="listbox"]) button { min-height
   .controls-topbar { gap: 8px; }
   .login-fields { padding: 8px 0; }
 }
+@media (max-width: 360px) { .brand-name { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

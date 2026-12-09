@@ -8,11 +8,11 @@ Open **Gates** from the top bar or Overview. The owner has access. Admins can gr
 
 Choose **Add gate** and enter a name. The first save generates its permanent ID. For example, `SnowBackground Feature` becomes `snow_background_feature`. Choose another name if that ID already exists. Later edits can change the display name. SnowBackground keeps its existing `f1` ID.
 
-1. Add audience rules in the order you want them checked. For a private test, choose **Selected audience**, add a username condition, and set **Return** to **True**. Put exceptions above broader rules. An **Everyone** rule matches every remaining request.
-2. Choose **True**, **False**, or **True for a percentage** for each rule. The first matching audience decides the result, including a false result. The final **Else** always returns false.
+1. For a private test, choose **Selected audience**, add a username condition, and set **% pass** to **100**. Drag exceptions above broader rules. An **Everyone** rule matches every remaining request.
+2. Set **% pass** from 0 to 100 on each card. The first matching audience decides the result. At 0 the rule returns false. At 100 it returns true. If no audience matches, the final **Else** returns false.
 3. Use **Test rules as enabled** to check a draft against an account or a guest. Save the gate, then enable it from its card when ready. New gates start disabled.
 
-A percentage selects a stable group of signed-in accounts. The service hashes the permanent gate ID with the normalized username hash. An account keeps its bucket across requests, renames and rule moves. Increasing a percentage includes more buckets. Guests receive false from a percentage rule and can receive true from an explicit **True** rule.
+From 1% to 99%, the service hashes the permanent gate ID with the normalized username hash. An account keeps its bucket across requests, renames and rule moves. Increasing the percentage includes more buckets. Guests pass only when their first matching rule is set to 100%.
 
 To use a dashboard-created gate in Android, register its permanent ID in `services/daily-usage/lib/feature-catalog.json` with a code name and a false fallback. Read it with `remoteControl.featureGates.value["snow_background_feature"]` or use the generated `FeatureGate` entry. Installed builds ignore IDs they do not recognize.
 

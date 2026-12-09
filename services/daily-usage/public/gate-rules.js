@@ -11,7 +11,7 @@ export function validateGateRules(rules) {
   return rules.map(rule => {
     if (!rule || Object.keys(rule).some(key => !['audience', 'rollout'].includes(key)) ||
         !Number.isInteger(rule.rollout) || rule.rollout < 0 || rule.rollout > 100)
-      throw new Error('Choose true, false, or a whole percentage from 1 to 99.');
+      throw new Error('Enter a whole percentage from 0 to 100.');
     return { audience: validateAudience(rule.audience, gateAudienceLimits), rollout: rule.rollout };
   });
 }

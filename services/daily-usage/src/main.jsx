@@ -174,7 +174,7 @@ function App() {
   if (!auth.authenticated) return <Login initialStage={auth.stage} initialError={error} retryAfter={auth.retryAfter} onSignedIn={result => { setError(''); setAuth(result); }} />;
   const allowedRoutes = navigation(auth), allowed = route && canAccess(auth, route.id);
   return <><a className="skip-link" href="#main-content">Skip to content</a><header className="app-header"><div className="header-inner">
-    <Link href={allowedRoutes[0].href} style={{ textDecoration: 'none' }}><HStack gap={10}><span className="brand-mark" aria-hidden="true">m</span><span className="brand-name">Mobilism <strong>Material</strong></span></HStack></Link>
+    <Link href={allowedRoutes[0].href} aria-label="Mobilism Material" style={{ textDecoration: 'none' }}><HStack gap={10}><span className="brand-mark" aria-hidden="true">m</span><span className="brand-name">Mobilism <strong>Material</strong></span></HStack></Link>
     <nav aria-label="Dashboard navigation">{allowedRoutes.filter(item => item.id !== 'account').map(item => <Link key={item.href} href={item.href} aria-current={path === item.href ? 'page' : undefined} className="nav-link"><Icon name={item.icon} size={18} /><span>{item.label}</span></Link>)}</nav>
     <div className="account-actions"><Link href="/account" aria-current={path === '/account' ? 'page' : undefined} className="nav-link">My Account</Link>
       <Button onClick={signOut} size="sm" className="sign-out">Sign out</Button></div>

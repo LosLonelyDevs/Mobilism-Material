@@ -39,6 +39,7 @@ const paths = {
   account: 'M20 21v-2a7 7 0 0 0-14 0v2M13 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   refresh: 'M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-2l2 7M4 12l2 7a7 7 0 0 0 12-2',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   up: 'm6 14 6-6 6 6', down: 'm6 10 6 6 6-6',
   check: 'm5 12 4 4L19 6', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z',
 };
@@ -50,7 +51,7 @@ export function Help({ children, label = 'Help' }) {
 }
 export function SelectField({ label, help, options, ...props }) {
   const id = useId();
-  return <div className="field"><div className="field-label"><span id={id}>{label}</span>{help && <Help label={`About ${label}`}>{help}</Help>}</div><Select labelledBy={id} options={options.map(item => Array.isArray(item) ? { value: item[0], label: item[1] } : item)} {...props} /></div>;
+  return <div className="field">{label && <div className="field-label"><span id={id}>{label}</span>{help && <Help label={`About ${label}`}>{help}</Help>}</div>}<Select labelledBy={label ? id : undefined} options={options.map(item => Array.isArray(item) ? { value: item[0], label: item[1] } : item)} {...props} /></div>;
 }
 export function InputField({ label, help, ...props }) {
   return <div className="field with-help">{help && <div className="input-help"><Help label={`About ${label}`}>{help}</Help></div>}<TextInput label={label} fullWidth {...props} /></div>;
