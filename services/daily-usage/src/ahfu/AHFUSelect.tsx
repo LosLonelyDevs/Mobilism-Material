@@ -52,7 +52,7 @@ const S: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 6,
     width: '100%',
-    minHeight: 36,
+    minHeight: 'var(--editor-control-height, 36px)',
     padding: '5px 10px',
     fontSize: 13,
     fontFamily: 'inherit',

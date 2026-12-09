@@ -96,6 +96,14 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .gate-branch h3, .gate-rule-summary { margin: 0; }
 .gate-rule-summary { padding-inline-start: 20px; overflow-wrap: anywhere; }
 .gate-rule-summary:empty { display: none; }
+.gates-page, .audience-section, body:has(.gates-page) :is([role="dialog"], [role="listbox"]) {
+  --editor-control-height: 48px; --editor-input-padding-y: 8px;
+}
+:is(.gates-page, .audience-section) button.ahfu-touch-target,
+body:has(.gates-page) :is([role="dialog"], [role="listbox"]) button { min-height: var(--editor-control-height); }
+.gate-id-copy { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: 8px; min-width: 0; max-width: 100%; }
+.gate-id-text { appearance: none; padding: 4px 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-family: var(--mono); text-align: start; overflow-wrap: anywhere; min-height: var(--editor-control-height); min-width: 0; cursor: pointer; user-select: all; }
+.gate-id-text:hover, .gate-id-text:focus-visible { text-decoration: underline; }
 .gate-else { border-top: 1px solid var(--border); padding-top: 16px; }
 .control-feedback { display: grid; gap: 12px; }
 .control-feedback:not(:empty) { margin-bottom: 20px; }
@@ -141,11 +149,13 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .section-label h3 { margin: 0; font-size: 16px; font-weight: 650; }
 .rule-group { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
 .rule-group .rule-group { background: var(--surface-alt); margin-top: 0; }
-.rule-group-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+.rule-group-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
 .group-mode { width: min(100%, 210px); }
 .rule-list { display: grid; gap: 12px; margin-bottom: 16px; }
-.rule-row { display: flex; align-items: flex-start; gap: 10px; }
-.rule-row > span { margin-top: 30px; }
+.rule-row { --rule-label-height: var(--editor-control-height); --rule-field-gap: 7px; display: flex; align-items: flex-start; gap: 10px; }
+.rule-row .field-label { min-height: var(--rule-label-height); }
+.rule-row :is(.field, .rule-values) { gap: var(--rule-field-gap); align-content: start; }
+.rule-row > span { margin-top: calc(var(--rule-label-height) + var(--rule-field-gap)); }
 .rule-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(140px, .8fr) minmax(125px, .8fr) minmax(200px, 1.4fr); gap: 14px; }
 .rule-values { display: grid; gap: 7px; }
 .rule-values > div:nth-child(2) > label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

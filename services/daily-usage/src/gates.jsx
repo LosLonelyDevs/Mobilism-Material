@@ -13,6 +13,25 @@ const newRule = () => ({ audience: { type: 'everyone' }, rollout: 100 });
 const newGate = () => ({ name: '', description: '', rules: [newRule()] });
 const outcome = rollout => rollout === 0 ? 'False' : rollout === 100 ? 'True' : `True for ${rollout}%`;
 
+function CopyGateId({ value }) {
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    if (!message) return;
+    const timeout = setTimeout(() => setMessage(''), 3000);
+    return () => clearTimeout(timeout);
+  }, [message]);
+
+  async function copy() {
+    try { await navigator.clipboard.writeText(value); setMessage('Copied'); }
+    catch { setMessage('Select the ID and copy it manually.'); }
+  }
+  if (!value) return <span className="muted">Enter a name to generate the ID.</span>;
+  return <span className="gate-id-copy">
+    <button type="button" className="gate-id-text" onClick={copy} title="Copy gate ID" aria-label={`Copy gate ID ${value}`}>{value}</button>
+    <span role="status" className="muted">{message}</span>
+  </span>;
+}
+
 function wireRules(rules) {
   return rules.map(({ audience, rollout }) => {
     if (typeof rollout === 'string' && (!/^\d+$/.test(rollout) || +rollout < 1 || +rollout > 99))
@@ -91,14 +110,16 @@ export default function Gates() {
     set('rules', rules);
   }
   const names = collectUsernames((gates || []).flatMap(gate => gate.rules));
-  return <div className="page"><header className="page-heading" tabIndex={-1} ref={heading}><Heading level={1}>Gates</Heading>
+  const draftId = draft && (draft.key ?? gateIdFromName(draft.name));
+  return <div className="page gates-page"><header className="page-heading" tabIndex={-1} ref={heading}><Heading level={1}>Gates</Heading>
     {!draft && <Button variant="filled" disabled={!gates || busy || gates.length >= 64} onClick={() => edit(newGate())}><Icon name="plus" size={17} /> Add gate</Button>}</header>
     {error && <div role="alert"><Notice variant="danger">{error}</Notice></div>}
     {draft ? <RuleEditor type="gate" editing={!!draft.key} dirty={dirty && draft.name.trim()} busy={busy}
       onClose={close} onSave={saveDraft} testLabel="Test rules as enabled" onTest={() => setTest(draft)}>
       <Card style={{ borderRadius: 20 }}><fieldset className="control-workspace" disabled={busy}>
         <div className="form-grid"><InputField label="Name" maxLength={120} value={draft.name} onChange={e => set('name', e.target.value)} />
-          <InputField label="Permanent gate ID" value={draft.key ?? gateIdFromName(draft.name)} readOnly />
+          <div className="field"><span className="field-label">Permanent gate ID</span>
+            <CopyGateId key={draftId} value={draftId} /></div>
           <div className="full-width"><TextArea label="Description" rows={2} maxLength={500} value={draft.description} onChange={e => set('description', e.target.value)} /></div>
         </div>
         {catalogError && <Notice variant="warning">{catalogError} <Button size="sm" onClick={loadCatalog}>Retry</Button></Notice>}
@@ -132,7 +153,7 @@ export default function Gates() {
         testLabel={`Test ${gate.name}`} onTest={() => setTest(gate)}>
         <ol className="gate-rule-summary">{gate.rules.map((rule, i) => <li key={i}>{audienceSummary(rule.audience, catalog.versions)} → {outcome(rule.rollout)}</li>)}</ol>
         <span>Else · Always false</span>
-        <HStack gap={8} style={{ flexWrap: 'wrap' }}><Chip size="small" label={`ID: ${gate.key}`} />
+        <HStack gap={8} style={{ flexWrap: 'wrap' }}><CopyGateId value={gate.key} />
           <Chip size="small" label={gate.fallback == null ? 'Awaiting app registration' : `App fallback: ${gate.fallback ? 'on' : 'off'}`} /></HStack>
       </RuleCard>)}</VStack>}
     {test && <GateTest gate={test} draft={!!draft} onClose={() => setTest(null)} catalog={catalog} />}
