@@ -2,8 +2,6 @@ package org.mobilism.material
 
 import android.app.Activity
 import android.app.Instrumentation
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
@@ -48,15 +46,7 @@ class TorBoxDownloadsTest {
     private val polled = CompletableDeferred<Unit>()
     @Volatile private var ready = false
     @Volatile private var catalogAvailable = true
-    private val context by lazy {
-        val base = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefix = java.util.UUID.randomUUID().toString()
-        object : ContextWrapper(base) {
-            override fun getApplicationContext(): Context = this
-            override fun getSharedPreferences(name: String, mode: Int) =
-                base.getSharedPreferences("$prefix-$name", mode)
-        }
-    }
+    private val context = DebridTestContext()
     private val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         assertEquals("api.torbox.app", request.url.host)
@@ -80,17 +70,7 @@ class TorBoxDownloadsTest {
             .body("""{"success":true,"data":$data}""".toResponseBody()).build()
     }.build()
 
-    @Before fun signInToForum() = runBlocking { signIn("ForumUser") }
-
-    private suspend fun signIn(user: String) {
-        val forumClient = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            check(request.url.encodedPath.endsWith("/auth/login"))
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
-                .body("""{"access_token":"fixture-token"}""".toResponseBody()).build()
-        }.build()
-        DefaultMobilismRepository(context, client = forumClient).signIn(user, "fixture")
-    }
+    @Before fun signInToForum() = runBlocking { context.signIn() }
 
     @Test fun verifiesKeyInSettingsAndOpensOnlyTheResolvedUrlFromTheReleaseRow() = runBlocking {
         val repo = DebridRepository(context, client)
@@ -202,7 +182,7 @@ class TorBoxDownloadsTest {
             repo.saveKey(provider, key)
             val resolution = async { runCatching { repo.resolve(source) }.exceptionOrNull() }
             withTimeout(10_000) { polled.await() }
-            signIn("SecondUser")
+            context.signIn("SecondUser")
             ready = true
             assertTrue(withTimeout(10_000) { resolution.await() } is DebridException)
             assertFalse(repo.permitsDownload("SecondUser", source))

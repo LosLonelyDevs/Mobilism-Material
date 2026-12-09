@@ -1,7 +1,6 @@
 package org.mobilism.material
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
 import okhttp3.OkHttpClient
@@ -9,18 +8,18 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mobilism.material.data.*
 
 @RunWith(AndroidJUnit4::class)
 class DebridRepositoryTest {
+    private val context = DebridTestContext()
+
+    @Before fun signInToForum() = runBlocking { context.signIn() }
+
     @Test fun automaticReloadsAreThrottledButManualRefreshAndExpiryStillWork() = runBlocking {
-        val base = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefix = "premium-traffic-${java.util.UUID.randomUUID()}"
-        val context = object : android.content.ContextWrapper(base) {
-            override fun getSharedPreferences(name: String, mode: Int) = base.getSharedPreferences("$prefix-$name", mode)
-        }
         var calls = 0
         var time = 1_000L
         val client = OkHttpClient.Builder().addInterceptor { chain ->
@@ -54,10 +53,6 @@ class DebridRepositoryTest {
     }
 
     @Test fun expiredMegaSessionRenewsAfterReloadAndDuringConcurrentDownloads() = runBlocking {
-        val base = InstrumentationRegistry.getInstrumentation().targetContext
-        val context = object : android.content.ContextWrapper(base) {
-            override fun getSharedPreferences(name: String, mode: Int) = base.getSharedPreferences("renewal-test-$name", mode)
-        }
         var signIns = 0
         var rejectedToken = "renewal-token-1"
         val client = OkHttpClient.Builder().addInterceptor { chain ->
@@ -102,7 +97,6 @@ class DebridRepositoryTest {
     }
 
     @Test fun bothProvidersRefreshWithoutContactingMobilismAndKeepStaleHostsInactive() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val requestedHosts = mutableListOf<String>()
         var failHostRefresh = false
         val client = OkHttpClient.Builder().addInterceptor { chain ->

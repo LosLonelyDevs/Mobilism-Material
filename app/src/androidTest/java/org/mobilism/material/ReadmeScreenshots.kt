@@ -163,7 +163,8 @@ class ReadmeScreenshots {
         compose.onNode(verticalList).performScrollToNode(hasText("2 Mobilism hosts"))
         compose.onNodeWithText("2 Mobilism hosts").assertIsDisplayed().performClick()
         compose.onNodeWithText("Supported Mobilism hosts").assertIsDisplayed()
-        compose.onNodeWithText("send.now").assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Send.now").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Send.now").assertIsDisplayed()
         capture("debrid-hosts", wholeWindow = true)
         compose.onNodeWithText("Rapidgator").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
