@@ -20,6 +20,24 @@ class AppLibraryTest {
         assertTrue(entries.single().downloaded)
     }
 
+    @Test fun downloadDateBelongsToTheReleaseAndSurvivesRetriesAndUndo() {
+        val old = release(1, "1.0")
+        val next = release(2, "2.0")
+        val followed = listOf(LibraryEntry(AppLibrary.compact(old), watched = true, savedAt = 100))
+        val marked = AppLibrary.downloaded(followed, old, true, downloadedAt = 200)
+        assertEquals(200L, marked.single().downloadedAt)
+        assertEquals(marked, AppLibrary.downloaded(marked, old, true, downloadedAt = 300))
+        val upgraded = AppLibrary.completedDownload(marked, next)
+        assertEquals(200L, upgraded.single { it.release.id == old.id }.downloadedAt)
+        assertTrue(upgraded.single { it.release.id == next.id }.downloadedAt!! > 200L)
+        assertEquals(upgraded, LibraryJson.decode(LibraryJson.encode(upgraded)))
+        val removed = AppLibrary.downloaded(marked, old, false)
+        assertNull(removed.single().downloadedAt)
+        assertEquals(marked, AppLibrary.downloaded(removed, old, true, downloadedAt = marked.single().downloadedAt))
+        val legacy = followed.single().copy(downloaded = true)
+        assertNull(LibraryJson.decode(LibraryJson.encode(listOf(legacy))).single().downloadedAt)
+    }
+
     @Test fun finishedDownloadAdvancesWatchAndKeepsHistoryAndNewerUpdate() {
         val old = release(1, "1.0")
         val saved = release(2, "2.0")

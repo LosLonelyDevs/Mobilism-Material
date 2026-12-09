@@ -16,6 +16,7 @@ data class LibraryEntry(
     val lastNotifiedVersion: String? = null,
     val checkError: String? = null,
     val acknowledged: Release? = null,
+    val downloadedAt: Long? = null,
 )
 
 /** Local release records. A watch follows one app; downloaded history keeps individual releases. */
@@ -40,10 +41,16 @@ object AppLibrary {
         return result.filter { it.watched || it.downloaded }
     }
 
-    fun downloaded(entries: List<LibraryEntry>, release: Release, enabled: Boolean, autoWatch: Boolean = false): List<LibraryEntry> {
+    fun downloaded(entries: List<LibraryEntry>, release: Release, enabled: Boolean, autoWatch: Boolean = false,
+        downloadedAt: Long? = System.currentTimeMillis()): List<LibraryEntry> {
         val result = entries.toMutableList()
         val index = result.indexOfFirst { it.release.id == release.id }
-        val entry = (result.getOrNull(index) ?: LibraryEntry(compact(release))).copy(downloaded = enabled)
+        val previous = result.getOrNull(index) ?: LibraryEntry(compact(release))
+        val entry = previous.copy(downloaded = enabled, downloadedAt = when {
+            !enabled -> null
+            previous.downloaded -> previous.downloadedAt
+            else -> downloadedAt
+        })
         if (index >= 0) result[index] = entry else if (enabled) result.add(0, entry)
         val saved = result.filter { it.watched || it.downloaded }
         // Opening an older release must not move an existing watch backwards.
@@ -74,7 +81,8 @@ object AppLibrary {
             ?.takeIf { ReleaseVersions.isNewer(it, release) }
         return saved.mapNotNull { entry ->
             when (entry.release.id) {
-                release.id -> previous.copy(release = compact(release), downloaded = true, latest = newer, update = newer)
+                release.id -> previous.copy(release = compact(release), downloaded = true, downloadedAt = entry.downloadedAt,
+                    latest = newer, update = newer)
                 previous.release.id -> entry.takeIf { it.downloaded }?.copy(watched = false, latest = null, update = null)
                 else -> entry
             }
@@ -85,7 +93,8 @@ object AppLibrary {
         val existing = entries.firstOrNull { it.release.id == entry.release.id }
         val otherWatch = entries.any { it.release.id != entry.release.id && it.watched && ReleaseVersions.sameApp(it.release, entry.release) }
         val restored = entry.copy(watched = existing?.watched == true || (entry.watched && !otherWatch),
-            downloaded = existing?.downloaded == true || entry.downloaded)
+            downloaded = existing?.downloaded == true || entry.downloaded,
+            downloadedAt = if (existing?.downloaded == true) existing.downloadedAt else entry.downloadedAt)
         return (listOf(restored) + entries.filterNot { it.release.id == entry.release.id }).filter { it.watched || it.downloaded }
     }
 }
@@ -98,6 +107,7 @@ object LibraryJson {
         entries.forEach { entry -> put(JSONObject().apply {
             put("release", releaseJson(entry.release)); put("watched", entry.watched); put("downloaded", entry.downloaded)
             put("savedAt", entry.savedAt); put("checkedAt", entry.checkedAt)
+            put("downloadedAt", entry.downloadedAt)
             put("update", entry.update?.let(::releaseJson))
             put("linkedPackage", entry.linkedPackage); put("latest", entry.latest?.let(::releaseJson))
             put("lastNotifiedVersion", entry.lastNotifiedVersion); put("checkError", entry.checkError)
@@ -113,6 +123,7 @@ object LibraryJson {
                 LibraryEntry(
                     release = release(item.getJSONObject("release")), watched = item.optBoolean("watched"),
                     downloaded = item.optBoolean("downloaded"), savedAt = item.getLong("savedAt"),
+                    downloadedAt = item.optLong("downloadedAt").takeIf { it > 0 },
                     checkedAt = if (item.has("checkedAt")) item.getLong("checkedAt") else null,
                     update = item.optJSONObject("update")?.let(::release),
                     linkedPackage = item.optString("linkedPackage").takeIf(String::isNotBlank),

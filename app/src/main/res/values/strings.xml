@@ -474,6 +474,12 @@
     <string name="library_installed">Installed</string>
     <string name="library_downloaded">Downloaded</string>
     <string name="library_filter">Find an installed app</string>
+    <string name="library_search_downloads">Find a downloaded app</string>
+    <string name="library_sort_downloads">Sort downloads</string>
+    <string name="library_newest_download">Download date (newest first)</string>
+    <string name="library_app_name">App name (A to Z)</string>
+    <string name="library_downloaded_on">Downloaded %1$s</string>
+    <string name="library_download_date_unknown">Download date unavailable</string>
     <string name="library_clear_filter">Clear app filter</string>
     <string name="library_filters">Installed app filters</string>
     <string name="library_filter_summary">%1$s, %2$s</string>

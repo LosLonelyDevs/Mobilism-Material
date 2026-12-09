@@ -29,6 +29,29 @@ import org.mobilism.material.ui.*
 class InstalledLibraryTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun downloadHistorySearchesNamesAndSortsKnownDatesBeforeLegacyEntries() {
+        val store = AppLibraryStore(compose.activity)
+        val base = Release(1, "Alpha v2.0", "", null, 1, 0, 0, section = ContentSection.Apps)
+        val entries = listOf(LibraryEntry(base, downloaded = true, downloadedAt = 86400000L),
+            LibraryEntry(base.copy(id = 2, title = "Zulu v1.0"), downloaded = true, downloadedAt = 172800000L),
+            LibraryEntry(base.copy(id = 3, title = "Bravo v3.0"), downloaded = true))
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            LibraryScreen(entries, InstalledState(), store, {}, {}, {}, {}, false, { InstalledReleaseCatalog() },
+                LibraryTab.Downloaded, {}) {}
+        } }
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("Zulu") < top("Alpha") && top("Alpha") < top("Bravo"))
+        compose.onNodeWithText("Download date unavailable").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sort downloads").performClick()
+        compose.onNodeWithText("App name (A to Z)").performClick()
+        assertTrue(top("Alpha") < top("Bravo") && top("Bravo") < top("Zulu"))
+        compose.onNode(hasSetTextAction()).performTextInput("ULu")
+        compose.onNodeWithText("Zulu").assertIsDisplayed()
+        compose.onNodeWithText("Alpha").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextReplacement("v1.0")
+        compose.onNodeWithText("No matching apps").assertIsDisplayed()
+    }
+
     @Test fun linkedAppsSkipSearchCachedMatchesOpenDirectlyAndTheFilterStaysVisible() {
         val store = AppLibraryStore(object : ContextWrapper(compose.activity) {
             override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("installed-fixture-$name", mode)

@@ -37,6 +37,8 @@ import org.mobilism.material.designsystem.AppIconButton
 import org.mobilism.material.designsystem.ExpressiveCard
 import org.mobilism.material.designsystem.LoadingState
 import org.mobilism.material.designsystem.LocalAppTheme
+import java.time.Instant
+import java.time.ZoneId
 
 private enum class AppType(val label: Int, val system: Boolean?) {
     User(R.string.library_user_apps, false),
@@ -51,7 +53,11 @@ private enum class TrackingFilter(val label: Int, val tracked: Boolean?) {
 }
 
 internal enum class LibraryTab(val label: Int) {
-    Installed(R.string.library_installed), Downloaded(R.string.library_downloaded), Following(R.string.drawer_following),
+    Installed(R.string.library_installed), Following(R.string.drawer_following), Downloaded(R.string.library_downloaded),
+}
+
+private enum class DownloadOrder(val label: Int) {
+    Newest(R.string.library_newest_download), Name(R.string.library_app_name),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +71,8 @@ internal fun LibraryScreen(
 ) {
     val tabState = rememberSaveableStateHolder()
     var query by rememberSaveable { mutableStateOf("") }
+    var downloadQuery by rememberSaveable { mutableStateOf("") }
+    var downloadOrder by rememberSaveable { mutableStateOf(DownloadOrder.Newest) }
     var appType by rememberSaveable { mutableStateOf(AppType.User) }
     var tracking by rememberSaveable { mutableStateOf(TrackingFilter.All) }
     val snackbar = remember { SnackbarHostState() }
@@ -121,19 +129,42 @@ internal fun LibraryScreen(
                 tabState.SaveableStateProvider(tab.name) { following(snackbar) }
                 return@Column
             }
-            if (tab == LibraryTab.Installed) Row(
+            val installedTab = tab == LibraryTab.Installed
+            val searchText = if (installedTab) query else downloadQuery
+            val changeSearch: (String) -> Unit = {
+                if (installedTab) query = it else downloadQuery = it
+                currentScroll.requestScrollToItem(0)
+            }
+            Row(
                 Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(query, { query = it; installedScroll.requestScrollToItem(0) }, Modifier.weight(1f),
-                    singleLine = true, label = { Text(stringResource(R.string.library_filter)) },
+                OutlinedTextField(searchText, changeSearch, Modifier.weight(1f),
+                    singleLine = true, label = { Text(stringResource(if (installedTab) R.string.library_filter else R.string.library_search_downloads)) },
                     shape = MaterialTheme.shapes.extraLarge, leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = { if (query.isNotEmpty()) AppIconButton(Icons.Outlined.Close, stringResource(R.string.library_clear_filter), {
-                        query = ""; installedScroll.requestScrollToItem(0)
-                    }) })
-                InstalledFilters(appType, tracking,
+                    trailingIcon = { if (searchText.isNotEmpty()) AppIconButton(Icons.Outlined.Close, stringResource(R.string.library_clear_filter), { changeSearch("") }) })
+                if (installedTab) InstalledFilters(appType, tracking,
                     onType = { appType = it; installedScroll.requestScrollToItem(0) },
                     onTracking = { tracking = it; installedScroll.requestScrollToItem(0) })
+                else AppListFilterMenu(R.string.library_sort_downloads, stringResource(downloadOrder.label)) { dismiss ->
+                    DownloadOrder.entries.forEach { order ->
+                        AppListFilterOption(order.label, order == downloadOrder) {
+                            downloadOrder = order
+                            downloadedScroll.requestScrollToItem(0)
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            val history = if (installedTab) emptyList() else remember(entries) {
+                entries.filter { it.downloaded }.map { it to ReleaseTitles.parse(it.release.title, it.release.section) }
+            }
+            val downloads = remember(history, downloadOrder, downloadQuery) {
+                val matches = history.filter { (_, title) -> title.name.contains(downloadQuery.trim(), ignoreCase = true) }
+                when (downloadOrder) {
+                    DownloadOrder.Newest -> matches.sortedByDescending { it.first.downloadedAt }
+                    DownloadOrder.Name -> Alphabetical.sorted(matches) { it.second.name }
+                }
             }
             if (tab == LibraryTab.Installed && catalog == null) LinearProgressIndicator(Modifier.widthIn(max = 840.dp).fillMaxWidth())
             LazyColumn(state = currentScroll,
@@ -182,10 +213,10 @@ internal fun LibraryScreen(
                         Text(stringResource(R.string.library_no_matches), Modifier.padding(16.dp))
                     }
                 } else {
-                    val saved = Alphabetical.sorted(entries.filter { it.downloaded }) { ReleaseTitles.parse(it.release.title, it.release.section).name }
-                    if (saved.isEmpty()) item { Text(stringResource(R.string.library_empty_downloads), Modifier.padding(16.dp)) }
-                    items(saved, key = { it.release.id }) { entry ->
-                        val title = remember(entry.release.title, entry.release.section) { ReleaseTitles.parse(entry.release.title, entry.release.section) }
+                    if (downloads.isEmpty()) item {
+                        Text(stringResource(if (history.isEmpty()) R.string.library_empty_downloads else R.string.library_no_matches), Modifier.padding(16.dp))
+                    }
+                    items(downloads, key = { it.first.release.id }) { (entry, title) ->
                         ExpressiveCard({ onRelease(entry.release.id) }, Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 ReleaseArtwork(entry.release.thumbnail, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium))
@@ -196,13 +227,17 @@ internal fun LibraryScreen(
                                     }
                                     ReleaseViewCount(entry.release.views)
                                     ReleasePostDate(entry.release.publishedAt)
+                                    val date = entry.downloadedAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(dateFormatter()) }
+                                    Text(if (date == null) stringResource(R.string.library_download_date_unknown)
+                                        else stringResource(R.string.library_downloaded_on, date),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 val cleared = stringResource(R.string.library_download_cleared)
                                 val undo = stringResource(R.string.action_undo)
                                 AppIconButton(Icons.Outlined.DeleteOutline, stringResource(R.string.library_remove_download, title.name), {
                                     store.downloaded(entry.release, false)
                                     scope.launch { if (snackbar.showSnackbar(cleared, undo) == SnackbarResult.ActionPerformed)
-                                        store.downloaded(entry.release, true) }
+                                        store.downloaded(entry.release, true, downloadedAt = entry.downloadedAt) }
                                 })
                             }
                         }
