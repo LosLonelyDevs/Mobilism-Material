@@ -265,7 +265,7 @@
     <string name="download_hosts_error">A hosztlista frissítése nem sikerült. A mentett beállítások továbbra is elérhetők.</string>
     <string name="download_tracking">Letöltéskövetés</string>
     <string name="download_auto_watch">Letöltött alkalmazások automatikus követése</string>
-    <string name="download_auto_watch_summary">A letöltések elindítása vagy a hosztok megnyitása letöltöttként jelöli a kiadásokat.</string>
+    <string name="download_auto_watch_summary">Letöltéskor vagy tárhelynyitáskor letöltöttnek jelöli a kiadásokat.</string>
     <string name="download_architecture">CPU-architektúra</string>
     <string name="download_device_arch">Ez az eszköz: %1$s</string>
     <string name="download_arch_all">Minden architektúra</string>
@@ -357,7 +357,7 @@
     <string name="premium_verified">Fiók ellenőrizve</string>
     <string name="premium_needs_verification">A fiók ellenőrzést igényel</string>
     <string name="premium_mobilism_summary">Jelentkezzen be Mobilism felhasználónevével és Prémium jelszavával.</string>
-    <string name="premium_other_summary">Jelentkezzen be egyszer; a titkosított hitelesítő adatok megújítják a lejárt Prémium munkameneteket.</string>
+    <string name="premium_other_summary">Egyszeri belépés; automatikus munkamenet-megújítás.</string>
     <string name="premium_username">%1$s felhasználónév</string>
     <string name="premium_mobilism_password">Mobilism Prémium jelszó</string>
     <string name="premium_password">%1$s jelszó</string>
