@@ -32,8 +32,8 @@ internal class RemoteNoticeNotifications(private val context: Context, private v
     )
 
     init {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "App notices", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Notices and update reminders from Mobilism"
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_notice_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = context.getString(R.string.notification_notice_channel_description)
         })
     }
 
@@ -51,7 +51,8 @@ internal class RemoteNoticeNotifications(private val context: Context, private v
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_app_update)
-            .setContentTitle("App notice").setContentText("Open Mobilism to read it.").build()
+            .setContentTitle(context.getString(R.string.notification_notice_fallback_title))
+            .setContentText(context.getString(R.string.notification_open_to_read)).build()
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_app_update)
             .setContentTitle(notice.title).setContentText(notice.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(notice.message))

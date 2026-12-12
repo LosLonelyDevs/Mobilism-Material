@@ -21,8 +21,8 @@ data class MessageNotificationTarget(val accountKey: String, val conversationId:
 class MessageNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     init {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Messages", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "New private messages"
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_messages_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = context.getString(R.string.notification_messages_channel_description)
         })
     }
 
@@ -41,9 +41,10 @@ class MessageNotifications(private val context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_message)
-            .setContentTitle("New message").setContentText("Open Mobilism to read it.").build()
+            .setContentTitle(context.getString(R.string.notification_message_new))
+            .setContentText(context.getString(R.string.notification_open_to_read)).build()
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_message)
-            .setContentTitle(message.from.ifBlank { "New message" }).setContentText(message.subject)
+            .setContentTitle(message.from.ifBlank { context.getString(R.string.notification_message_new) }).setContentText(message.subject)
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(message.subject, message.preview).filter { it.isNotBlank() }.joinToString("\n")))
             .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setGroup("messages:$key")

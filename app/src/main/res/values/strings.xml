@@ -622,4 +622,45 @@
     <string name="forum_comment_close">Close</string>
     <string name="forum_comment_post">Post comment</string>
     <string name="forum_comment_post_reply">Post reply</string>
+
+    <!-- Account help (registration and password recovery) -->
+    <string name="account_help_registration">Registration</string>
+    <string name="account_help_forgot_password">Forgot password</string>
+    <string name="account_help_registration_sent">Registration submitted. Check your email for the next step.</string>
+    <string name="account_help_recovery_sent">If that email belongs to an account, recovery instructions will be sent to it.</string>
+    <string name="account_help_back_to_login">Back to login</string>
+    <string name="account_help_email">Email</string>
+    <string name="account_help_invalid_fields">Complete the required fields with a valid email address.</string>
+    <string name="account_help_sign_up">Sign up</string>
+    <string name="account_help_send_recovery">Send recovery email</string>
+    <string name="account_help_sending">Sending…</string>
+
+    <!-- Discussion counts -->
+    <plurals name="discussion_topics">
+        <item quantity="one">%1$d topic</item>
+        <item quantity="other">%1$d topics</item>
+    </plurals>
+    <plurals name="discussion_views">
+        <item quantity="one">%1$d view</item>
+        <item quantity="other">%1$d views</item>
+    </plurals>
+    <string name="discussion_replies_and_views">%1$s · %2$s</string>
+
+    <!-- Notification channels and content -->
+    <string name="notification_following_channel">App updates</string>
+    <string name="notification_following_channel_description">New versions of apps you follow</string>
+    <string name="notification_following_update_title">%1$s: update available</string>
+    <string name="notification_following_update_body">%1$s v%2$s · Available v%3$s</string>
+    <string name="notification_following_build">(build %1$s)</string>
+    <string name="notification_messages_channel">Messages</string>
+    <string name="notification_messages_channel_description">New private messages</string>
+    <string name="notification_message_new">New message</string>
+    <string name="notification_open_to_read">Open Mobilism to read it.</string>
+    <string name="notification_notice_channel">App notices</string>
+    <string name="notification_notice_channel_description">Notices and update reminders from Mobilism</string>
+    <string name="notification_notice_fallback_title">App notice</string>
+    <string name="notification_app_update_channel">Mobilism Material updates</string>
+    <string name="notification_app_update_channel_description">New Mobilism Material releases on GitHub</string>
+    <string name="notification_app_update_title">Mobilism Material %1$s is available</string>
+    <string name="notification_app_update_text">Tap to view the release and download the update.</string>
 </resources>

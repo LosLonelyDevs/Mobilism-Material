@@ -18,8 +18,8 @@ import org.mobilism.material.data.AppRelease
 internal class AppUpdateNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     init {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Mobilism Material updates",
-            NotificationManager.IMPORTANCE_DEFAULT).apply { description = "New Mobilism Material releases on GitHub" })
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_app_update_channel),
+            NotificationManager.IMPORTANCE_DEFAULT).apply { description = context.getString(R.string.notification_app_update_channel_description) })
     }
 
     fun permissionNeeded(): Boolean = Build.VERSION.SDK_INT >= 33 &&
@@ -33,8 +33,8 @@ internal class AppUpdateNotifications(private val context: Context) {
         val intent = Intent(Intent.ACTION_VIEW, release.pageUrl.toUri())
         val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_app_update)
-            .setContentTitle("Mobilism Material ${release.version} is available")
-            .setContentText("Tap to view the release and download the update.")
+            .setContentTitle(context.getString(R.string.notification_app_update_title, release.version))
+            .setContentText(context.getString(R.string.notification_app_update_text))
             .setContentIntent(pending).setAutoCancel(true).build()
         return try { manager.notify(TAG, 1, notification); true } catch (_: SecurityException) { false }
     }
