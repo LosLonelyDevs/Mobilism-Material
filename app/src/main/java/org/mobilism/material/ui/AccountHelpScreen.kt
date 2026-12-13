@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -52,7 +51,7 @@ fun AccountHelpScreen(register: Boolean, repository: MobilismRepository, onBack:
     var sent by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<ScreenError?>(null) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val invalidFields = stringResource(R.string.account_help_invalid_fields)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { TopAppBar(title = { AppHeading(stringResource(if (register) R.string.account_help_registration else R.string.account_help_forgot_password), HeadingLevel.Page) }, navigationIcon = {
@@ -76,7 +75,7 @@ fun AccountHelpScreen(register: Boolean, repository: MobilismRepository, onBack:
                     error?.let { ErrorPanel(it) }
                     ExpressiveButton(onClick = {
                         if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || (register && (username.isBlank() || password.isEmpty()))) {
-                            error = ScreenError(context.getString(R.string.account_help_invalid_fields))
+                            error = ScreenError(invalidFields)
                         } else if (!busy) scope.launch {
                             busy = true
                             error = null

@@ -60,7 +60,16 @@ val offlineFormattingPreview = providers.gradleProperty("offlineFormattingPrevie
 fun String.buildConfigString() = "\"" + replace("\\", "\\\\").replace("\"", "\\\"")
     .replace("\r", "").replace("\n", "\\n") + "\""
 
+// Only advertise translations shipped by the app, not locales from dependencies.
+val appLanguages = listOf("en") + listOf("hu").filter { tag ->
+    file("src/main/res/values-$tag/strings.xml").isFile
+}
+
 android {
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters.addAll(appLanguages)
+    }
     namespace = "org.mobilism.material"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
@@ -70,6 +79,7 @@ android {
         // A separate identity during migration protects the legacy app's data.
         applicationId = "cum.ahfu.mobi.material"
         minSdk = 26
+        buildConfigField("String", "APP_LANGUAGES", appLanguages.joinToString(",").buildConfigString())
         targetSdk = 36
         versionCode = 30
         versionName = "0.1.29"
@@ -144,6 +154,11 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     val changelogFile = rootProject.layout.projectDirectory.file("CHANGELOG.md")
     inputs.file(changelogFile).withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
     systemProperty("mobilism.changelog.path", changelogFile.asFile.absolutePath)
+    val translations = rootProject.fileTree(".") {
+        include("app/src/main/res/values*/strings.xml", "core/*/src/main/res/values*/strings.xml")
+    }
+    inputs.files(translations).withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    systemProperty("mobilism.root", rootProject.projectDir.absolutePath)
 }
 
 dependencies {
@@ -151,6 +166,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.work)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.lifecycle.runtime.compose)

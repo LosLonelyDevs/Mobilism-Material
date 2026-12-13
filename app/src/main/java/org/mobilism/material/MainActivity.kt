@@ -2,7 +2,7 @@ package org.mobilism.material
 
 import android.os.Bundle
 import android.content.Intent
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,7 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private var notificationRelease by mutableStateOf<Long?>(null)
     private var linkedPost by mutableStateOf<Long?>(null)
     private var notificationMessage by mutableStateOf<MessageNotificationTarget?>(null)

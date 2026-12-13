@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.Alphabetical
 import org.mobilism.material.designsystem.ExpressiveButton
@@ -40,7 +42,7 @@ fun FavouriteScreen(onChoose: (ContentSection) -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 480.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AppHeading("Favourite section", HeadingLevel.Page, Modifier.padding(top = 48.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineLarge)
+                AppHeading(stringResource(R.string.favourite_section), HeadingLevel.Page, Modifier.padding(top = 48.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineLarge)
                 Alphabetical.sorted(ContentSection.entries) { it.label }.forEach { section ->
                     val style = section.style()
                     val chosen = section.name == selection
@@ -52,11 +54,11 @@ fun FavouriteScreen(onChoose: (ContentSection) -> Unit) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             RadioButton(selected = chosen, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = style.accent))
                             Icon(style.icon, null, tint = style.accent)
-                            AppHeading(section.label, HeadingLevel.Section, style = MaterialTheme.typography.titleLarge)
+                            AppHeading(section.categorySectionLabel(), HeadingLevel.Section, style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 }
-                ExpressiveButton({ onChoose(ContentSection.valueOf(selection)) }, Modifier.fillMaxWidth()) { Text("Choose") }
+                ExpressiveButton({ onChoose(ContentSection.valueOf(selection)) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_choose)) }
             }
         }
     }

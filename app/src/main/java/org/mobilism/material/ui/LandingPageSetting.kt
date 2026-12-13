@@ -27,21 +27,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import org.mobilism.material.designsystem.ExpressiveCard
+import org.mobilism.material.R
+import org.mobilism.material.data.FeedOrder
 import org.mobilism.material.settings.LandingPage
 
 @Composable
 internal fun LandingPageSetting(selected: LandingPage, onSelect: (LandingPage) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    SettingsNavigationRow("Landing page", selected.label, Icons.Outlined.Home, onClick = { expanded = true })
+    SettingsNavigationRow(stringResource(R.string.settings_landing_page), selected.displayLabel(), Icons.Outlined.Home, onClick = { expanded = true })
     if (expanded) AlertDialog(
         onDismissRequest = { expanded = false },
-        title = { Text("Default landing page") },
+        title = { Text(stringResource(R.string.settings_default_landing_page)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SettingsSubtitle("Choose where the app opens.")
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).selectableGroup()) {
                     LandingPage.options.forEach { page ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -51,13 +52,23 @@ internal fun LandingPageSetting(selected: LandingPage, onSelect: (LandingPage) -
                             }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             RadioButton(page == selected, onClick = null)
-                            Text(page.label, style = MaterialTheme.typography.bodyLarge)
+                            Text(page.displayLabel(), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ expanded = false }) { Text("Close") } },
+        confirmButton = { TextButton({ expanded = false }) { Text(stringResource(R.string.action_close)) } },
         shape = MaterialTheme.shapes.extraLarge,
     )
+}
+
+@Composable
+private fun LandingPage.displayLabel(): String {
+    val tab = when (order) {
+        null -> R.string.browse_tab_home
+        FeedOrder.Latest -> R.string.browse_tab_latest
+        FeedOrder.Top -> R.string.browse_tab_top
+    }
+    return stringResource(R.string.settings_landing_destination, section.categorySectionLabel(), stringResource(tab))
 }

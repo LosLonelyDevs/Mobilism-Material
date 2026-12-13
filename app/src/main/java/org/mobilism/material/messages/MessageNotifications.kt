@@ -21,8 +21,9 @@ data class MessageNotificationTarget(val accountKey: String, val conversationId:
 class MessageNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     init {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_messages_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = context.getString(R.string.notification_messages_channel_description)
+        val localized = ContextCompat.getContextForLanguage(context)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, localized.getString(R.string.notification_messages_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = localized.getString(R.string.notification_messages_channel_description)
         })
     }
 
@@ -33,6 +34,7 @@ class MessageNotifications(private val context: Context) {
         manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 
     fun post(username: String, message: PrivateMessage): Boolean {
+        val localized = ContextCompat.getContextForLanguage(context)
         if (!allowed()) return false
         val key = MessageAlertStore.accountKey(username)
         val intent = Intent(context, MainActivity::class.java)
@@ -41,10 +43,10 @@ class MessageNotifications(private val context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_message)
-            .setContentTitle(context.getString(R.string.notification_message_new))
-            .setContentText(context.getString(R.string.notification_open_to_read)).build()
+            .setContentTitle(localized.getString(R.string.notification_message_new))
+            .setContentText(localized.getString(R.string.notification_open_to_read)).build()
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_message)
-            .setContentTitle(message.from.ifBlank { context.getString(R.string.notification_message_new) }).setContentText(message.subject)
+            .setContentTitle(message.from.ifBlank { localized.getString(R.string.notification_message_new) }).setContentText(message.subject)
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(message.subject, message.preview).filter { it.isNotBlank() }.joinToString("\n")))
             .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setGroup("messages:$key")

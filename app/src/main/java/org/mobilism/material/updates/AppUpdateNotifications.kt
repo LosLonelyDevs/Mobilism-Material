@@ -18,8 +18,9 @@ import org.mobilism.material.data.AppRelease
 internal class AppUpdateNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     init {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_app_update_channel),
-            NotificationManager.IMPORTANCE_DEFAULT).apply { description = context.getString(R.string.notification_app_update_channel_description) })
+        val localized = ContextCompat.getContextForLanguage(context)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, localized.getString(R.string.notification_app_update_channel),
+            NotificationManager.IMPORTANCE_DEFAULT).apply { description = localized.getString(R.string.notification_app_update_channel_description) })
     }
 
     fun permissionNeeded(): Boolean = Build.VERSION.SDK_INT >= 33 &&
@@ -29,12 +30,13 @@ internal class AppUpdateNotifications(private val context: Context) {
         manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 
     fun post(release: AppRelease): Boolean {
+        val localized = ContextCompat.getContextForLanguage(context)
         if (!allowed()) return false
         val intent = Intent(Intent.ACTION_VIEW, release.pageUrl.toUri())
         val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_app_update)
-            .setContentTitle(context.getString(R.string.notification_app_update_title, release.version))
-            .setContentText(context.getString(R.string.notification_app_update_text))
+            .setContentTitle(localized.getString(R.string.notification_app_update_title, release.version))
+            .setContentText(localized.getString(R.string.notification_app_update_text))
             .setContentIntent(pending).setAutoCancel(true).build()
         return try { manager.notify(TAG, 1, notification); true } catch (_: SecurityException) { false }
     }

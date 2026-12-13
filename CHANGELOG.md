@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose the app language in Settings or follow your device language.
+
 ## 0.1.29
 
 - New: Filter releases from Discover, Latest, and Top views

@@ -32,8 +32,9 @@ internal class RemoteNoticeNotifications(private val context: Context, private v
     )
 
     init {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_notice_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = context.getString(R.string.notification_notice_channel_description)
+        val localized = ContextCompat.getContextForLanguage(context)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, localized.getString(R.string.notification_notice_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = localized.getString(R.string.notification_notice_channel_description)
         })
     }
 
@@ -45,14 +46,15 @@ internal class RemoteNoticeNotifications(private val context: Context, private v
         manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 
     private fun post(account: String, notice: AppNotice): Boolean {
+        val localized = ContextCompat.getContextForLanguage(context)
         if (!allowed()) return false
         val intent = Intent(context, MainActivity::class.java)
             .setData(Uri.parse("mobilism-material://notices/$account/${Uri.encode(notice.id)}"))
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_app_update)
-            .setContentTitle(context.getString(R.string.notification_notice_fallback_title))
-            .setContentText(context.getString(R.string.notification_open_to_read)).build()
+            .setContentTitle(localized.getString(R.string.notification_notice_fallback_title))
+            .setContentText(localized.getString(R.string.notification_open_to_read)).build()
         val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_app_update)
             .setContentTitle(notice.title).setContentText(notice.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(notice.message))
