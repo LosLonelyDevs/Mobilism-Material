@@ -159,6 +159,18 @@
     <string name="appearance_theme_open_error">A témafájlt nem sikerült megnyitni.</string>
     <string name="appearance_theme_folder_error">Nem sikerült létrehozni a témamappát.</string>
     <string name="settings_preferences">Beállítások</string>
+    <string name="settings_language">Nyelv</string>
+    <string name="settings_system_default">Rendszer alapértelmezett</string>
+    <string name="settings_landing_page">Kezdőlap</string>
+    <string name="settings_default_landing_page">Alapértelmezett kezdőlap</string>
+    <string name="settings_landing_destination">%1$s · %2$s</string>
+    <string name="action_close">Bezárás</string>
+    <string name="action_choose">Válasszon</string>
+    <string name="favourite_section">Kedvenc szakasz</string>
+    <string name="comment_sort_activity">Tevékenység</string>
+    <string name="comment_sort_threads">Szálak</string>
+    <string name="comment_newest_first">Először a legújabb</string>
+    <string name="comment_oldest_first">Először a legrégebbi</string>
     <string name="settings_experiments">Kísérletek</string>
     <string name="settings_developer_options">Fejlesztői beállítások</string>
     <string name="dev_mode">Fejlesztői mód</string>
@@ -622,4 +634,45 @@
     <string name="forum_comment_close">Bezárás</string>
     <string name="forum_comment_post">Hozzászólás közzététele</string>
     <string name="forum_comment_post_reply">Válasz közzététele</string>
+
+    <!-- Account help (registration and password recovery) -->
+    <string name="account_help_registration">Regisztráció</string>
+    <string name="account_help_forgot_password">Elfelejtett jelszó</string>
+    <string name="account_help_registration_sent">A regisztráció elküldve. Ellenőrizze az e-mail címét a következő lépéshez.</string>
+    <string name="account_help_recovery_sent">Ha az e-mail egy fiókhoz tartozik, akkor a rendszer elküldi a helyreállítási utasításokat.</string>
+    <string name="account_help_back_to_login">Vissza a bejelentkezéshez</string>
+    <string name="account_help_email">E-mail</string>
+    <string name="account_help_invalid_fields">Töltse ki a kötelező mezőket egy érvényes e-mail címmel.</string>
+    <string name="account_help_sign_up">Regisztráció</string>
+    <string name="account_help_send_recovery">Helyreállító e-mail küldése</string>
+    <string name="account_help_sending">Küldés…</string>
+
+    <!-- Discussion counts -->
+    <plurals name="discussion_topics">
+        <item quantity="one">%1$d téma</item>
+        <item quantity="other">%1$d téma</item>
+    </plurals>
+    <plurals name="discussion_views">
+        <item quantity="one">%1$d megtekintés</item>
+        <item quantity="other">%1$d megtekintés</item>
+    </plurals>
+    <string name="discussion_replies_and_views">%1$s · %2$s</string>
+
+    <!-- Notification channels and content -->
+    <string name="notification_following_channel">Alkalmazásfrissítések</string>
+    <string name="notification_following_channel_description">Az Ön által követett alkalmazások új verziói</string>
+    <string name="notification_following_update_title">%1$s: frissítés elérhető</string>
+    <string name="notification_following_update_body">%1$s v%2$s · Elérhető: v%3$s</string>
+    <string name="notification_following_build">(build %1$s)</string>
+    <string name="notification_messages_channel">Üzenetek</string>
+    <string name="notification_messages_channel_description">Új privát üzenetek</string>
+    <string name="notification_message_new">Új üzenet</string>
+    <string name="notification_open_to_read">Nyissa meg a Mobilism-ot az olvasásához.</string>
+    <string name="notification_notice_channel">Alkalmazásértesítések</string>
+    <string name="notification_notice_channel_description">Értesítések és frissítési emlékeztetők a Mobilism-tól</string>
+    <string name="notification_notice_fallback_title">Alkalmazásértesítés</string>
+    <string name="notification_app_update_channel">Mobilism Material frissítések</string>
+    <string name="notification_app_update_channel_description">Új Mobilism Material kiadások a GitHub-on</string>
+    <string name="notification_app_update_title">Elérhető a Mobilism Material %1$s verzió</string>
+    <string name="notification_app_update_text">Koppintson a kiadás megtekintéséhez és a frissítés letöltéséhez.</string>
 </resources>
