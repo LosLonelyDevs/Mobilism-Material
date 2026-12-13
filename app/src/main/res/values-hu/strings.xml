@@ -457,14 +457,14 @@
     <string name="updates_permission_denied">A telepítési engedély nem volt engedélyezve. Válassza a Frissítés telepítése lehetőséget az újrapróbálkozáshoz.</string>
     <string name="updates_allow_install">Engedélyezze, hogy ez az alkalmazás ismeretlen alkalmazásokat telepítsen, majd térjen vissza ide.</string>
     <string name="updates_system_settings">Nyissa meg az Android beállításait, engedélyezze a telepítést ebből az alkalmazásból, majd próbálja újra.</string>
-    <string name="updates_notices_checking">Alkalmazásértesítések ellenőrzése...</string>
+    <string name="updates_notices_checking">Alkalmazásértesítések ellenőrzése…</string>
     <string name="updates_no_notices">Nincsenek egyező értesítések ehhez a fiókhoz és verzióhoz.</string>
     <string name="updates_notices_failed">Nem sikerült ellenőrizni az alkalmazásértesítéseket.</string>
     <string name="settings_updates">Frissítések</string>
     <string name="updates_required_summary">A folytatáshoz frissítse az alkalmazást. Ha a letöltés nem érhető el, térjen vissza az értesítéshez, és frissítse.</string>
     <string name="updates_enable">Alkalmazásfrissítések engedélyezése</string>
     <string name="updates_enable_summary">Új verzióra vonatkozó értesítések megjelenítése.</string>
-    <string name="updates_checking">Frissítések keresése...</string>
+    <string name="updates_checking">Frissítések keresése…</string>
     <string name="updates_check">Frissítések keresése</string>
     <string name="updates_installed">Telepített verzió: v%1$s</string>
     <string name="updates_check_notices">Alkalmazásértesítések ellenőrzése</string>
