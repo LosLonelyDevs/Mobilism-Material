@@ -4,6 +4,11 @@ App controls manage notices, required updates, and API thresholds through the ex
 
 ## Feature gates
 
+**InfiniteScroll** (`infinite_scroll`) defaults off. Latest and Top show Load more until the gate passes.
+With the gate on, scrolling near the end queues one page. Automatic requests wait at least three seconds
+between page starts and respect the existing read limits, cooldowns and Retry-After. Each additional
+page needs more scrolling. Empty filtered batches and collapsed versions still require a tap.
+
 Open **Gates** from the top bar or Overview. The owner has access. Admins can grant or revoke **Gates** under **Users**.
 
 Choose **Add gate** and enter a name. The first save generates its permanent ID. For example, `SnowBackground Feature` becomes `snow_background_feature`. Choose another name if that ID already exists. Later edits can change the display name. SnowBackground keeps its existing `f1` ID.

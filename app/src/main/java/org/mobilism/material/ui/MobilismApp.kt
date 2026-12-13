@@ -159,6 +159,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
     val appearance by model.appearance.state.collectAsStateWithLifecycle()
     val downloads by model.downloads.state.collectAsStateWithLifecycle()
     val developer by model.developer.state.collectAsStateWithLifecycle()
+    var recentlyHidden by remember { mutableStateOf<org.mobilism.material.data.HiddenRelease?>(null) }
     val localCategories by model.customCategories.state.collectAsStateWithLifecycle()
     val customCategoriesEnabled by model.contentPreferences.customCategoriesEnabled.collectAsStateWithLifecycle()
     val categoryStore = model.customCategories.takeIf { customCategoriesEnabled }
@@ -236,6 +237,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             nav.navigate("profile?user=${reference.id ?: 0}&name=${android.net.Uri.encode(reference.username.orEmpty())}") { launchSingleTop = true }
         },
     ) {
+    Box(Modifier.fillMaxSize()) {
     NavHost(
         navController = nav, startDestination = "feed",
         enterTransition = { motion.enter }, exitTransition = { motion.exit },
@@ -253,15 +255,30 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 loadedHome.copy(latest = loadedHome.latest.visible(), popular = loadedHome.popular.visible(),
                     discovery = loadedHome.discovery.visible()).withViewedArtwork(viewedArtwork)
             }
-            var tab by rememberSaveable(feed.section) { mutableStateOf(openingTab ?: BrowseTab.Home) }
+            val gates by app.remoteControl.featureGates.collectAsStateWithLifecycle()
+            val infiniteScroll = remember(gates) { gates[org.mobilism.material.data.FeatureGate.InfiniteScroll] }
+            val visibleTabs = appearance.visibleBrowseTabs(developer.categoryPageActive)
+            var tab by rememberSaveable(feed.section) {
+                mutableStateOf(openingTab?.takeIf { it in visibleTabs } ?: visibleTabs.first())
+            }
+            var linkedFeed by rememberSaveable(feed.section) { mutableStateOf(false) }
+            androidx.activity.compose.BackHandler(enabled = linkedFeed) {
+                linkedFeed = false
+                tab = if (BrowseTab.Categories in visibleTabs) BrowseTab.Categories else visibleTabs.first()
+            }
+            LaunchedEffect(visibleTabs, tab, feed.section) {
+                if (tab !in visibleTabs && !linkedFeed) tab = visibleTabs.first()
+                if (tab.isFeed) model.selectOrder(if (tab == BrowseTab.Top) FeedOrder.Top else FeedOrder.Latest)
+            }
             LaunchedEffect(openCategoryFeed) {
                 if (openCategoryFeed) {
                     tab = if (feed.order == FeedOrder.Top) BrowseTab.Top else BrowseTab.Latest
+                    linkedFeed = tab !in visibleTabs
                     openCategoryFeed = false
                 }
             }
             LaunchedEffect(tab, feed.section, hideAdult) {
-                if (tab != BrowseTab.Home && catalog == null) model.loadCategories()
+                if (tab == BrowseTab.Categories || (tab.isFeed && catalog == null)) model.loadCategories()
             }
             LaunchedEffect(Unit) { openingTab = null }
             DisposableEffect(tab, feed.section) {
@@ -270,11 +287,13 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 onDispose { home.setVisible(false) }
             }
             DisposableEffect(tab, feed.section, feed.order, feed.filters) {
-                model.setFeedVisible(tab != BrowseTab.Home)
+                model.setFeedVisible(tab.isFeed && (tab == BrowseTab.Top) == (feed.order == FeedOrder.Top))
                 onDispose { model.setFeedVisible(false) }
             }
             val openRelease: (Long) -> Unit = nav::openReleaseTopic
             val openFeed: (FeedOrder, FeedFilters) -> Unit = { order, filters ->
+                linkedFeed = tab == BrowseTab.Categories ||
+                    (if (order == FeedOrder.Top) BrowseTab.Top else BrowseTab.Latest) !in visibleTabs
                 model.selectOrder(order)
                 model.applyFilters(filters)
                 tab = if (order == FeedOrder.Top) BrowseTab.Top else BrowseTab.Latest
@@ -300,9 +319,10 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 customCategories = categoryStore,
                 onManageCategories = { nav.navigate("categories/${feed.section.name}") },
                 onFilters = { filters -> openFeed(if (tab == BrowseTab.Top) FeedOrder.Top else FeedOrder.Latest, filters) },
-                tab = tab, onTab = { selected ->
+                tab = tab, visibleTabs = visibleTabs, infiniteScroll = infiniteScroll, onTab = { selected ->
+                    linkedFeed = false
                     tab = selected
-                    if (selected != BrowseTab.Home) {
+                    if (selected.isFeed) {
                         val order = if (selected == BrowseTab.Top) FeedOrder.Top else FeedOrder.Latest
                         model.selectOrder(order)
                     }
@@ -488,6 +508,8 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 onMarkdownSyntax = model.developer::setMarkdownSyntax,
                 onManualNoticeChecks = model.developer::setManualNoticeChecks,
                 onBatchDownloads = model.developer::setBatchDownloads,
+                onReleaseOverview = model.developer::setReleaseOverview,
+                onCategoryPage = model.developer::setCategoryPage,
                 onCheckNotices = {
                     app.remoteControl.refresh(force = true)
                     when {
@@ -514,7 +536,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             DownloadSettingsScreen(downloads, model.downloads, model.debrid, onBack = { nav.popBackStack() }, auth = auth)
         }
         composable("appearance") {
-            AppearanceScreen(appearance, model.appearance, onBack = { nav.popBackStack() })
+            AppearanceScreen(appearance, model.appearance, developer.categoryPageActive, onBack = { nav.popBackStack() })
         }
         composable("download-help") {
             DownloadHelpScreen(app.repository::downloadHelp, onBack = { nav.popBackStack() },
@@ -578,7 +600,13 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                     onManage = { section -> nav.navigate("categories/${section.name}") { launchSingleTop = true } })
             }
             ReleaseScreen(state, debrid, downloads, onBack = { nav.popBackStack() }, onRetry = detail::load, onMoreComments = detail::loadComments,
-                onHide = { model.contentPreferences.hide(it); nav.popBackStack() },
+                onHide = { item ->
+                    val alreadyHidden = model.contentPreferences.hidden.value.any { it.matches(item) }
+                    model.contentPreferences.hide(item)
+                    nav.popBackStack()
+                    if (!alreadyHidden) recentlyHidden = item
+                },
+                overviewFirst = developer.enabled && developer.releaseOverview,
                 onCategories = if (categoryStore != null && state.release?.section != null) ({ assigningCategories = true }) else null,
                 onLike = detail::toggleLike, onActionMessageShown = detail::actionMessageShown,
                 onLikePostVerified = detail::likePostVerified, onDismissLikeVerification = detail::dismissLikeVerification,
@@ -604,6 +632,14 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                     model.library.downloaded(it, enabled, downloads.autoWatchDownloads)
                 } })
         }
+    }
+    recentlyHidden?.let { item ->
+        androidx.compose.runtime.key(item) {
+            HiddenReleaseMessage(item, Modifier.align(Alignment.BottomCenter),
+                onUndo = { model.contentPreferences.unhide(item) },
+                onFinished = { recentlyHidden = null })
+        }
+    }
     }
     }
 }

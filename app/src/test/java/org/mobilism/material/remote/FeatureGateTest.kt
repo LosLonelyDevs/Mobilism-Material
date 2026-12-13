@@ -11,6 +11,17 @@ import org.mobilism.material.data.RemoteAppConfig
 
 class FeatureGateTest {
     private val snow = FeatureGate.SnowBackground
+
+    @Test fun infiniteScrollRequiresExplicitPass() {
+        val gate = FeatureGate.InfiniteScroll
+        assertEquals("infinite_scroll", gate.wireKey)
+        assertFalse(org.mobilism.material.data.FeatureGateValues.Defaults[gate])
+        fun read(value: String) = RemoteAppConfig.parse(
+            """{"schema":2,"gateValues":{"infinite_scroll":$value}}""", true).gateValues?.get(gate)
+        assertTrue(read("true") == true)
+        assertFalse(read("false") == true)
+        assertFalse(read("1") == true)
+    }
     private val day = 86_400_000L
 
     @Test fun cachedSamplingCountsEachReadAtFullRateAndDefaultsToOff() {

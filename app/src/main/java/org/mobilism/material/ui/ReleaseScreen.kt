@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.VisibilityOff
 import org.mobilism.material.data.HiddenRelease
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -89,9 +89,8 @@ import org.mobilism.material.designsystem.LocalAppFont
 import org.mobilism.material.designsystem.LocalAppTheme
 import org.mobilism.material.settings.DownloadPreferences
 import org.mobilism.material.data.ContentSection
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material.icons.outlined.DownloadDone
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +113,7 @@ fun ReleaseScreen(
     onHide: ((HiddenRelease) -> Unit)? = null,
     onLikePostVerified: (Long) -> Unit = {}, onDismissLikeVerification: () -> Unit = {},
     descriptionExpanded: Boolean? = null, onDescriptionExpanded: ((Boolean) -> Unit)? = null,
+    overviewFirst: Boolean = false,
 ) {
     val theme = LocalAppTheme.current
     val cleanUpHeadings = LocalForumFormatting.current.cleanUpReleaseText
@@ -164,6 +164,9 @@ fun ReleaseScreen(
     LaunchedEffect(content) { onDownloadHosts(content?.downloads.orEmpty().map { it.url }) }
     val sections = remember(content, release?.title, cleanUpHeadings) {
         ReleaseSections.parse(content?.bodyHtml.orEmpty(), release?.title.orEmpty(), cleanUp = cleanUpHeadings)
+    }
+    val overview = remember(overviewFirst, sections, release?.title) {
+        if (overviewFirst) ReleaseSections.overview(sections, release?.title.orEmpty()) else null
     }
     val groups = remember(content, preferences, debrid) { DownloadGroups.group(content?.downloads.orEmpty(), preferences, debrid) }
     val downloadOpened = { if (release?.section == ContentSection.Apps) onDownloaded(true) }
@@ -229,40 +232,10 @@ fun ReleaseScreen(
                     Box {
                         AppIconButton(Icons.Outlined.MoreVert, resources.getString(R.string.release_options), { menu = true })
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.extraLarge) {
-                            if (onHide != null) {
-                                val item = remember(it) { HiddenRelease.from(it, thumbnail = it.homeArtwork) }
-                                RoundedMenuItem(
-                                    label = resources.getString(when (item.section) {
-                                        ContentSection.Apps -> R.string.hide_app
-                                        ContentSection.Games -> R.string.hide_game
-                                        ContentSection.Books -> if (item.series) R.string.hide_series else R.string.hide_book
-                                        null -> R.string.hide_release
-                                    }), accent = theme.featured, icon = Icons.Outlined.FilterList,
-                                    onClick = { menu = false; onHide(item) },
-                                )
-                            }
                             if (onCategories != null) RoundedMenuItem(
                                 label = resources.getString(R.string.release_categories), accent = theme.featured, icon = Icons.Outlined.Category,
                                 onClick = { menu = false; onCategories() },
                             )
-                            if (it.section == ContentSection.Apps) {
-                                RoundedMenuItem(
-                                    label = if (watched) resources.getString(R.string.release_unfollow) else resources.getString(R.string.release_follow), accent = theme.featured,
-                                    icon = if (watched) Icons.Outlined.BookmarkRemove else Icons.Outlined.BookmarkAdd,
-                                    onClick = {
-                                        menu = false; onWatch(!watched)
-                                        scope.launch { snackbar.showSnackbar(if (watched) resources.getString(R.string.release_unfollowed) else resources.getString(R.string.release_followed)) }
-                                    },
-                                )
-                                RoundedMenuItem(
-                                    label = if (downloaded) resources.getString(R.string.release_clear_mark) else resources.getString(R.string.release_mark_downloaded), accent = theme.success,
-                                    icon = Icons.Outlined.DownloadDone,
-                                    onClick = {
-                                        menu = false; onDownloaded(!downloaded)
-                                        scope.launch { snackbar.showSnackbar(if (downloaded) resources.getString(R.string.release_mark_cleared) else resources.getString(R.string.release_marked_downloaded)) }
-                                    },
-                                )
-                            }
                             RoundedMenuItem(
                                 label = resources.getString(R.string.release_copy_url), accent = theme.featured, icon = Icons.Outlined.ContentCopy,
                                 onClick = {
@@ -277,6 +250,18 @@ fun ReleaseScreen(
                                 label = resources.getString(R.string.release_open_browser), accent = MaterialTheme.colorScheme.tertiary, icon = Icons.Outlined.OpenInBrowser,
                                 onClick = { menu = false; openForumBrowser(context, url) },
                             )
+                            if (onHide != null) {
+                                val item = remember(it) { HiddenRelease.from(it, thumbnail = it.homeArtwork) }
+                                RoundedMenuItem(
+                                    label = resources.getString(when (item.section) {
+                                        ContentSection.Apps -> R.string.hide_app
+                                        ContentSection.Games -> R.string.hide_game
+                                        ContentSection.Books -> if (item.series) R.string.hide_series else R.string.hide_book
+                                        null -> R.string.hide_release
+                                    }), accent = theme.featured, icon = Icons.Outlined.VisibilityOff,
+                                    onClick = { menu = false; onHide(item) },
+                                )
+                            }
                         }
                     }
                 } } },
@@ -307,12 +292,21 @@ fun ReleaseScreen(
                     releaseDetailItem {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             UsernameLink(release.author, color = theme.originalPoster)
-                            ReleaseMetadataFooter(release, expanded = true, spacing = 12.dp) {
-                                ReleasePostDate(release.publishedAt)
-                                Text(resources.getQuantityString(R.plurals.release_replies, release.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), release.replies), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                ReleaseViewCount(release.views, textStyle = MaterialTheme.typography.bodySmall)
+                            val metadata: @Composable () -> Unit = {
+                                ReleaseMetadataFooter(release, expanded = true, spacing = 12.dp) {
+                                    ReleasePostDate(release.publishedAt)
+                                    Text(resources.getQuantityString(R.plurals.release_replies, release.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), release.replies), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    ReleaseViewCount(release.views, textStyle = MaterialTheme.typography.bodySmall)
+                                }
                             }
+                            if (overviewFirst) {
+                                overview?.let { Text(it, style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 5, overflow = TextOverflow.Ellipsis) }
+                                CollapsibleSection("${release.id}-details", resources.getString(R.string.release_details),
+                                    Icons.Outlined.Tune, MaterialTheme.colorScheme.secondary, initiallyExpanded = false,
+                                    headingStyle = MaterialTheme.typography.titleMedium) { metadata() }
+                            } else metadata()
                         }
                     }
                     if (groups.isNotEmpty()) releaseDetailItem("quick-downloads") {
@@ -349,6 +343,7 @@ fun ReleaseScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 } else if (cleanUpHeadings) {
                                     ModInfoContent(section.html, release.browserUrl ?: "https://forum.mobilism.org/", onRelease,
+                                        modSection = section.kind == ReleaseSection.Mod,
                                         descriptionTitle = release.title.takeIf { section.kind == ReleaseSection.Description })
                                 } else ReleaseBody(section.html, release.browserUrl ?: "https://forum.mobilism.org/", onRelease, cleanUp = true,
                                     descriptionTitle = release.title.takeIf { section.kind == ReleaseSection.Description })
@@ -426,7 +421,10 @@ fun ReleaseScreen(
                             comments.busy -> LoadingState(resources.getString(R.string.release_loading_comments), Modifier.fillMaxWidth())
                             comments.canLoadMore && followingLink -> org.mobilism.material.designsystem.AppTextButton(resources.getString(R.string.release_load_more_comments), onMoreComments)
                             comments.canLoadMore -> LaunchedEffect(comments.page) { onMoreComments() }
-                            comments.items.isEmpty() -> Text(resources.getString(R.string.release_empty_comments), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            comments.items.isEmpty() -> Text(resources.getString(R.string.release_empty_comments),
+                                modifier = if (overviewFirst) Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .clickable(onClickLabel = label, onClick = write).padding(vertical = 12.dp) else Modifier,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (commentRows.isNotEmpty()) item("comments-write-footer") {
@@ -454,10 +452,10 @@ internal fun ReleaseBody(html: String, baseUrl: String, onRelease: ((Long) -> Un
     linkColor: Color = MaterialTheme.colorScheme.primary,
     textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
     cleanUp: Boolean = false, allowMarkdown: Boolean = true, messageQuoteColor: Color = Color.Unspecified,
-    descriptionTitle: String? = null) {
+    descriptionTitle: String? = null, modBullets: Boolean = false) {
     val context = LocalContext.current
     val options = LocalForumFormatting.current.let {
-        ForumFormattingOptions(cleanUp && it.cleanUpReleaseText, allowMarkdown && it.markdown)
+        ForumFormattingOptions(cleanUp && it.cleanUpReleaseText, allowMarkdown && it.markdown, modBullets)
     }
     val currentCommentHandler = androidx.compose.runtime.rememberUpdatedState(LocalCommentLinkHandler.current)
     val commentHold = LocalCommentHold.current

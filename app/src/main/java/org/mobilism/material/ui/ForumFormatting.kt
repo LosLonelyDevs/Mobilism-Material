@@ -12,7 +12,8 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
-internal data class ForumFormattingOptions(val cleanUpReleaseText: Boolean = false, val markdown: Boolean = false)
+internal data class ForumFormattingOptions(val cleanUpReleaseText: Boolean = false, val markdown: Boolean = false,
+    val modBullets: Boolean = false)
 internal val LocalForumFormatting = staticCompositionLocalOf { ForumFormattingOptions() }
 
 /** Display transforms only. Stored content and outgoing posts retain their original syntax. */
@@ -34,7 +35,7 @@ internal object ForumFormatting {
             element.children().forEach { pending.add(it to depth + 1) }
         }
         if (options.markdown) markdown(document.body(), 0)
-        if (options.cleanUpReleaseText) cleanUp(document.body(), baseUrl, 0)
+        if (options.cleanUpReleaseText) cleanUp(document.body(), baseUrl, 0, options.modBullets)
         return document.body().html()
     }
 
@@ -101,7 +102,7 @@ internal object ForumFormatting {
         container.empty().appendChildren(output.childNodes().toList())
     }
 
-    private fun cleanUp(container: Element, baseUrl: String, depth: Int) {
+    private fun cleanUp(container: Element, baseUrl: String, depth: Int, modBullets: Boolean) {
         if (depth >= 32 || container.normalName() in protectedTags ||
             container.normalName() in setOf("ul", "ol") || container.normalName().matches(Regex("h[1-6]"))) return
         val output = Element("div")
@@ -113,13 +114,14 @@ internal object ForumFormatting {
             var list: Element? = null
             var descriptiveItem: Element? = null
             lines.forEachIndexed { index, line ->
-                val marker = bullet.find(line.text)
+                val marker = bullet.find(line.text) ?: if (modBullets) modMarker.find(line.text) else null
                 val adjacentBullet = list != null || lines.getOrNull(index + 1)?.text?.let { bullet.containsMatchIn(it) } == true
                 val explicitBullet = marker?.value?.any { it in "•·➤►▪●" } == true
-                if (marker != null && (adjacentBullet || explicitBullet)) {
+                if (marker != null && (adjacentBullet || explicitBullet || modBullets)) {
                     val target = list ?: output.appendElement("ul").also { list = it }
                     val item = target.appendElement("li").html(line.html)
                     removePrefix(item, marker.value.length)
+                    if (modBullets) item.select("b, strong, big").unwrap()
                     descriptiveItem = item.takeIf { marker.value.any { it in "➤►" } }
                 } else if (descriptiveItem != null && !isHeading(line)) {
                     descriptiveItem?.appendElement("p")?.html(line.html)
@@ -134,7 +136,7 @@ internal object ForumFormatting {
         container.childNodes().toList().forEach { node ->
             if (node is Element && node.isBlock && node.normalName() != "br") {
                 flush()
-                cleanUp(node, baseUrl, depth + 1)
+                cleanUp(node, baseUrl, depth + 1, modBullets)
                 output.appendChild(node)
             } else run += node
         }
@@ -143,6 +145,7 @@ internal object ForumFormatting {
         container.empty().appendChildren(output.childNodes().toList())
     }
 
+    private val modMarker = Regex("""^\s*[◉◦○◎]\s*(?=\S)""")
     private val bullet = Regex("""^\s*(?:[-*](?:\s+|(?=\p{L}))|[•·➤►▪●]\s*)(?=\S)""")
     private val metadata = Regex("""(?i)^(?:requirements?|version|build|size|sha[- ]?\d*|md5|https?)\s*:|^[a-f0-9]{24,}$""")
     private val smallWords = setOf("a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with", "&")

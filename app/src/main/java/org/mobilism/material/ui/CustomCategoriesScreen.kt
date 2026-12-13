@@ -58,6 +58,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import org.mobilism.material.R
 import org.mobilism.material.data.Alphabetical
 import org.mobilism.material.data.CategoryNameException
@@ -160,6 +163,9 @@ fun CategoryAssignmentSheet(release: Release, store: CustomCategoryStore, onDism
     // Keep pending edits when returning from Manage and pick up any assignments changed there.
     var added by rememberSaveable(release.id, section) { mutableStateOf(emptyList<String>()) }
     var removed by rememberSaveable(release.id, section) { mutableStateOf(emptyList<String>()) }
+    // A modal window taking focus during predictive back can cancel the pop to this release.
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    if (lifecycle != Lifecycle.State.RESUMED) return
     val selected = (assigned + added) - removed.toSet()
     fun select(id: String, checked: Boolean) {
         added = if (checked && id !in assigned) (added - id) + id else added - id

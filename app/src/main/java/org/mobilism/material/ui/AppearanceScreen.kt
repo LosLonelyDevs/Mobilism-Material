@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
@@ -30,6 +31,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
+import org.mobilism.material.settings.SnowSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.mobilism.material.R
@@ -39,7 +43,13 @@ import org.mobilism.material.settings.AppearanceStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () -> Unit) {
+fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () -> Unit) =
+    AppearanceScreen(state, store, categoryPage = false, onBack = onBack)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, categoryPage: Boolean, onBack: () -> Unit) {
+    val visibleTabs = state.visibleBrowseTabs(categoryPage)
     var showThemes by remember { mutableStateOf(false) }
     val holidaySnowAvailable = LocalHolidaySnowAvailable.current
     if (showThemes) {
@@ -57,6 +67,17 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
             item {
                 ThemeOption(resolveAppTheme(state.theme), false, { showThemes = true }, Modifier.fillMaxWidth(), chooser = true)
             }
+            item { SettingsSectionLabel(stringResource(R.string.appearance_browse_tabs)) }
+            items(BrowseTab.entries.filter { categoryPage || it != BrowseTab.Categories }) { tab ->
+                val checked = tab in visibleTabs
+                val enabled = !checked || visibleTabs.size > 1
+                Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox,
+                    onValueChange = { store.browseTab(tab, it, categoryPage) }).heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(tab.labelRes), Modifier.weight(1f))
+                    Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                }
+            }
             item { SettingsSectionLabel(stringResource(R.string.appearance_releases)) }
             item {
                 AppearanceToggle(stringResource(R.string.appearance_compact_lists), stringResource(R.string.appearance_compact_lists_summary),
@@ -73,11 +94,38 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
                 AppearanceToggle(stringResource(R.string.appearance_holiday_snow), null,
                     state.holidaySnow, store::setHolidaySnow)
             }
+            if (holidaySnowAvailable && state.holidaySnow) {
+                item {
+                    SnowSlider(stringResource(R.string.snow_opacity), state.snow.opacity,
+                        SnowSettings.opacityRange, store::setSnowOpacity)
+                }
+                item {
+                    SnowSlider(stringResource(R.string.snow_volume), state.snow.volume,
+                        SnowSettings.volumeRange, store::setSnowVolume)
+                }
+            }
+            if (holidaySnowAvailable) item {
+                AppearanceToggle(stringResource(R.string.holiday_lights), null, state.snow.lights, store::setHolidayLights)
+            }
             item {
                 AppearanceToggle(stringResource(R.string.appearance_reduce_motion), stringResource(R.string.appearance_reduce_motion_summary),
                     state.reduceMotion, store::reduceMotion)
             }
         }
+    }
+}
+
+@Composable
+private fun SnowSlider(label: String, value: Int, range: IntProgression, onChange: (Int) -> Unit) {
+    val percent = stringResource(R.string.snow_percent, value)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(percent, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        Slider(value = value.toFloat(), onValueChange = { onChange(it.roundToInt()) },
+            modifier = Modifier.semantics { contentDescription = label; stateDescription = percent },
+            valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.count() - 2)
     }
 }
 

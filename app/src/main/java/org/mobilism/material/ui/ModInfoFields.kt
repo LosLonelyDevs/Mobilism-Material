@@ -11,11 +11,12 @@ internal sealed interface ModInfoPart {
         val expandable get() = values.size > 6 || values.sumOf { it.length + 2 } > 72
     }
     data class Densities(val values: List<String>) : ModInfoPart
+    data class Architectures(val values: List<String>) : ModInfoPart
 }
 
 internal object ModInfoFields {
     private val label = Regex("""(?isx)^[\s\p{So}\p{Cf}\uFE0F•·*➜→»▸–—-]*
-        ((?:supported\s+)?(?:languages?|locales?)|(?:supported\s+)?(?:screen\s+)?(?:dpis?|densit(?:y|ies)))
+        ((?:supported\s+)?(?:languages?|locales?|cpu\s+architectures?|(?:screen\s+)?(?:dpis?|densit(?:y|ies))))
         \s*(?:[:：=]\s*|\s*[-–—]\s+|$)(.*)$""")
     private val separators = Regex("""\s*[,;/|·]\s*""")
     private val localeCode = Regex("""(?i)[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*""")
@@ -23,6 +24,7 @@ internal object ModInfoFields {
     private val unlistedLanguage = Regex("""[\p{L}\p{M}][\p{L}\p{M}0-9_+’'-]*(?: \p{Lu}[\p{L}\p{M}’'-]*)*(?: \([\p{L}\p{M} -]+\)| \[[\p{L}\p{M} -]+])?""")
     private val whitespace = Regex("""\s+""")
     private val density = Regex("""(?i)(\d{2,4})\s*(?:dpi)?""")
+    private val architecture = Regex("""(?i)armeabi(?:-v7a)?|arm64-v8a|x86(?:_64)?|riscv64|mips(?:64)?""")
     private val languageCodes by lazy {
         // Android can omit APK locale codes such as Tagalog (tl, tgl) from its ISO language list.
         Locale.getISOLanguages().flatMap { code -> listOfNotNull(code, runCatching { Locale.forLanguageTag(code).isO3Language }.getOrNull()) }
@@ -47,7 +49,7 @@ internal object ModInfoFields {
     private val protectedTags = setOf("a", "pre", "tt", "code", "blockquote", "ol", "table")
 
     fun parse(html: String, baseUrl: String, markdown: Boolean): List<ModInfoPart> {
-        if (html.length > 200_000 || !Regex("(?i)lang|locale|dpi|densit").containsMatchIn(html)) return emptyList()
+        if (html.length > 200_000 || !Regex("(?i)lang|locale|dpi|densit|cpu").containsMatchIn(html)) return emptyList()
         val source = if (markdown) ForumFormatting.format(html, baseUrl, ForumFormattingOptions(markdown = true)) else html
         val body = Jsoup.parseBodyFragment(source, baseUrl).body()
         val lines = ReleaseSections.lines(body)
@@ -62,8 +64,13 @@ internal object ModInfoFields {
             val match = label.matchEntire(line.text.trim()) ?: continue
             if (!plain(line)) continue
             val languages = match.groupValues[1].contains("lang", true) || match.groupValues[1].contains("locale", true)
+            val cpu = match.groupValues[1].contains("cpu", true)
+            fun entriesFor(text: String): List<String>? = if (cpu) {
+                separators.split(text.trimEnd(',', ';', '/', '|', '·', '.')).map(String::trim)
+                    .takeIf { it.all(architecture::matches) }
+            } else values(text, languages)
             val raw = match.groupValues[2].trim()
-            val entries = if (raw.isEmpty()) mutableListOf() else values(raw, languages)?.toMutableList() ?: continue
+            val entries = if (raw.isEmpty()) mutableListOf() else entriesFor(raw)?.toMutableList() ?: continue
             val nodes = line.nodes.toMutableList()
             var continuation = raw.isEmpty() || raw.last() in ",;/|·"
             while (index < lines.size) {
@@ -71,7 +78,7 @@ internal object ModInfoFields {
                 val text = next.text.trim()
                 if (!continuation && !separators.containsMatchIn(text)) break
                 if (!plain(next) || (languages && (':' in text || '：' in text))) break
-                val more = values(text, languages) ?: break
+                val more = entriesFor(text) ?: break
                 if (languages && more.none(::knownLanguage) && !more.all(::qualifiedLocale) &&
                     (!continuation || !more.all(unlistedLanguage::matches))) break
                 entries += more
@@ -82,7 +89,11 @@ internal object ModInfoFields {
             if (entries.isEmpty()) continue
             val distinct = entries.distinctBy { it.lowercase(Locale.ROOT) }
             if (languages && !looksLikeLanguageList(distinct)) continue
-            fields += if (languages) ModInfoPart.Languages(distinct) else ModInfoPart.Densities(distinct)
+            fields += when {
+                languages -> ModInfoPart.Languages(distinct)
+                cpu -> ModInfoPart.Architectures(distinct)
+                else -> ModInfoPart.Densities(distinct)
+            }
             nodes.forEach { groupByNode[it] = fields.size }
         }
         if (fields.isEmpty()) return emptyList()

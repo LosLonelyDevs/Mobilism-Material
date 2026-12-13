@@ -21,6 +21,9 @@ enum class BrowseTab(@androidx.annotation.StringRes val labelRes: Int) {
     Home(org.mobilism.material.R.string.browse_tab_home),
     Latest(org.mobilism.material.R.string.browse_tab_latest),
     Top(org.mobilism.material.R.string.browse_tab_top),
+    Categories(org.mobilism.material.R.string.browse_tab_categories);
+
+    val isFeed get() = this == Latest || this == Top
 }
 enum class HomeCollection { Latest, Popular, Categories, Reviews, Discussions, Discover }
 

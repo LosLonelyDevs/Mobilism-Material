@@ -14,16 +14,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import org.mobilism.material.R
 
 @Composable
-internal fun ModInfoContent(html: String, baseUrl: String, onRelease: (Long) -> Unit, descriptionTitle: String? = null) {
+internal fun ModInfoContent(html: String, baseUrl: String, onRelease: (Long) -> Unit, descriptionTitle: String? = null,
+    modSection: Boolean = false) {
     val markdown = LocalForumFormatting.current.markdown
     val parts = remember(html, baseUrl, markdown) { ModInfoFields.parse(html, baseUrl, markdown) }
     if (parts.isEmpty()) {
-        ReleaseBody(html, baseUrl, onRelease, cleanUp = true, descriptionTitle = descriptionTitle)
+        ReleaseBody(html, baseUrl, onRelease, cleanUp = true, descriptionTitle = descriptionTitle, modBullets = modSection)
         return
     }
     for ((index, part) in parts.withIndex()) {
@@ -32,11 +35,18 @@ internal fun ModInfoContent(html: String, baseUrl: String, onRelease: (Long) -> 
         }
         when (part) {
             is ModInfoPart.Body -> ReleaseBody(part.html, baseUrl, onRelease, cleanUp = true, allowMarkdown = false,
-                descriptionTitle = descriptionTitle.takeIf { index == 0 })
-            is ModInfoPart.Densities -> ModInfoValue(stringResource(R.string.release_screen_densities),
+                descriptionTitle = descriptionTitle.takeIf { index == 0 }, modBullets = modSection && index == 0)
+            is ModInfoPart.Densities -> ModInfoDropdown(stringResource(R.string.release_screen_densities),
+                pluralStringResource(R.plurals.release_density_count, part.values.size, part.values.size),
                 stringResource(R.string.release_dpi_values, part.values.joinToString(" · ")))
-            is ModInfoPart.Languages -> if (part.expandable) ModInfoLanguages(part.values)
-                else ModInfoValue(stringResource(R.string.release_languages), part.values.joinToString(", "))
+            is ModInfoPart.Architectures -> ModInfoDropdown(stringResource(R.string.release_architectures),
+                pluralStringResource(R.plurals.release_architecture_count, part.values.size, part.values.size),
+                part.values.joinToString(", "))
+            is ModInfoPart.Languages -> if (part.expandable || modSection) {
+                ModInfoDropdown(stringResource(R.string.release_languages),
+                    pluralStringResource(R.plurals.release_locale_count, part.values.size, part.values.size),
+                    part.values.joinToString(", "))
+            } else ModInfoValue(stringResource(R.string.release_languages), part.values.joinToString(", "))
         }
     }
 }
@@ -50,23 +60,36 @@ private fun ModInfoValue(label: String, value: String) {
 }
 
 @Composable
-private fun ModInfoLanguages(values: List<String>) {
-    var expanded by rememberSaveable(values) { mutableStateOf(false) }
+private fun ModInfoDropdown(label: String, summary: String, value: String) {
+    var expanded by rememberSaveable(label, value) { mutableStateOf(false) }
     val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+    val titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val summaryStyle = MaterialTheme.typography.bodyMedium
+    val measurer = rememberTextMeasurer()
     Column {
         Surface(onClick = { expanded = !expanded }, color = Color.Transparent, shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth().semantics { stateDescription = state }) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.release_languages), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text(pluralStringResource(R.plurals.release_locale_count, values.size, values.size),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null,
-                    Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                val required = measurer.measure(label, titleStyle, softWrap = false).size.width +
+                    measurer.measure(summary, summaryStyle, softWrap = false).size.width +
+                    with(androidx.compose.ui.platform.LocalDensity.current) {
+                        16.dp.roundToPx() + 8.dp.roundToPx() + 20.dp.roundToPx()
+                    }
+                val showSummary = required <= constraints.maxWidth
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f), style = titleStyle)
+                    if (showSummary) {
+                        Text(summary, Modifier.padding(start = 16.dp), style = summaryStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null,
+                        Modifier.size(20.dp), tint = MaterialTheme.colorScheme.secondary)
+                }
             }
         }
         AnimatedVisibility(expanded) {
-            Text(values.joinToString(", "), style = MaterialTheme.typography.bodyMedium,
+            Text(value, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), style = summaryStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

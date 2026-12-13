@@ -116,6 +116,47 @@ class HolidaySnowfallTest {
         }
     }
 
+    @Test fun holidayControlsShareAvailabilityAndKeepTheirValues() {
+        val context = object : ContextWrapper(compose.activity) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("holiday-controls-$name", mode)
+        }
+        val prefs = context.getSharedPreferences("material-appearance", 0)
+        prefs.edit().clear().commit()
+        try {
+            val store = AppearanceStore(context)
+            val available = mutableStateOf(true)
+            val lights = context.getString(R.string.holiday_lights)
+            val opacity = context.getString(R.string.snow_opacity)
+            val volume = context.getString(R.string.snow_volume)
+            compose.setContent {
+                val state by store.state.collectAsState()
+                MobilismTheme {
+                    HolidaySnowHost(available.value, state.holidaySnow, state.snow) {
+                        AppearanceScreen(state, store) {}
+                    }
+                }
+            }
+            val list = compose.onNode(hasScrollToIndexAction())
+            fun adjust(label: String, value: Float) {
+                list.performScrollToNode(hasContentDescription(label))
+                compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+            }
+            adjust(opacity, 75f)
+            adjust(volume, 225f)
+            list.performScrollToNode(hasContentDescription(lights))
+            compose.onNodeWithContentDescription(lights).assertIsOff().performClick().assertIsOn()
+            val restored = AppearanceStore(context).state.value.snow
+            assertTrue(restored.lights)
+            assertEquals(75, restored.opacity)
+            assertEquals(225, restored.volume)
+            compose.runOnIdle { available.value = false }
+            listOf(opacity, volume, lights).forEach { compose.onNodeWithContentDescription(it).assertDoesNotExist() }
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
     @Test fun snowMovesBehindThePageAndStopsForReducedMotionOrOptOut() {
         val available = mutableStateOf(false)
         val enabled = mutableStateOf(true)

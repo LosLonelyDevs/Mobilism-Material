@@ -51,6 +51,17 @@ object ReleaseSections {
 
     internal fun isAdvertisingNotice(text: String) = advertising.matches(text.trim())
 
+    fun overview(sections: List<ReleaseTextSection>, title: String): String? {
+        val html = sections.firstOrNull { it.kind == ReleaseSection.Description }?.html ?: return null
+        val lead = html.split(Regex("""(?i)\[break\]|<!--\s*break\s*-->"""), limit = 2).first()
+        val prose = lines(Jsoup.parseBodyFragment(lead).body()).asSequence()
+            .filterNot { it.linkOnly }
+            .map { it.text.trim() }
+            .filterNot { it.equals(title.trim(), ignoreCase = true) || it.startsWith("Requirements:", true) ||
+                it.startsWith("More info:", true) || it.startsWith("https://", true) }
+        return prose.firstOrNull { it.isNotBlank() }
+    }
+
     fun parse(html: String, releaseTitle: String = "", cleanUp: Boolean = false): List<ReleaseTextSection> {
         val body = Jsoup.parseBodyFragment(html).body()
         val lines = lines(body)

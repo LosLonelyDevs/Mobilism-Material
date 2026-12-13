@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             MobilismTheme(theme, appearance.font, appearance.reduceMotion, appearance.customFontFile) {
-                HolidaySnowHost(rememberHolidaySnowAvailable(snowGate), appearance.holidaySnow) {
+                HolidaySnowHost(rememberHolidaySnowAvailable(snowGate), appearance.holidaySnow, appearance.snow) {
                     org.mobilism.material.ui.ConnectionRecoveryHost(app.connectionRecovery) {
                         MobilismApp(app, notificationRelease, fromNotification = fromNotification, notificationMessage = notificationMessage, linkedPost = linkedPost) {
                             linkedPost = null

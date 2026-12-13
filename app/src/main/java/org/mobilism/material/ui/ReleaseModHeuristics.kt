@@ -6,7 +6,8 @@ import org.jsoup.Jsoup
 internal object ReleaseModHeuristics {
     private val titleTag = Regex("""\[([^\[\]]+)]""")
     private val modifiedTag = Regex("""(?i)^(?:mod(?:ded)?|patched|unlocked|premium|pro)(?:\s.*)?$""")
-    private val version = Regex("""(?i)^(.+?)\s+v?\d+(?:\.\d+)+(?:[-+][\w.-]+)?$""")
+    private val version = Regex("""(?i)^(.+?)\s+v?(\d+(?:\.\d+)+(?:[-+][\w.-]+)?)$""")
+    private val patchTag = Regex("""(?i)\bpatch(?:es)?$""")
     private val bullet = Regex("""^(?:[-•●◉✓✔★]|\d+[.)])\s*""")
     private val decoration = Regex("""^[\s\p{So}\p{Sk}\p{Cf}*#_\[\]<>|=~\-]+|[\s\p{So}\p{Sk}\p{Cf}*#_\[\]<>|=~\-:]+$""")
     private val strongFeatures = listOf(
@@ -27,6 +28,10 @@ internal object ReleaseModHeuristics {
         val tags = titleTag.findAll(title).map { it.groupValues[1].trim() }.toList()
         val names = tags.filterNot(modifiedTag::matches).map { it.lowercase() }.toSet()
         val modifiedRelease = tags.any(modifiedTag::matches)
+        val patchVersions = tags.mapNotNull { tag ->
+            val match = version.matchEntire(tag) ?: return@mapNotNull null
+            match.groupValues[2].lowercase().takeIf { patchTag.containsMatchIn(match.groupValues[1]) }
+        }
         fun eligible(index: Int) = index in lines.indices && !lines[index].boundary && lines[index].kind == ReleaseSection.Description
         fun label(index: Int) = lines[index].text.trim().replace(decoration, "").trim()
         fun featureText(index: Int) = lines[index].text.trim().replaceFirst(bullet, "").trim()
@@ -44,9 +49,9 @@ internal object ReleaseModHeuristics {
         }
         fun patchListEnd(start: Int): Int {
             val heading = lines[start]
-            if (heading.boundary || heading.kind == ReleaseSection.Mod || heading.text.length > 100 ||
-                version.matchEntire(label(start))?.groupValues?.get(1)?.endsWith(" patches", ignoreCase = true) != true ||
-                !header(start)) return start
+            if (heading.boundary || heading.kind == ReleaseSection.Mod || heading.text.length > 100) return start
+            val match = version.matchEntire(label(start)) ?: return start
+            if (!match.groupValues[1].endsWith(" patches", ignoreCase = true) || !header(start)) return start
             var end = start + 1
             var actions = 0
             while (end < lines.size && !lines[end].boundary && lines[end].kind == heading.kind) {
@@ -57,7 +62,10 @@ internal object ReleaseModHeuristics {
                 if (action) actions++
                 end++
             }
-            return if (actions >= 2) end else start
+            // Some patch authors list feature names instead of actions. Require the title to confirm the version.
+            val descriptive = end - start >= 3 && match.groupValues[2].lowercase() in patchVersions &&
+                (start + 1 until end).all(::isBullet)
+            return if (actions >= 2 || descriptive) end else start
         }
         fun nearbyAdvertising(start: Int, end: Int): Boolean {
             fun scan(from: Int, step: Int): Boolean {
