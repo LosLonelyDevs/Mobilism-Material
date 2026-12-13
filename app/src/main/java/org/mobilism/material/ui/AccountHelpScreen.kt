@@ -29,11 +29,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.mobilism.material.R
 import org.mobilism.material.data.MobilismRepository
 import org.mobilism.material.designsystem.AppIconButton
 import org.mobilism.material.designsystem.ExpressiveButton
@@ -49,10 +51,11 @@ fun AccountHelpScreen(register: Boolean, repository: MobilismRepository, onBack:
     var sent by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<ScreenError?>(null) }
     val scope = rememberCoroutineScope()
+    val invalidFields = stringResource(R.string.account_help_invalid_fields)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { AppHeading(if (register) "Registration" else "Forgot password", HeadingLevel.Page) }, navigationIcon = {
-            AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack)
+        topBar = { TopAppBar(title = { AppHeading(stringResource(if (register) R.string.account_help_registration else R.string.account_help_forgot_password), HeadingLevel.Page) }, navigationIcon = {
+            AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack)
         }) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
@@ -61,18 +64,18 @@ fun AccountHelpScreen(register: Boolean, repository: MobilismRepository, onBack:
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 if (sent) {
-                    Text(if (register) "Registration submitted. Check your email for the next step." else "If that email belongs to an account, recovery instructions will be sent to it.")
-                    ExpressiveButton(onBack) { Text("Back to login") }
+                    Text(stringResource(if (register) R.string.account_help_registration_sent else R.string.account_help_recovery_sent))
+                    ExpressiveButton(onBack) { Text(stringResource(R.string.account_help_back_to_login)) }
                 } else {
-                    if (register) OutlinedTextField(username, { username = it }, label = { Text("Username") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(email, { email = it }, label = { Text("Email") }, enabled = !busy, singleLine = true,
+                    if (register) OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.login_username)) }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.account_help_email)) }, enabled = !busy, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-                    if (register) OutlinedTextField(password, { password = it }, label = { Text("Password") }, enabled = !busy, singleLine = true,
+                    if (register) OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.login_password)) }, enabled = !busy, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
                     error?.let { ErrorPanel(it) }
                     ExpressiveButton(onClick = {
                         if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || (register && (username.isBlank() || password.isEmpty()))) {
-                            error = ScreenError("Complete the required fields with a valid email address.")
+                            error = ScreenError(invalidFields)
                         } else if (!busy) scope.launch {
                             busy = true
                             error = null
@@ -84,8 +87,8 @@ fun AccountHelpScreen(register: Boolean, repository: MobilismRepository, onBack:
                             catch (failure: Exception) { error = failure.forScreen() }
                             finally { busy = false }
                         }
-                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (register) "Sign up" else "Send recovery email") }
-                    if (busy) LoadingState("Sending…", Modifier.fillMaxWidth())
+                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (register) R.string.account_help_sign_up else R.string.account_help_send_recovery)) }
+                    if (busy) LoadingState(stringResource(R.string.account_help_sending), Modifier.fillMaxWidth())
                 }
             }
         }

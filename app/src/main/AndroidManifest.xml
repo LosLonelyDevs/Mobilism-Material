@@ -27,6 +27,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MobilismMaterial"
         android:usesCleartextTraffic="false">
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data android:name="autoStoreLocales" android:value="true" />
+        </service>
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync" />
         <!-- Android reuses provider instances by component class, so each authority needs its own class. -->

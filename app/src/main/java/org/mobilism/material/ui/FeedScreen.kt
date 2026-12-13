@@ -46,6 +46,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import org.mobilism.material.designsystem.AppTextButton
@@ -163,7 +164,7 @@ fun FeedScreen(
                         val style = section.style()
                         val interaction = remember { MutableInteractionSource() }
                         NavigationDrawerItem(
-                            label = { Text(section.label) }, selected = state.section == section,
+                            label = { Text(stringResource(section.labelRes())) }, selected = state.section == section,
                             icon = { Icon(style.icon, null) },
                             colors = NavigationDrawerItemDefaults.colors(
                                 selectedContainerColor = style.accent, selectedTextColor = style.onAccent,
@@ -222,7 +223,7 @@ fun FeedScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        AppHeading(state.section.label, HeadingLevel.Page, style = MaterialTheme.typography.titleLarge,
+                        AppHeading(stringResource(state.section.labelRes()), HeadingLevel.Page, style = MaterialTheme.typography.titleLarge,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     navigationIcon = { AppIconButton(Icons.Outlined.Menu, stringResource(R.string.drawer_open), { scope.launch { drawer.open() } }) },
@@ -361,4 +362,11 @@ private fun DrawerAccountAction(label: String, onClick: () -> Unit) {
         icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, null) }, onClick = onClick,
         interactionSource = interaction, modifier = Modifier.padding(horizontal = 12.dp).focusOutline(interaction),
     )
+}
+
+@StringRes
+private fun ContentSection.labelRes(): Int = when (this) {
+    ContentSection.Apps -> R.string.category_section_apps
+    ContentSection.Games -> R.string.category_section_games
+    ContentSection.Books -> R.string.category_section_books
 }

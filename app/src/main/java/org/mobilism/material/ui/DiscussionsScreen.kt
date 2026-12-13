@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +41,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import org.jsoup.Jsoup
+import org.mobilism.material.R
 import org.mobilism.material.data.*
 import org.mobilism.material.designsystem.*
 import java.text.DateFormat
@@ -201,7 +204,9 @@ private fun DiscussionCategories(state: DiscussionsState, onArea: (DiscussionAre
                                     Text(category.name, style = MaterialTheme.typography.titleMedium, color = accent)
                                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        Text(category.topics?.let { "$it topics" } ?: "Browse conversations",
+                                        val topics = category.topics
+                                        Text(if (topics != null) pluralStringResource(R.plurals.discussion_topics,
+                                            topics.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topics) else "Browse conversations",
                                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         state.categoryActivity[category.key]?.let { timestamp ->
@@ -263,9 +268,13 @@ private fun DiscussionTopics(state: DiscussionsState, onTopic: (DiscussionTopic)
                                     SingleLineMetadataRow(10.dp, listCard = true, metadata = {
                                         ReleasePostDate(topic.activityAt, textStyle = MaterialTheme.typography.labelSmall)
                                         MetadataCount(Icons.Outlined.ChatBubbleOutline, topic.replies.toString(),
-                                            if (topic.replies == 1L) "1 reply" else "${topic.replies} replies", MaterialTheme.colorScheme.primary)
+                                            pluralStringResource(R.plurals.release_replies,
+                                                topic.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topic.replies),
+                                            MaterialTheme.colorScheme.primary)
                                         MetadataCount(Icons.Outlined.Visibility, topic.views.toString(),
-                                            if (topic.views == 1L) "1 view" else "${topic.views} views", LocalAppTheme.current.featured)
+                                            pluralStringResource(R.plurals.discussion_views,
+                                                topic.views.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topic.views),
+                                            LocalAppTheme.current.featured)
                                     }) {
                                         if (topic.pinned) Box(Modifier.padding(top = 12.dp)) { PinnedBadge() }
                                     }
@@ -278,10 +287,14 @@ private fun DiscussionTopics(state: DiscussionsState, onTopic: (DiscussionTopic)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                            Text("${topic.replies} replies", Modifier.weight(1f, fill = false),
+                                            Text(pluralStringResource(R.plurals.release_replies,
+                                                topic.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topic.replies),
+                                                Modifier.weight(1f, fill = false),
                                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${topic.views} views", Modifier.weight(1f, fill = false),
+                                            Text(pluralStringResource(R.plurals.discussion_views,
+                                                topic.views.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topic.views),
+                                                Modifier.weight(1f, fill = false),
                                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
@@ -338,8 +351,12 @@ private fun DiscussionReader(state: DiscussionsState, onMore: (Boolean) -> Unit,
                 AppHeading(topic.title, HeadingLevel.Section, style = MaterialTheme.typography.headlineMedium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (topic.pinned) PinnedBadge()
-                    Text("${topic.replies} replies · ${topic.views} views", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.discussion_replies_and_views,
+                        pluralStringResource(R.plurals.release_replies,
+                            topic.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topic.replies),
+                        pluralStringResource(R.plurals.discussion_views,
+                            topic.views.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topic.views)),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

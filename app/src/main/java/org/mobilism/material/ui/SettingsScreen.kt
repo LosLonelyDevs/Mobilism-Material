@@ -166,6 +166,7 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
         SettingsList(Modifier.padding(insets), state = listState) {
             item("preferences-section") { SettingsSectionLabel(stringResource(R.string.settings_preferences)) }
             item("appearance") { SettingsNavigationRow(stringResource(R.string.appearance_title), stringResource(R.string.settings_appearance_summary), Icons.Outlined.Palette, onAppearance) }
+            item("language") { LanguageSetting() }
             messageNotifications?.let { setting -> item("message-notifications") { setting() } }
             item("landing-page") { LandingPageSetting(landingPage, onLandingPage) }
             item("content") { ContentVisibilitySetting(hideAdult, onHideAdult) }

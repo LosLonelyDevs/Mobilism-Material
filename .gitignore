@@ -25,6 +25,7 @@ dist/
 /smali*/
 /sources/
 /unknown/
+.serena/
 
 # Gradle / Kotlin source rewrite
 .gradle/

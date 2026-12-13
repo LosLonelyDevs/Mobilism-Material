@@ -17,6 +17,7 @@ work = "2.11.2"
 webkit = "1.18.0"
 
 [libraries]
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version = "1.7.1" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-work = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
