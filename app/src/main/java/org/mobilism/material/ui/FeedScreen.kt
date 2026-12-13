@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -74,8 +77,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mobilism.material.R
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -126,6 +129,8 @@ fun FeedScreen(
     onReleasesViewed: (ContentSection, List<Release>) -> Unit = { _, _ -> },
     homeRefreshing: Boolean = false,
     homeBusy: Boolean = homeRefreshing,
+    visibleTabs: List<BrowseTab> = listOf(BrowseTab.Home, BrowseTab.Latest, BrowseTab.Top),
+    infiniteScroll: Boolean = false,
 ) {
     val theme = LocalAppTheme.current
     val sectionStyle = state.section.style()
@@ -145,10 +150,25 @@ fun FeedScreen(
         onApply = onFilters, onDismiss = { showFilters = false },
         customCategories = customCategories, onManageCategories = { showFilters = false; onManageCategories() },
     )
-    LaunchedEffect(tab, listState, state.page, state.items.size, state.busy, state.canLoadMore, state.error, state.awaitingMore) {
-        if (tab != BrowseTab.Home && !state.busy && state.canLoadMore && state.error == null && !state.awaitingMore) {
-            if (state.items.isNotEmpty()) snapshotFlow { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.items.size - 3 }
-                .distinctUntilChanged().filter { it }.collect { onMore() }
+    val automatic = infiniteScroll && tab.isFeed && !state.awaitingMore && state.items.isNotEmpty()
+    var waiting by remember(listState, tab, state.page, automatic) { mutableStateOf(false) }
+    LaunchedEffect(automatic, listState, tab, state.page, state.items.size, state.busy, state.canLoadMore, state.error) {
+        if (automatic && !state.busy && state.canLoadMore && state.error == null) {
+            val readyAt = android.os.SystemClock.elapsedRealtime() + 3000L
+            fun nearEnd() = (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= state.items.size - 3
+            while (true) {
+                snapshotFlow { listState.isScrollInProgress && listState.lastScrolledForward && nearEnd() }.first { it }
+                waiting = true
+                try {
+                    delay((readyAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                    if (nearEnd()) {
+                        onMore()
+                        break
+                    }
+                } finally {
+                    waiting = false
+                }
+            }
         }
     }
     ModalNavigationDrawer(
@@ -229,7 +249,7 @@ fun FeedScreen(
                     navigationIcon = { AppIconButton(Icons.Outlined.Menu, stringResource(R.string.drawer_open), { scope.launch { drawer.open() } }) },
                     actions = {
                         AppIconButton(Icons.Outlined.Search, stringResource(R.string.feed_search), onSearch)
-                        if (tab != BrowseTab.Home) AppIconToggleButton(Icons.Outlined.ViewHeadline,
+                        if (tab.isFeed) AppIconToggleButton(Icons.Outlined.ViewHeadline,
                             stringResource(if (compact) R.string.feed_use_detailed else R.string.feed_use_compact), compact, sectionStyle.accent, onCompact)
                         AppIconButton(Icons.Outlined.FilterList, stringResource(R.string.feed_filters), openFilters)
                     },
@@ -243,20 +263,33 @@ fun FeedScreen(
             },
         ) { padding ->
             Column(Modifier.padding(padding)) {
-                val tabs = if (homeContent != null) BrowseTab.entries else listOf(BrowseTab.Latest, BrowseTab.Top)
-                PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0)) {
+                val tabs = if (homeContent != null) visibleTabs else listOf(BrowseTab.Latest, BrowseTab.Top)
+                if (tab in tabs) PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab)) {
                     tabs.forEach { item ->
                         val interaction = remember { MutableInteractionSource() }
                         Tab(
                             selected = tab == item, onClick = { onTab(item) },
                             selectedContentColor = sectionStyle.accent,
                             interactionSource = interaction, modifier = Modifier.focusOutline(interaction),
-                            text = { Text(stringResource(item.labelRes)) },
-                        )
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 14.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(stringResource(item.labelRes), style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
+                }
+                if (tab in tabs) LocalHolidayLightBackground.current?.let { background ->
+                    HolidayLights(Modifier.fillMaxWidth().height(24.dp).testTag("browse-lights"), background,
+                        tabCount = tabs.size)
                 }
                 StoreTabContent(tab, Modifier.weight(1f)) { selectedTab ->
                     savedTabs.SaveableStateProvider("${state.section}-$selectedTab") {
+                        if (selectedTab == BrowseTab.Categories) {
+                            CategoryBrowser(categories, customCategories, onLoadCategories, onFilters)
+                            return@SaveableStateProvider
+                        }
                         FeedRefreshContainer(
                             refreshing = if (selectedTab == BrowseTab.Home) homeRefreshing else state.refreshing,
                             busy = if (selectedTab == BrowseTab.Home) homeBusy else state.busy,
@@ -277,10 +310,20 @@ fun FeedScreen(
                                         ReleaseCard(release, sectionStyle.accent, compact,
                                             isNew = state.order == FeedOrder.Latest && release.id in state.newReleaseIds) { onRelease(release.id) }
                                     }
-                                    if (state.busy && !state.refreshing)
+                                    if (automatic && (waiting || state.busy && !state.refreshing))
+                                        item(key = "next-page") {
+                                            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                                androidx.compose.material3.ContainedLoadingIndicator()
+                                            }
+                                        }
+                                    else if (state.busy && !state.refreshing)
                                         item(key = "loading") { LoadingState(stringResource(R.string.feed_loading), Modifier.fillMaxWidth()) }
-                                    if (!state.busy && state.awaitingMore && state.error == null && state.canLoadMore)
-                                        item(key = "continue") { AppTextButton(stringResource(R.string.feed_more), onMore, Modifier.fillMaxWidth()) }
+                                    if (!state.busy && !waiting && state.page > 0 && state.error == null && state.canLoadMore)
+                                        item(key = "continue") {
+                                            // A short page may fit without a scroll gesture.
+                                            if (!automatic || !listState.canScrollBackward)
+                                                AppTextButton(stringResource(R.string.feed_more), onMore, Modifier.fillMaxWidth())
+                                        }
                                     state.error?.let { error -> item(key = "error") {
                                         ErrorPanel(error, onRetry = if (state.items.isEmpty()) onRefresh else onMore)
                                     } }
@@ -302,42 +345,45 @@ fun FeedScreen(
 internal fun ReleaseCard(release: Release, accent: Color, compact: Boolean = false, isNew: Boolean = false, onClick: () -> Unit) {
     val title = remember(release.title, release.section) { ReleaseTitles.parse(release.title, release.section) }
     val thumbnailSize = if (compact) 88.dp else 128.dp
+    val thumbnailPixels = with(LocalDensity.current) { thumbnailSize.roundToPx() }
     val titleLines = 2
     val subtitleLines = if (compact) 1 else 2
     val titleStyle = MaterialTheme.typography.titleMedium
     val subtitleStyle = MaterialTheme.typography.bodySmall
-    val subtitleGap = 4.dp
-    val authorGap = 2.dp
-    val textHeight = with(LocalDensity.current) {
-        val subtitleHeight = subtitleStyle.lineHeight.toDp()
-        val authorHeight = if (compact) subtitleHeight else maxOf(24.dp, subtitleHeight)
-        titleStyle.lineHeight.toDp() * titleLines + subtitleHeight * subtitleLines + authorHeight + subtitleGap + authorGap
-    }
+    val subtitleGap = 2.dp
     ExpressiveCard(onClick, Modifier.fillMaxWidth().testTag("release-${release.id}"), colors = CardDefaults.cardColors(
         containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, accent, 0.06f),
     )) {
         val inset = if (compact) 12.dp else 16.dp
         Column(Modifier.padding(start = inset, top = inset, end = inset, bottom = 4.dp)) {
-            Row(Modifier.fillMaxWidth().height(maxOf(thumbnailSize, textHeight)), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ReleaseArtwork(
                     model = release.thumbnail, contentDescription = null,
                     error = painterResource(R.drawable.ic_mobilism),
-                    modifier = Modifier.size(thumbnailSize).clip(MaterialTheme.shapes.medium).testTag("release-artwork-${release.id}"),
+                    modifier = Modifier.size(thumbnailSize).alignBy { it.measuredHeight }
+                        .clip(MaterialTheme.shapes.medium).testTag("release-artwork-${release.id}"),
                     contentScale = ContentScale.Crop,
                 )
-                Column(Modifier.weight(1f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AppHeading(title.name, HeadingLevel.Subsection, Modifier.weight(1f), style = titleStyle,
-                            maxLines = titleLines, overflow = TextOverflow.Ellipsis)
-                        if (isNew) NewReleaseBadge(release.id)
+                Column(Modifier.weight(1f).heightIn(min = thumbnailSize).alignBy {
+                    it[CategoryChipBottom].takeUnless { edge -> edge == AlignmentLine.Unspecified } ?: thumbnailPixels
+                }, verticalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AppHeading(title.name, HeadingLevel.Subsection, Modifier.weight(1f), style = titleStyle,
+                                maxLines = titleLines, overflow = TextOverflow.Ellipsis)
+                            if (isNew) NewReleaseBadge(release.id)
+                        }
+                        if (title.subtitle.isNotBlank()) Text(title.subtitle, Modifier.padding(top = subtitleGap), style = subtitleStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
+                        UsernameLink(release.author, style = subtitleStyle,
+                            showAvatar = !compact, lookupIdentity = !compact)
                     }
-                    if (title.subtitle.isNotBlank()) Text(title.subtitle, Modifier.padding(top = subtitleGap), style = subtitleStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
-                    UsernameLink(release.author, Modifier.padding(top = authorGap), style = subtitleStyle,
-                        showAvatar = !compact, lookupIdentity = !compact)
+                    ReleaseMetadataFooter(release, singleRow = true, categoriesOnly = true) {}
                 }
             }
-            ReleaseMetadataFooter(release, singleRow = true, spacing = 10.dp, listCard = true) {
+            FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 ReleasePostDate(release.publishedAt, textStyle = MaterialTheme.typography.labelSmall)
                 ReleaseViewCount(release.views, numberOnly = true)
                 if (release.replies > 0) {

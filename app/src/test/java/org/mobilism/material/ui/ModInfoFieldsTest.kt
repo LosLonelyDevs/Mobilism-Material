@@ -62,7 +62,19 @@ class ModInfoFieldsTest {
         val languages = fields.filterIsInstance<ModInfoPart.Languages>().single()
         assertTrue(languages.expandable)
         assertEquals(codes, languages.values)
-        assertEquals("$cpu $dpi", Jsoup.parse(fields.filterIsInstance<ModInfoPart.Body>().single().html).text())
+        assertEquals(listOf("Armeabi-v7a", "Arm64-v8a", "X86_64"),
+            fields.filterIsInstance<ModInfoPart.Architectures>().single().values)
+        assertEquals(dpi, Jsoup.parse(fields.filterIsInstance<ModInfoPart.Body>().single().html).text())
+    }
+
+    @Test fun architectureListStopsAtDensitiesAndPreservesCredits() {
+        val result = parts("<b>➡ CPU architectures: arm64-v8a, armeabi-v7a,<br>x86, x86_64<br>" +
+            "Screen densities: 120, 160, 240, 320, 480, 640 dpi<br>Credit: Original author</b>")
+        assertEquals(ModInfoPart.Architectures(listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")), result[0])
+        assertEquals(ModInfoPart.Densities(listOf("120", "160", "240", "320", "480", "640")), result[1])
+        assertEquals("Credit: Original author", Jsoup.parse((result[2] as ModInfoPart.Body).html).select("b").text())
+        assertTrue(parts("CPU architectures: see device requirements").isEmpty())
+        assertTrue(parts("<code>CPU architectures: x86</code>").isEmpty())
     }
 
     @Test fun usesTheListStructureAcrossLinesAndPreservesUnfamiliarEntries() {

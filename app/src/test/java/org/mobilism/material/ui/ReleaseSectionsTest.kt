@@ -5,6 +5,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReleaseSectionsTest {
+    @Test fun versionedPatchBulletsCanDescribeFeaturesWithoutActionVerbs() {
+        val title = "TIDAL Music v2.222.0 [Material Patch v0.5.0]"
+        val html = "Listen offline.<br/><b><br/>MaterialTidal Patches 0.5.0<br/>" +
+            "- Dynamic smart caching<br/>- In-app patch settings<br/>- Albums &amp; playlists<br/>" +
+            "- Track swipe gestures</b><br/><br/><u>What's New:</u> <br/>Playback fixes."
+        val body = ReleaseContentParser.parse(html, emptyList(), "https://example.org/").bodyHtml
+        val sections = ReleaseSections.parse(body, title, cleanUp = true).associate { it.kind to Jsoup.parse(it.html) }
+        assertEquals("Listen offline.", sections.getValue(ReleaseSection.Description).text())
+        assertEquals("MaterialTidal Patches 0.5.0 - Dynamic smart caching - In-app patch settings " +
+            "- Albums & playlists - Track swipe gestures", sections.getValue(ReleaseSection.Mod).select("b").text())
+        assertEquals("Playback fixes.", sections.getValue(ReleaseSection.Changes).text())
+        assertFalse(ReleaseSections.parse(body, title, cleanUp = false).any { it.kind == ReleaseSection.Mod })
+    }
+
+    @Test fun descriptivePatchListsNeedMatchingPatchEvidence() {
+        val body = "<b>Community Patches 1.2<br>- Dark theme<br>- Playback settings</b>"
+        for (title in listOf("Music v1.2", "Music [Premium v1.2]", "Music [Community Patch v1.20]")) {
+            assertEquals(ReleaseSection.Description, ReleaseSections.parse(body, title, cleanUp = true).single().kind)
+        }
+        val title = "Music [Community Patch v1.2]"
+        assertEquals(ReleaseSection.Description, ReleaseSections.parse(
+            body.replace("Dark theme", "Dark theme when you subscribe"), title, cleanUp = true).single().kind)
+    }
+
+    @Test fun overviewSkipsTitleAndRequirementsAndStopsAtBreak() {
+        val html = "Reader<br>Requirements: Android 12<br><b>Overview:</b> Read &amp; save.[break]More text"
+        assertEquals("Read & save.", ReleaseSections.overview(ReleaseSections.parse(html), "Reader"))
+        assertNull(ReleaseSections.overview(ReleaseSections.parse("<b>Changelog:</b> Fixed bugs"), "Reader"))
+    }
+
     @Test fun customAdaptiveModInfoStartsItsOwnSectionInsideABoldBlock() {
         val html = "<b>Clear launcher data before installing.</b><br/><br/>" +
             "<b>Custom Adaptive Mod Info:<br/>Arm7/Arm64<br/>YouTube name Proper banner/logo<br/>" +

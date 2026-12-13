@@ -127,6 +127,40 @@ class CustomCategoriesTest {
         compose.runOnIdle { assertEquals(setOf(favorites.id), store.state.value.memberships(release())) }
     }
 
+    @Test fun creatingInManageReturnsToAssignmentOnceWithBothBackActions() {
+        val store = CustomCategoryStore(context())
+        val release = release()
+        store.create(ContentSection.Apps, "Pending")
+        compose.setContent { MobilismTheme {
+            val nav = rememberNavController()
+            NavHost(nav, startDestination = "release") {
+                composable("release") {
+                    CategoryAssignmentSheet(release, store, onDismiss = {}, onManage = {
+                        nav.navigate("manage") { launchSingleTop = true }
+                    })
+                }
+                composable("manage") {
+                    CustomCategoriesScreen(ContentSection.Apps, store, onBack = { nav.popBackStack() }, onRelease = {})
+                }
+            }
+        } }
+        compose.onNodeWithText("Pending").performClick()
+        for (name in listOf("System", "Toolbar")) {
+            compose.onNodeWithText("Manage").performClick()
+            compose.onNodeWithContentDescription("Create category").performClick()
+            compose.onNodeWithText("Category name").performTextInput(name)
+            compose.onNodeWithText("Save").performClick()
+            compose.onNodeWithText(name).assertIsDisplayed()
+            if (name == "System") compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            else compose.onNodeWithContentDescription("Back").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Add to categories").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Create category").assertDoesNotExist()
+            compose.onNode(hasText("Pending") and isToggleable()).assertIsOn()
+            compose.onNode(hasText(name) and isToggleable()).assertIsOff()
+        }
+    }
+
     @Test fun manageFromAssignmentPreservesDraftAndShowsUpdatedDescriptions() {
         val context = context()
         val store = CustomCategoryStore(context)
@@ -214,7 +248,7 @@ class CustomCategoriesTest {
         assertEquals(allCategories, compose.onNodeWithTag("release-1").getUnclippedBoundsInRoot())
     }
 
-    @Test fun cardsKeepTheirHeightAndPlaceCategoriesAfterDateAndViews() {
+    @Test fun cardsAlignCategoriesWithArtworkAboveUnclippedDateAndCounts() {
         val sample = release().copy(title = "Aloha Browser v2.15.1 [Premium]", categoryId = 20, views = 139, replies = 1,
             author = "Reader", thumbnail = "file:///android_asset/readme/aloha.png")
         val unassigned = sample.copy(id = 2, title = "Flud - Torrent Downloader for Android v2.0", author = "Uploader",
@@ -241,12 +275,14 @@ class CustomCategoriesTest {
             compose.onNodeWithContentDescription("0 comments", useUnmergedTree = true).assertDoesNotExist()
             val visibleViews = compose.onNodeWithContentDescription("139 views", useUnmergedTree = true).fetchSemanticsNode()
             assertEquals(visibleViews.size.width.toFloat(), visibleViews.boundsInRoot.width, 2f)
-            val chip = compose.onNodeWithText("Photography").getUnclippedBoundsInRoot()
+            val chipText = compose.onNodeWithText("Photography", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val card = compose.onNodeWithTag("release-1").getUnclippedBoundsInRoot()
-            assertTrue(views.left - date.right >= 9.dp && comments.left >= views.right && comments.right <= chip.left)
-            for (item in listOf(date, views, comments)) assertEquals(chip.bottom.value, item.bottom.value, 1f)
-            assertTrue((card.bottom - chip.bottom) <= 16.dp)
+            assertTrue(views.left - date.right >= 9.dp && comments.left >= views.right && comments.right <= card.right)
+            for (item in listOf(views, comments)) assertEquals(date.bottom.value, item.bottom.value, 1f)
+            assertTrue((card.bottom - date.bottom) <= 16.dp)
             val artwork = compose.onNodeWithTag("release-artwork-1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertEquals(artwork.bottom.value, (chipText.bottom + 6.dp).value, 1f)
+            assertTrue(chipText.left > artwork.right)
             assertTrue(date.top - artwork.bottom in 0.dp..26.dp)
             val uploader = compose.onNode(hasText("Reader") and hasAnyAncestor(hasTestTag("release-1")),
                 useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -256,9 +292,9 @@ class CustomCategoriesTest {
             assertTrue(uploader.left >= artwork.right && uploader.top >= title.bottom)
             assertTrue(uploader.top < artwork.bottom)
             val inset = if (isCompact) 12.dp else 16.dp
-            assertEquals((card.right - inset).value, chip.right.value, 1f)
+            assertTrue(chipText.right <= card.right - inset)
             val other = compose.onNodeWithTag("release-2").getUnclippedBoundsInRoot()
-            assertEquals((card.bottom - card.top).value, (other.bottom - other.top).value, 1f)
+            assertTrue(other.top >= card.bottom)
             capture(if (isCompact) "compact-category-footer" else "detailed-category-footer", compose.onNodeWithTag("card-comparison"))
         }
     }

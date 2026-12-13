@@ -6,6 +6,17 @@ import org.junit.Test
 import org.mobilism.material.settings.DeveloperPreferences
 
 class ForumFormattingTest {
+    @Test fun boldModBulletsBecomeBodyTextWithoutChangingHeadingsOrLinks() {
+        val html = "<b>◉ Removed ads<br>◉ Removed telemetry<br>◉ Removed <a href='/info'>restrictions</a></b><br><b>New Features</b>"
+        val formatted = ForumFormatting.format(html, "https://example.org/",
+            ForumFormattingOptions(cleanUpReleaseText = true, modBullets = true))
+        val body = Jsoup.parseBodyFragment(formatted).body()
+        assertEquals(listOf("Removed ads", "Removed telemetry", "Removed restrictions"), body.select("li").eachText())
+        assertTrue(body.select("li b, li strong, li big").isEmpty())
+        assertEquals("restrictions", body.select("li a").text())
+        assertEquals("New Features", body.select("h4").text())
+    }
+
     @Test fun descriptionPreservesBothVersionsInSmallerSecondaryText() {
         val title = "MovieboxTV v1.2.3.1113.03 v1.18.0"
         val block = format("<b>$title</b><br>Requirements: Android 9", cleanup = true).child(0)

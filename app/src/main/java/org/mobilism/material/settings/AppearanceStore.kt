@@ -13,9 +13,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.mobilism.material.R
+import org.mobilism.material.ui.BrowseTab
 import org.mobilism.material.designsystem.AppFont
 import org.mobilism.material.designsystem.ThemeCatalog
 import org.mobilism.material.designsystem.ThemeDefinition
+
+data class SnowSettings(val opacity: Int = 30, val volume: Int = 100, val lights: Boolean = false) {
+    companion object {
+        val opacityRange = 10..100 step 5
+        val volumeRange = 25..300 step 25
+    }
+}
 
 data class AppearanceState(
     val themeId: String = ThemeCatalog.default.id,
@@ -27,8 +35,12 @@ data class AppearanceState(
     val compactFeed: Boolean = false,
     val releaseTextCleanup: Boolean = true,
     val holidaySnow: Boolean = true,
+    val snow: SnowSettings = SnowSettings(),
+    val browseTabs: List<BrowseTab> = BrowseTab.entries,
 ) {
     val themes: List<ThemeDefinition> get() = ThemeCatalog.builtIn + customThemes
+    fun visibleBrowseTabs(categoryPage: Boolean): List<BrowseTab> =
+        browseTabs.filter { categoryPage || it != BrowseTab.Categories }.ifEmpty { listOf(BrowseTab.Home) }
     val theme: ThemeDefinition get() = ThemeCatalog.resolve(themeId, customThemes)
 }
 
@@ -44,7 +56,14 @@ class AppearanceStore(private val context: Context) {
         font = AppFont.entries.firstOrNull { it.name == preferences.getString("font", null) } ?: AppFont.Geist,
         reduceMotion = preferences.getBoolean("reduce-motion", false),
         compactFeed = preferences.getBoolean("compact-feed", false),
+        browseTabs = BrowseTab.entries.filter { it.name in preferences.getStringSet("browse-tabs", null).orEmpty() }
+            .ifEmpty { BrowseTab.entries },
         holidaySnow = preferences.getBoolean(HOLIDAY_SNOW, true),
+        snow = SnowSettings(
+            preferences.getInt(SNOW_OPACITY, SnowSettings().opacity).coerceIn(10, 100),
+            preferences.getInt(SNOW_VOLUME, SnowSettings().volume).coerceIn(25, 300),
+            preferences.getBoolean(HOLIDAY_LIGHTS, false),
+        ),
     )
 
     suspend fun load() = withContext(Dispatchers.IO) {
@@ -58,6 +77,7 @@ class AppearanceStore(private val context: Context) {
         mutableState.update { selected.copy(
             releaseTextCleanup = it.releaseTextCleanup,
             holidaySnow = it.holidaySnow,
+            snow = it.snow,
             font = if (selected.font == AppFont.Custom && customFont == null) AppFont.Geist else selected.font,
             customThemes = themes,
             customFontFile = customFont,
@@ -84,6 +104,23 @@ class AppearanceStore(private val context: Context) {
         mutableState.update { it.copy(holidaySnow = enabled) }
     }
 
+    fun setSnowOpacity(value: Int) {
+        if (value !in SnowSettings.opacityRange || value == mutableState.value.snow.opacity) return
+        preferences.edit().putInt(SNOW_OPACITY, value).apply()
+        mutableState.update { it.copy(snow = it.snow.copy(opacity = value)) }
+    }
+
+    fun setSnowVolume(value: Int) {
+        if (value !in SnowSettings.volumeRange || value == mutableState.value.snow.volume) return
+        preferences.edit().putInt(SNOW_VOLUME, value).apply()
+        mutableState.update { it.copy(snow = it.snow.copy(volume = value)) }
+    }
+
+    fun setHolidayLights(enabled: Boolean) {
+        preferences.edit().putBoolean(HOLIDAY_LIGHTS, enabled).apply()
+        mutableState.update { it.copy(snow = it.snow.copy(lights = enabled)) }
+    }
+
     fun selectTheme(theme: ThemeDefinition) {
         preferences.edit().putString("theme", theme.id).apply()
         mutableState.update { it.copy(themeId = theme.id) }
@@ -93,6 +130,15 @@ class AppearanceStore(private val context: Context) {
         if (font == AppFont.Custom && mutableState.value.customFontFile == null) return
         preferences.edit().putString("font", font.name).apply()
         mutableState.update { it.copy(font = font) }
+    }
+
+    fun browseTab(tab: BrowseTab, visible: Boolean, categoryPage: Boolean) {
+        val state = mutableState.value
+        val current = state.browseTabs + state.visibleBrowseTabs(categoryPage)
+        val tabs = BrowseTab.entries.filter { if (it == tab) visible else it in current }
+        if (tabs.none { categoryPage || it != BrowseTab.Categories }) return
+        preferences.edit().putStringSet("browse-tabs", tabs.map { it.name }.toSet()).apply()
+        mutableState.update { it.copy(browseTabs = tabs) }
     }
 
     fun compactFeed(enabled: Boolean) {
@@ -148,6 +194,9 @@ class AppearanceStore(private val context: Context) {
         const val MAX_FONT_BYTES = 10L * 1024 * 1024
         const val RELEASE_TEXT_CLEANUP = "release-text-cleanup"
         const val HOLIDAY_SNOW = "holiday-snow-2026"
+        const val SNOW_OPACITY = "snow-opacity"
+        const val SNOW_VOLUME = "snow-volume"
+        const val HOLIDAY_LIGHTS = "holiday-lights"
     }
 
     fun reduceMotion(reduced: Boolean) {

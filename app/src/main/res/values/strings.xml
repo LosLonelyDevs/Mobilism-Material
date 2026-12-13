@@ -1,20 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="view_count_units">
+        <item>K</item>
+        <item>M</item>
+        <item>B</item>
+    </string-array>
+    <plurals name="release_view_count">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+    <string name="browse_tab_categories">Categories</string>
+    <string name="appearance_browse_tabs">Browse tabs</string>
+    <string name="comment_just_now">Just now</string>
+    <string name="comment_age_label">· %1$s</string>
+    <plurals name="comment_age_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="comment_age_hours">
+        <item quantity="one">%1$dh</item>
+        <item quantity="other">%1$dh</item>
+    </plurals>
+    <plurals name="comment_age_days">
+        <item quantity="one">%1$dd</item>
+        <item quantity="other">%1$dd</item>
+    </plurals>
+    <string name="dev_release_overview">Show release overview first</string>
+    <string name="dev_category_page">Categories tab</string>
+    <string name="release_details">Release details</string>
+    <string name="hidden_app_message">App hidden</string>
+    <string name="hidden_release_message">Release hidden</string>
     <string name="follow_have_version">I have this version</string>
     <string name="release_languages">Languages</string>
+    <string name="release_architectures">CPU architectures</string>
+    <plurals name="release_architecture_count">
+        <item quantity="one">%1$d ABI</item>
+        <item quantity="other">%1$d ABIs</item>
+    </plurals>
+    <plurals name="release_density_count">
+        <item quantity="one">%1$d size</item>
+        <item quantity="other">%1$d sizes</item>
+    </plurals>
     <string name="release_screen_densities">Screen densities</string>
     <string name="release_dpi_values">%1$s dpi</string>
     <plurals name="release_locale_count">
         <item quantity="one">%1$d locale</item>
         <item quantity="other">%1$d locales</item>
     </plurals>
-    <string name="hide_app">Filter App</string>
-    <string name="hide_book">Filter Book</string>
-    <string name="hide_series">Filter Series</string>
-    <string name="hide_game">Filter Game</string>
-    <string name="hide_release">Filter Release</string>
-    <string name="hidden_releases">Filtered releases</string>
-    <string name="unhide_release">Remove filter</string>
+    <string name="hide_app">Hide app</string>
+    <string name="hide_book">Hide book</string>
+    <string name="hide_series">Hide series</string>
+    <string name="hide_game">Hide game</string>
+    <string name="hide_release">Hide release</string>
+    <string name="hidden_releases">Hidden releases</string>
+    <string name="unhide_release">Unhide release</string>
     <string name="hidden_book_author">%1$s by %2$s</string>
     <string name="browse_tab_home">Home</string>
     <string name="browse_tab_latest">Latest</string>
@@ -133,10 +172,14 @@
     <string name="appearance_font">Font</string>
     <string name="appearance_motion">Motion</string>
     <string name="appearance_holiday_snow">Holiday snowfall</string>
+    <string name="snow_opacity">Snow opacity</string>
+    <string name="snow_volume">Snow volume</string>
+    <string name="holiday_lights">Christmas lights</string>
+    <string name="snow_percent">%1$d%%</string>
     <string name="appearance_compact_lists">Compact lists</string>
     <string name="appearance_compact_lists_summary">Show smaller rows in Latest and Top.</string>
     <string name="appearance_format_release_text">Format release text</string>
-    <string name="appearance_format_release_text_summary">Space paragraphs, highlight headings, and organize lists.</string>
+    <string name="appearance_format_release_text_summary">Clean up headings and lists.</string>
     <string name="appearance_reduce_motion">Reduce motion</string>
     <string name="appearance_reduce_motion_summary">Limit animations.</string>
 

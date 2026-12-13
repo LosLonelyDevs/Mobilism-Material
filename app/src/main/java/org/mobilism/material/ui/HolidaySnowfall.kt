@@ -9,6 +9,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -29,14 +35,18 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 import org.mobilism.material.designsystem.LocalReducedMotion
+import org.mobilism.material.settings.SnowSettings
 
 internal val LocalHolidaySnowAvailable = staticCompositionLocalOf { false }
+internal val LocalHolidayLightBackground = staticCompositionLocalOf<Color?> { null }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, content: @Composable () -> Unit) {
+internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, snow: SnowSettings = SnowSettings(),
+    content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val showSnow = available && enabled && !LocalReducedMotion.current
+    val showLights = available && snow.lights
     // Scaffolds paint the background role. Let the snow show through that role only.
     val screenColors = remember(colors, showSnow) {
         if (showSnow) colors.copy(background = Color.Transparent) else colors
@@ -44,10 +54,17 @@ internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, content: @Com
     Box(Modifier.fillMaxSize().background(colors.background)) {
         if (showSnow) HolidaySnowfall(
             if (colors.background.luminance() < 0.45f) Color.White else Color(0xFF6486A3),
-            Modifier.matchParentSize(),
+            Modifier.matchParentSize(), snow,
         )
-        CompositionLocalProvider(LocalHolidaySnowAvailable provides available) {
-            MaterialTheme(colorScheme = screenColors, motionScheme = MaterialTheme.motionScheme, content = content)
+        val inset = if (showLights) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier
+        if (showLights) HolidayLights(inset.fillMaxWidth().height(32.dp), colors.background)
+        Box(if (showLights) inset.padding(top = 32.dp) else Modifier) {
+            CompositionLocalProvider(
+                LocalHolidaySnowAvailable provides available,
+                LocalHolidayLightBackground provides colors.background.takeIf { showLights },
+            ) {
+                MaterialTheme(colorScheme = screenColors, motionScheme = MaterialTheme.motionScheme, content = content)
+            }
         }
     }
 }
@@ -55,12 +72,12 @@ internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, content: @Com
 private data class Flake(val x: Float, val y: Float, val radius: Float, val falls: Int, val alpha: Float)
 
 @Composable
-private fun HolidaySnowfall(color: Color, modifier: Modifier) {
+private fun HolidaySnowfall(color: Color, modifier: Modifier, snow: SnowSettings) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     if (!lifecycleState.isAtLeast(Lifecycle.State.STARTED)) return
     val flakes = remember {
         val random = Random(2026)
-        List(48) {
+        List(48 * SnowSettings.volumeRange.last / 100) {
             Flake(random.nextFloat(), random.nextFloat(), 0.9f + random.nextFloat() * 1.4f,
                 random.nextInt(1, 4), 0.14f + random.nextFloat() * 0.15f)
         }
@@ -71,7 +88,8 @@ private fun HolidaySnowfall(color: Color, modifier: Modifier) {
         label = "fall",
     )
     Canvas(modifier.graphicsLayer { }) {
-        val count = (size.width.toDp().value * size.height.toDp().value / 14_000f).toInt().coerceIn(1, flakes.size)
+        val base = (size.width.toDp().value * size.height.toDp().value / 14_000f).toInt().coerceIn(1, 48)
+        val count = (base * snow.volume / 100).coerceIn(1, flakes.size)
         val phase = progress
         val drift = 8.dp.toPx()
         for (i in 0 until count) {
@@ -79,7 +97,7 @@ private fun HolidaySnowfall(color: Color, modifier: Modifier) {
             val radius = flake.radius.dp.toPx()
             val x = flake.x * size.width + drift * sin((phase + flake.y) * 2.0 * PI).toFloat()
             val y = ((flake.y + phase * flake.falls) % 1f) * (size.height + 2 * radius) - radius
-            drawCircle(color, radius, Offset(x, y), alpha = flake.alpha)
+            drawCircle(color, radius, Offset(x, y), alpha = (flake.alpha * snow.opacity / 30f).coerceIn(0f, 1f))
         }
     }
 }
