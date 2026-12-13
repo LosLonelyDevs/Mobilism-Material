@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -280,10 +279,7 @@ fun FeedScreen(
                         }
                     }
                 }
-                if (tab in tabs) LocalHolidayLightBackground.current?.let { background ->
-                    HolidayLights(Modifier.fillMaxWidth().height(24.dp).testTag("browse-lights"), background,
-                        tabCount = tabs.size)
-                }
+                if (tab in tabs) BrowseHolidayLights(tabs.size)
                 StoreTabContent(tab, Modifier.weight(1f)) { selectedTab ->
                     savedTabs.SaveableStateProvider("${state.section}-$selectedTab") {
                         if (selectedTab == BrowseTab.Categories) {

@@ -17,13 +17,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mobilism.material.data.ContentSection
-import org.mobilism.material.data.DebridRepository
-import org.mobilism.material.data.DebridState
+import org.mobilism.material.settings.AppearanceStore
 import org.mobilism.material.data.FeedOrder
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.settings.LandingPage
 import org.mobilism.material.settings.LandingPageStore
-import org.mobilism.material.ui.SettingsScreen
+import org.mobilism.material.ui.BrowseTab
+import org.mobilism.material.ui.TabsScreen
 
 @RunWith(AndroidJUnit4::class)
 class LandingPageSettingsTest {
@@ -39,24 +39,26 @@ class LandingPageSettingsTest {
     }
 
     @After fun clearPreferences() {
+        context.getSharedPreferences("material-appearance", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("material-navigation", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     @Test fun pickerDefaultsToAppsHomeAndPersistsBooksTop() {
         val store = LandingPageStore(context)
-        val repository = DebridRepository(context)
+        val appearance = AppearanceStore(context)
         assertEquals(LandingPage(), store.state.value)
         compose.setContent {
             val page by store.state.collectAsState()
             MobilismTheme(reduceMotion = true) {
-                SettingsScreen(DebridState(), repository, {}, {}, {},
-                    landingPage = page, onLandingPage = store::select)
+                TabsScreen(appearance.state.value, appearance, false, page, store::select) {}
             }
         }
         compose.onNodeWithText("Apps · Home").assertIsDisplayed()
-        compose.onNodeWithText("Landing page").performClick()
-        compose.onNode(hasText("Apps · Home") and isSelected()).assertIsDisplayed()
-        compose.onNodeWithText("Books · Top").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Default Tab").performClick()
+        compose.onNode(hasText("Home") and isSelected()).assertIsDisplayed()
+        compose.onNodeWithText("Books").performClick()
+        compose.onNode(hasText("Top") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasText("Top") and isSelected()).assertIsDisplayed()
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         automation.waitForIdle(500, 5_000)
         val screenshot = File(compose.activity.getExternalFilesDir(null), "screenshots/landing-page.png")
@@ -64,10 +66,38 @@ class LandingPageSettingsTest {
         screenshot.outputStream().use {
             automation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
-        compose.onNodeWithText("Books · Top").performClick()
-        compose.onNodeWithText("Default landing page").assertDoesNotExist()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNodeWithText("Books · Top").assertIsDisplayed()
         assertEquals(LandingPage(ContentSection.Books, FeedOrder.Top), LandingPageStore(context).state.value)
+    }
+
+    @Test fun dragOrderSurvivesVisibilityChangesAndRestart() {
+        val store = LandingPageStore(context)
+        val appearance = AppearanceStore(context)
+        compose.setContent {
+            val page by store.state.collectAsState()
+            val state by appearance.state.collectAsState()
+            MobilismTheme(reduceMotion = true) {
+                TabsScreen(state, appearance, true, page, store::select) {}
+            }
+        }
+        compose.onNodeWithTag("drag-Top").performTouchInput {
+            swipe(center, center.copy(y = center.y - height * 2.3f))
+        }
+        val order = listOf(BrowseTab.Top, BrowseTab.Home, BrowseTab.Latest, BrowseTab.Categories)
+        compose.runOnIdle { assertEquals(order, AppearanceStore(context).state.value.visibleBrowseTabs(true)) }
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Apps · Top").assertIsDisplayed()
+        compose.onNodeWithText("Latest").performClick()
+        compose.onNodeWithText("Top").performClick()
+        compose.onNodeWithText("Categories").assertIsNotEnabled()
+        compose.onNodeWithText("Apps · Categories").assertIsDisplayed()
+        compose.onNodeWithText("Top").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(BrowseTab.Top, BrowseTab.Categories), AppearanceStore(context).state.value.visibleBrowseTabs(true))
+            assertEquals(BrowseTab.Categories, LandingPageStore(context).state.value.tab)
+        }
     }
 
     @Test fun explicitLandingPageOverridesLegacySectionAndInvalidValuesFallBack() {

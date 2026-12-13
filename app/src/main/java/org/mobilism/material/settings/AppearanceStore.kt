@@ -18,7 +18,7 @@ import org.mobilism.material.designsystem.AppFont
 import org.mobilism.material.designsystem.ThemeCatalog
 import org.mobilism.material.designsystem.ThemeDefinition
 
-data class SnowSettings(val opacity: Int = 30, val volume: Int = 100, val lights: Boolean = false) {
+data class SnowSettings(val opacity: Int = 30, val volume: Int = 100, val lights: Boolean = true) {
     companion object {
         val opacityRange = 10..100 step 5
         val volumeRange = 25..300 step 25
@@ -37,10 +37,12 @@ data class AppearanceState(
     val holidaySnow: Boolean = true,
     val snow: SnowSettings = SnowSettings(),
     val browseTabs: List<BrowseTab> = BrowseTab.entries,
+    val tabOrder: List<BrowseTab> = BrowseTab.entries,
 ) {
     val themes: List<ThemeDefinition> get() = ThemeCatalog.builtIn + customThemes
     fun visibleBrowseTabs(categoryPage: Boolean): List<BrowseTab> =
-        browseTabs.filter { categoryPage || it != BrowseTab.Categories }.ifEmpty { listOf(BrowseTab.Home) }
+        tabOrder.filter { it in browseTabs && (categoryPage || it != BrowseTab.Categories) }
+            .ifEmpty { listOf(BrowseTab.Home) }
     val theme: ThemeDefinition get() = ThemeCatalog.resolve(themeId, customThemes)
 }
 
@@ -58,11 +60,14 @@ class AppearanceStore(private val context: Context) {
         compactFeed = preferences.getBoolean("compact-feed", false),
         browseTabs = BrowseTab.entries.filter { it.name in preferences.getStringSet("browse-tabs", null).orEmpty() }
             .ifEmpty { BrowseTab.entries },
+        tabOrder = (preferences.getString("tab-order", null).orEmpty().split(',').mapNotNull { name ->
+            BrowseTab.entries.find { it.name == name }
+        } + BrowseTab.entries).distinct(),
         holidaySnow = preferences.getBoolean(HOLIDAY_SNOW, true),
         snow = SnowSettings(
             preferences.getInt(SNOW_OPACITY, SnowSettings().opacity).coerceIn(10, 100),
             preferences.getInt(SNOW_VOLUME, SnowSettings().volume).coerceIn(25, 300),
-            preferences.getBoolean(HOLIDAY_LIGHTS, false),
+            preferences.getBoolean(HOLIDAY_LIGHTS, SnowSettings().lights),
         ),
     )
 
@@ -130,6 +135,16 @@ class AppearanceStore(private val context: Context) {
         if (font == AppFont.Custom && mutableState.value.customFontFile == null) return
         preferences.edit().putString("font", font.name).apply()
         mutableState.update { it.copy(font = font) }
+    }
+
+    fun reorderTabs(order: List<BrowseTab>) {
+        val current = mutableState.value.tabOrder
+        if (order.distinct().size != order.size || !current.containsAll(order)) return
+        val moved = order.iterator()
+        val updated = current.map { if (it in order) moved.next() else it }
+        if (updated == current) return
+        preferences.edit().putString("tab-order", updated.joinToString(",") { it.name }).apply()
+        mutableState.update { it.copy(tabOrder = updated) }
     }
 
     fun browseTab(tab: BrowseTab, visible: Boolean, categoryPage: Boolean) {

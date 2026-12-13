@@ -29,6 +29,15 @@ class ReleaseSectionsTest {
             body.replace("Dark theme", "Dark theme when you subscribe"), title, cleanUp = true).single().kind)
     }
 
+    @Test fun overviewSkipsVersionedHeadingWithoutPremiumTag() {
+        val heading = "edjing Mix - Music DJ app v7.43.01"
+        val title = "$heading [Premium]"
+        val html = "<b>$heading</b><br>Requirements: Android 12<br>"
+        assertNull(ReleaseSections.overview(ReleaseSections.parse(html), title))
+        val description = "Mix tracks on two decks."
+        assertEquals(description, ReleaseSections.overview(ReleaseSections.parse(html + description), title))
+    }
+
     @Test fun overviewSkipsTitleAndRequirementsAndStopsAtBreak() {
         val html = "Reader<br>Requirements: Android 12<br><b>Overview:</b> Read &amp; save.[break]More text"
         assertEquals("Read & save.", ReleaseSections.overview(ReleaseSections.parse(html), "Reader"))

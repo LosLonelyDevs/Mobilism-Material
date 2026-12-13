@@ -19,14 +19,18 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -38,7 +42,22 @@ import org.mobilism.material.designsystem.LocalReducedMotion
 import org.mobilism.material.settings.SnowSettings
 
 internal val LocalHolidaySnowAvailable = staticCompositionLocalOf { false }
-internal val LocalHolidayLightBackground = staticCompositionLocalOf<Color?> { null }
+private class LightPlacement(val background: Color) {
+    var tabRows by mutableIntStateOf(0)
+}
+
+private val LocalLightPlacement = staticCompositionLocalOf<LightPlacement?> { null }
+
+@Composable
+internal fun BrowseHolidayLights(tabCount: Int) {
+    val placement = LocalLightPlacement.current ?: return
+    // Keep the top strand hidden until the outgoing tab row finishes its navigation transition.
+    DisposableEffect(placement) {
+        placement.tabRows++
+        onDispose { placement.tabRows-- }
+    }
+    HolidayLights(Modifier.fillMaxWidth().height(24.dp).testTag("browse-lights"), placement.background, tabCount)
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -46,7 +65,10 @@ internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, snow: SnowSet
     content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val showSnow = available && enabled && !LocalReducedMotion.current
-    val showLights = available && snow.lights
+    val lights = remember(available, snow.lights, colors.background) {
+        if (available && snow.lights) LightPlacement(colors.background) else null
+    }
+    val showLights = lights?.tabRows == 0
     // Scaffolds paint the background role. Let the snow show through that role only.
     val screenColors = remember(colors, showSnow) {
         if (showSnow) colors.copy(background = Color.Transparent) else colors
@@ -57,11 +79,11 @@ internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, snow: SnowSet
             Modifier.matchParentSize(), snow,
         )
         val inset = if (showLights) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier
-        if (showLights) HolidayLights(inset.fillMaxWidth().height(32.dp), colors.background)
+        if (showLights) HolidayLights(inset.fillMaxWidth().height(32.dp).testTag("top-lights"), colors.background)
         Box(if (showLights) inset.padding(top = 32.dp) else Modifier) {
             CompositionLocalProvider(
                 LocalHolidaySnowAvailable provides available,
-                LocalHolidayLightBackground provides colors.background.takeIf { showLights },
+                LocalLightPlacement provides lights,
             ) {
                 MaterialTheme(colorScheme = screenColors, motionScheme = MaterialTheme.motionScheme, content = content)
             }

@@ -5,18 +5,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.FeedOrder
+import org.mobilism.material.ui.BrowseTab
 
-data class LandingPage(val section: ContentSection = ContentSection.Apps, val order: FeedOrder? = null) {
-    val label: String get() = "${section.label} · ${order?.label ?: "Home"}"
+data class LandingPage(val section: ContentSection = ContentSection.Apps, val tab: BrowseTab = BrowseTab.Home) {
+    constructor(section: ContentSection, order: FeedOrder) : this(section, BrowseTab.valueOf(order.name))
+
+    val order: FeedOrder? get() = FeedOrder.entries.find { it.name == tab.name }
 
     companion object {
-        val options = ContentSection.entries.flatMap { section ->
-            listOf(LandingPage(section)) + FeedOrder.entries.map { LandingPage(section, it) }
-        }
-
         fun parse(section: String?, order: String?) = LandingPage(
             ContentSection.entries.firstOrNull { it.name == section } ?: ContentSection.Apps,
-            FeedOrder.entries.firstOrNull { it.name == order },
+            BrowseTab.entries.firstOrNull { it.name == order } ?: BrowseTab.Home,
         )
     }
 }
@@ -32,7 +31,7 @@ class LandingPageStore(context: Context) {
 
     fun select(value: LandingPage) {
         preferences.edit().putString("landing-section", value.section.name)
-            .putString("landing-order", value.order?.name ?: "Home").apply()
+            .putString("landing-order", value.tab.name).apply()
         mutableState.value = value
     }
 }

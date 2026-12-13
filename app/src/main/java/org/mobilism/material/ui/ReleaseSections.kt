@@ -7,6 +7,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import org.mobilism.material.R
+import org.mobilism.material.data.ReleaseTitles
 
 enum class ReleaseSection(private val titleRes: Int) {
     Description(R.string.release_section_description),
@@ -54,11 +55,14 @@ object ReleaseSections {
     fun overview(sections: List<ReleaseTextSection>, title: String): String? {
         val html = sections.firstOrNull { it.kind == ReleaseSection.Description }?.html ?: return null
         val lead = html.split(Regex("""(?i)\[break\]|<!--\s*break\s*-->"""), limit = 2).first()
+        val parsed = ReleaseTitles.parse(title)
+        val headings = listOfNotNull(Jsoup.parseBodyFragment(title).text(), parsed.name,
+            parsed.version?.let { "${parsed.name} v$it" }, parsed.version?.let { "${parsed.name} $it" })
         val prose = lines(Jsoup.parseBodyFragment(lead).body()).asSequence()
             .filterNot { it.linkOnly }
             .map { it.text.trim() }
-            .filterNot { it.equals(title.trim(), ignoreCase = true) || it.startsWith("Requirements:", true) ||
-                it.startsWith("More info:", true) || it.startsWith("https://", true) }
+            .filterNot { line -> headings.any { it.equals(line, ignoreCase = true) } || line.startsWith("Requirements:", true) ||
+                line.startsWith("More info:", true) || line.startsWith("https://", true) }
         return prose.firstOrNull { it.isNotBlank() }
     }
 

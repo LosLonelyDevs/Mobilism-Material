@@ -4,6 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.FeedOrder
+import org.mobilism.material.ui.BrowseTab
 
 class LandingPageTest {
     @Test fun defaultAndInvalidSettingsOpenAppsHome() {
@@ -14,15 +15,13 @@ class LandingPageTest {
     @Test fun savedFeedChoicesKeepTheirSectionAndOrder() {
         assertEquals(LandingPage(ContentSection.Apps, FeedOrder.Latest), LandingPage.parse("Apps", "Latest"))
         assertEquals(LandingPage(ContentSection.Books, FeedOrder.Top), LandingPage.parse("Books", "Top"))
-        assertEquals("Books · Top", LandingPage.parse("Books", "Top").label)
     }
 
-    @Test fun everySectionOffersHomeLatestAndTopWithoutDuplicates() {
-        assertEquals(9, LandingPage.options.size)
-        assertEquals(9, LandingPage.options.distinct().size)
+    @Test fun eachSectionRestoresAllTabsIncludingCategories() {
         ContentSection.entries.forEach { section ->
-            assertEquals(listOf(null, FeedOrder.Latest, FeedOrder.Top),
-                LandingPage.options.filter { it.section == section }.map { it.order })
+            BrowseTab.entries.forEach { tab ->
+                assertEquals(LandingPage(section, tab), LandingPage.parse(section.name, tab.name))
+            }
         }
     }
 }

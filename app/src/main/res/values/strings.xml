@@ -10,7 +10,12 @@
         <item quantity="other">%1$s views</item>
     </plurals>
     <string name="browse_tab_categories">Categories</string>
+    <string name="appearance_tabs">Tabs</string>
     <string name="appearance_browse_tabs">Browse tabs</string>
+    <string name="tab_move_up">Move up</string>
+    <string name="tab_move_down">Move down</string>
+    <string name="tab_section">Section</string>
+    <string name="tab_choice">Tab</string>
     <string name="comment_just_now">Just now</string>
     <string name="comment_age_label">· %1$s</string>
     <plurals name="comment_age_minutes">
@@ -27,7 +32,6 @@
     </plurals>
     <string name="dev_release_overview">Show release overview first</string>
     <string name="dev_category_page">Categories tab</string>
-    <string name="release_details">Release details</string>
     <string name="hidden_app_message">App hidden</string>
     <string name="hidden_release_message">Release hidden</string>
     <string name="follow_have_version">I have this version</string>
@@ -204,8 +208,7 @@
     <string name="settings_preferences">Preferences</string>
     <string name="settings_language">Language</string>
     <string name="settings_system_default">System default</string>
-    <string name="settings_landing_page">Landing page</string>
-    <string name="settings_default_landing_page">Default landing page</string>
+    <string name="settings_default_landing_page">Default Tab</string>
     <string name="settings_landing_destination">%1$s · %2$s</string>
     <string name="action_close">Close</string>
     <string name="action_choose">Choose</string>

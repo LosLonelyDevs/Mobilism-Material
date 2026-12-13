@@ -10,7 +10,12 @@
         <item quantity="other">%1$s megtekintés</item>
     </plurals>
     <string name="browse_tab_categories">Kategóriák</string>
-    <string name="appearance_browse_tabs">Lapok böngészése</string>
+    <string name="appearance_tabs">Lapok</string>
+    <string name="appearance_browse_tabs">Böngészési lapok</string>
+    <string name="tab_move_up">Mozgatás felfelé</string>
+    <string name="tab_move_down">Mozgatás lefelé</string>
+    <string name="tab_section">Szakasz</string>
+    <string name="tab_choice">Lap</string>
     <string name="comment_just_now">Épp most</string>
     <string name="comment_age_label">· %1$s</string>
     <plurals name="comment_age_minutes">
@@ -27,7 +32,6 @@
     </plurals>
     <string name="dev_release_overview">Kiadási áttekintés megjelenítése először</string>
     <string name="dev_category_page">Kategóriák lap</string>
-    <string name="release_details">Kiadás részletei</string>
     <string name="hidden_app_message">Alkalmazás elrejtve</string>
     <string name="hidden_release_message">Kiadás elrejtve</string>
     <string name="follow_have_version">Nekem ez a verzió van</string>
@@ -204,8 +208,7 @@
     <string name="settings_preferences">Beállítások</string>
     <string name="settings_language">Nyelv</string>
     <string name="settings_system_default">Rendszer alapértelmezett</string>
-    <string name="settings_landing_page">Kezdőlap</string>
-    <string name="settings_default_landing_page">Alapértelmezett kezdőlap</string>
+    <string name="settings_default_landing_page">Alapértelmezett lap</string>
     <string name="settings_landing_destination">%1$s · %2$s</string>
     <string name="action_close">Bezárás</string>
     <string name="action_choose">Válasszon</string>

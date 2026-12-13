@@ -121,8 +121,6 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
     developer: org.mobilism.material.settings.DeveloperPreferences = org.mobilism.material.settings.DeveloperPreferences(),
     onDeveloperOptions: () -> Unit = {}, diagnostics: org.mobilism.material.settings.DiagnosticLogStore? = null,
     preferredHosts: Set<String> = emptySet(),
-    landingPage: org.mobilism.material.settings.LandingPage = org.mobilism.material.settings.LandingPage(),
-    onLandingPage: (org.mobilism.material.settings.LandingPage) -> Unit = {},
     dailyUsageEnabled: Boolean = true, onDailyUsage: (Boolean) -> Unit = {}, onUpdates: () -> Unit = {},
     customCategoriesEnabled: Boolean = true, onCustomCategories: (Boolean) -> Unit = {},
     hidden: List<HiddenRelease> = emptyList(), onUnhide: (HiddenRelease) -> Unit = {},
@@ -168,7 +166,6 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
             item("appearance") { SettingsNavigationRow(stringResource(R.string.appearance_title), stringResource(R.string.settings_appearance_summary), Icons.Outlined.Palette, onAppearance) }
             item("language") { LanguageSetting() }
             messageNotifications?.let { setting -> item("message-notifications") { setting() } }
-            item("landing-page") { LandingPageSetting(landingPage, onLandingPage) }
             item("content") { ContentVisibilitySetting(hideAdult, onHideAdult) }
             if (hidden.isNotEmpty()) item("hidden-releases") {
                 SettingsNavigationRow(stringResource(R.string.hidden_releases), null, Icons.Outlined.FilterList) { managingHidden = true }

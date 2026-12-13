@@ -176,11 +176,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
     var homeForum by remember { mutableStateOf<Pair<DiscussionTopic?, DiscussionCategory>?>(null) }
     var openCategoryFeed by rememberSaveable { mutableStateOf(false) }
     var openingTab by rememberSaveable {
-        mutableStateOf<BrowseTab?>(when (model.landingPage.state.value.order) {
-            FeedOrder.Latest -> BrowseTab.Latest
-            FeedOrder.Top -> BrowseTab.Top
-            null -> BrowseTab.Home
-        })
+        mutableStateOf<BrowseTab?>(model.landingPage.state.value.tab)
     }
     LaunchedEffect(Unit) {
         if (auth is AuthState.SignedIn) model.releaseAfterSignIn?.let {
@@ -485,7 +481,6 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val debrid = premiumForScreen(model.debrid.state, auth, developer.debridEnabled)
             val dailyUsageEnabled by app.dailyUsage.enabled.collectAsStateWithLifecycle()
             val hideAdult by model.contentPreferences.hideAdult.collectAsStateWithLifecycle()
-            val landingPage by model.landingPage.state.collectAsStateWithLifecycle()
             SettingsScreen(debrid, model.debrid, onAppearance = { nav.navigate("appearance") },
                 onDownloads = { nav.navigate("download-preferences") }, onBack = { nav.popBackStack() },
                 hideAdult = hideAdult, onHideAdult = model.contentPreferences::hideAdult,
@@ -493,8 +488,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 customCategoriesEnabled = customCategoriesEnabled, onCustomCategories = model.contentPreferences::setCustomCategoriesEnabled,
                 onAbout = { nav.navigate("about") }, developer = developer,
                 onDeveloperOptions = { nav.navigate("developer-options") }, diagnostics = app.diagnostics,
-                preferredHosts = downloads.preferredHosts, landingPage = landingPage,
-                onLandingPage = model.landingPage::select, dailyUsageEnabled = dailyUsageEnabled,
+                preferredHosts = downloads.preferredHosts, dailyUsageEnabled = dailyUsageEnabled,
                 onDailyUsage = { app.dailyUsage.setEnabled(app, it) }, onUpdates = onUpdates,
                 messageNotifications = { MessageNotificationSetting(app) })
         }
@@ -536,7 +530,14 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             DownloadSettingsScreen(downloads, model.downloads, model.debrid, onBack = { nav.popBackStack() }, auth = auth)
         }
         composable("appearance") {
-            AppearanceScreen(appearance, model.appearance, developer.categoryPageActive, onBack = { nav.popBackStack() })
+            AppearanceScreen(appearance, model.appearance, onTabs = { nav.navigate("appearance/tabs") },
+                onBack = { nav.popBackStack() })
+        }
+        composable("appearance/tabs") {
+            val page by model.landingPage.state.collectAsStateWithLifecycle()
+            TabsScreen(appearance, model.appearance, developer.categoryPageActive, page, model.landingPage::select) {
+                nav.popBackStack()
+            }
         }
         composable("download-help") {
             DownloadHelpScreen(app.repository::downloadHelp, onBack = { nav.popBackStack() },

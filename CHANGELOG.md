@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Choose the app language in Settings or follow your device language.
-- Choose browse tabs in Appearance.
+- Reorder tabs and choose a default in Appearance.
 - See recent comment times in minutes.
 - Shortened view counts. Undo hiding releases.
 - Improved detection of mod notes.

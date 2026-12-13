@@ -292,21 +292,16 @@ fun ReleaseScreen(
                     releaseDetailItem {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             UsernameLink(release.author, color = theme.originalPoster)
-                            val metadata: @Composable () -> Unit = {
-                                ReleaseMetadataFooter(release, expanded = true, spacing = 12.dp) {
-                                    ReleasePostDate(release.publishedAt)
-                                    Text(resources.getQuantityString(R.plurals.release_replies, release.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), release.replies), style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    ReleaseViewCount(release.views, textStyle = MaterialTheme.typography.bodySmall)
-                                }
+                            ReleaseMetadataFooter(release, expanded = true, spacing = 12.dp) {
+                                ReleasePostDate(release.publishedAt)
+                                Text(resources.getQuantityString(R.plurals.release_replies, release.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), release.replies), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                ReleaseViewCount(release.views, textStyle = MaterialTheme.typography.bodySmall)
                             }
-                            if (overviewFirst) {
-                                overview?.let { Text(it, style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 5, overflow = TextOverflow.Ellipsis) }
-                                CollapsibleSection("${release.id}-details", resources.getString(R.string.release_details),
-                                    Icons.Outlined.Tune, MaterialTheme.colorScheme.secondary, initiallyExpanded = false,
-                                    headingStyle = MaterialTheme.typography.titleMedium) { metadata() }
-                            } else metadata()
+                            overview?.let {
+                                Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 5, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                     if (groups.isNotEmpty()) releaseDetailItem("quick-downloads") {

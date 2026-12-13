@@ -33,6 +33,8 @@ import org.mobilism.material.designsystem.LocalReducedMotion
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.settings.AppearanceStore
 import org.mobilism.material.ui.AppearanceScreen
+import org.mobilism.material.settings.SnowSettings
+import org.mobilism.material.ui.BrowseHolidayLights
 import org.mobilism.material.ui.HolidaySnowHost
 import org.mobilism.material.ui.isHolidaySnowAvailable
 import org.mobilism.material.ui.rememberHolidaySnowAvailable
@@ -145,9 +147,9 @@ class HolidaySnowfallTest {
             adjust(opacity, 75f)
             adjust(volume, 225f)
             list.performScrollToNode(hasContentDescription(lights))
-            compose.onNodeWithContentDescription(lights).assertIsOff().performClick().assertIsOn()
+            compose.onNodeWithContentDescription(lights).assertIsOn().performClick().assertIsOff()
             val restored = AppearanceStore(context).state.value.snow
-            assertTrue(restored.lights)
+            assertFalse(restored.lights)
             assertEquals(75, restored.opacity)
             assertEquals(225, restored.volume)
             compose.runOnIdle { available.value = false }
@@ -155,6 +157,34 @@ class HolidaySnowfallTest {
         } finally {
             prefs.edit().clear().commit()
         }
+    }
+
+    @Test fun tabLightsReplaceTheTopStrandUntilTabsLeave() {
+        val tabs = mutableStateOf(false)
+        val available = mutableStateOf(true)
+        compose.setContent {
+            MobilismTheme {
+                HolidaySnowHost(available.value, enabled = false) {
+                    if (tabs.value) BrowseHolidayLights(3)
+                }
+            }
+        }
+        val top = compose.onNodeWithTag("top-lights")
+        val browse = compose.onNodeWithTag("browse-lights")
+        top.assertIsDisplayed()
+        browse.assertDoesNotExist()
+        tabs.value = true
+        browse.assertIsDisplayed()
+        top.assertDoesNotExist()
+        available.value = false
+        browse.assertDoesNotExist()
+        top.assertDoesNotExist()
+        available.value = true
+        browse.assertIsDisplayed()
+        top.assertDoesNotExist()
+        tabs.value = false
+        top.assertIsDisplayed()
+        browse.assertDoesNotExist()
     }
 
     @Test fun snowMovesBehindThePageAndStopsForReducedMotionOrOptOut() {
@@ -167,7 +197,7 @@ class HolidaySnowfallTest {
             MobilismTheme {
                 CompositionLocalProvider(LocalReducedMotion provides reduced.value) {
                     Box(Modifier.size(260.dp, 340.dp).testTag("page")) {
-                        HolidaySnowHost(available.value, enabled.value) {
+                        HolidaySnowHost(available.value, enabled.value, SnowSettings(lights = false)) {
                             Scaffold { padding ->
                                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                                     Box(Modifier.size(72.dp).background(Color.Blue).clickable { taps++ }.testTag("control"))
