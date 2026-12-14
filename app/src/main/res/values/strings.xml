@@ -496,6 +496,7 @@
     <string name="premium_megadebrid_description">Unlocks file hosts with your MegaDebrid login.</string>
     <string name="premium_realdebrid_description">Turns supported links into direct downloads.</string>
     <string name="premium_torbox_description">Prepares cloud downloads you can resume later.</string>
+    <string name="premium_debrid_link_description">Resolves supported file hosts with Debrid-Link.</string>
     <string name="premium_add_key">Add API key</string>
     <string name="premium_get">Get Premium</string>
     <string name="premium_provider_action">%1$s (%2$s)</string>

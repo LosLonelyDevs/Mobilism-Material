@@ -55,4 +55,18 @@ class DiagnosticsTest {
         assertFalse(events.toString().contains("private"))
         assertFalse(events.toString().contains("web_id"))
     }
+
+    @Test fun debridLinkRequestLogsProviderWithoutApiKeyOrDownloadUrl() {
+        val events = mutableListOf<DiagnosticEvent>()
+        val client = OkHttpClient.Builder().addInterceptor(DiagnosticInterceptor { events += it })
+            .addInterceptor { chain -> Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body("private-download-url".toResponseBody()).build() }.build()
+        client.newCall(Request.Builder().url("https://debrid-link.com/api/v2/downloader/add")
+            .header("Authorization", "Bearer private-api-key")
+            .post(FormBody.Builder().add("url", "https://host.example/private-download").build()).build()).execute().close()
+        assertEquals(DiagnosticSource.DebridLink, events.last().source)
+        assertEquals(DiagnosticOperation.Resolve, events.last().operation)
+        assertFalse(events.toString().contains("private"))
+        assertFalse(events.toString().contains("https"))
+    }
 }

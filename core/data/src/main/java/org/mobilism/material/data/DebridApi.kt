@@ -22,6 +22,7 @@ internal class DebridApi(client: OkHttpClient,
         .followRedirects(false).followSslRedirects(false).build()
     private val mobilism = MobilismPremiumApi(this.client, message)
     val torBox = TorBoxApi(message) { request(DebridProvider.TorBox, it) }
+    private val debridLink = DebridLinkApi(message) { request(DebridProvider.DebridLink, it) }
 
     fun connectMobilism(username: String, password: String): String =
         mobilism.credentials(username, password).also(mobilism::validate)
@@ -52,6 +53,7 @@ internal class DebridApi(client: OkHttpClient,
         when (provider) {
             DebridProvider.Mobilism -> error("Handled above")
             DebridProvider.TorBox -> torBox.validate(key)
+            DebridProvider.DebridLink -> debridLink.validate(key)
             DebridProvider.RealDebrid -> {
                 val user = request(provider, realRequest("user", key).build())
                 if (user.optLong("id") <= 0 || !user.has("type")) throw invalidResponse()
@@ -74,6 +76,7 @@ internal class DebridApi(client: OkHttpClient,
         return when (provider) {
             DebridProvider.Mobilism -> error("Handled above")
             DebridProvider.TorBox -> torBox.hosts()
+            DebridProvider.DebridLink -> debridLink.hosts()
             DebridProvider.RealDebrid -> {
                 val result = request(provider, realRequest("hosts/status", key).build())
                 // Real-Debrid omits some working hosts from status; keep catalog entries unless status rules them out.
@@ -111,10 +114,12 @@ internal class DebridApi(client: OkHttpClient,
         if (provider == DebridProvider.Mobilism) return mobilism.resolve(key, original)
         checkKey(key)
         val source = webUrl(original) ?: throw DebridException(message(R.string.debrid_invalid_link))
+        if (provider == DebridProvider.DebridLink) return debridLink.resolve(key, source)
         val body = FormBody.Builder().add("link", source).build()
         val request = when (provider) {
             DebridProvider.Mobilism -> error("Handled above")
             DebridProvider.TorBox -> error("TorBox resolves web download jobs through the repository")
+            DebridProvider.DebridLink -> error("Handled above")
             DebridProvider.RealDebrid -> realRequest("unrestrict/link", key).post(body).build()
             DebridProvider.MegaDebrid -> Request.Builder().url(megaUrl("getLink", key)).post(body).build()
         }
@@ -142,6 +147,12 @@ internal class DebridApi(client: OkHttpClient,
                 val json = runCatching { JSONObject(source.readUtf8()) }.getOrNull()
                 when (provider) {
                     DebridProvider.Mobilism -> error("Mobilism uses its HTML resolver")
+                    DebridProvider.DebridLink -> {
+                        if (json == null) throw if (response.isSuccessful) invalidResponse() else httpError(response.code)
+                        if (!response.isSuccessful || !json.optBoolean("success")) {
+                            throw debridLink.failure(json.optString("error"), response.code)
+                        }
+                    }
                     DebridProvider.TorBox -> {
                         if (json == null) throw if (response.isSuccessful) invalidResponse() else httpError(response.code)
                         val missingJob = request.url.encodedPath.endsWith("/webdl/mylist") &&

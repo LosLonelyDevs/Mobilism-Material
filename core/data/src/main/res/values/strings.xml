@@ -78,4 +78,11 @@
     <string name="torbox_host_unavailable">This TorBox host is temporarily unavailable.</string>
     <string name="torbox_failed">The TorBox transfer failed or expired. Retry or open the original host.</string>
     <string name="torbox_pending">TorBox is still preparing this download. Try again to resume the same transfer.</string>
+    <string name="debrid_link_subscription_required">An active Debrid-Link Premium subscription is required.</string>
+    <string name="debrid_link_unsupported_host">Debrid-Link does not support this file host.</string>
+    <string name="debrid_link_host_unavailable">This file host is temporarily unavailable on Debrid-Link.</string>
+    <string name="debrid_link_file_unavailable">This file is unavailable. Try another mirror.</string>
+    <string name="debrid_link_unresolved">Debrid-Link could not resolve this link. Try another host or open the original link.</string>
+    <string name="debrid_link_multiple_files">This link contains multiple files. Open it in your browser.</string>
+    <string name="debrid_link_processing">Debrid-Link is still preparing this file. Try again later.</string>
 </resources>

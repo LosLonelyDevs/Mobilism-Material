@@ -22,6 +22,7 @@ import org.json.JSONObject
 
 enum class DebridProvider(val label: String, val usesApiKey: Boolean = false) {
     RealDebrid("Real-Debrid", true), MegaDebrid("MegaDebrid"), Mobilism("Mobilism Premium"), TorBox("TorBox", true),
+    DebridLink("Debrid-Link", true),
 }
 
 data class SupportedHost(val domain: String, val name: String)
@@ -324,6 +325,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                         DebridProvider.MegaDebrid -> DiagnosticSource.MegaDebrid
                         DebridProvider.Mobilism -> DiagnosticSource.MobilismPremium
                         DebridProvider.TorBox -> DiagnosticSource.TorBox
+                        DebridProvider.DebridLink -> DiagnosticSource.DebridLink
                     },
                     DiagnosticOperation.Hosts, DiagnosticPhase.Failed, failure = DiagnosticFailure.Unexpected))
                 update(provider) { it.copy(busy = false, error =

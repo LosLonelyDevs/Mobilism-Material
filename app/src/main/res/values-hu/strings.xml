@@ -496,6 +496,7 @@
     <string name="premium_megadebrid_description">Feloldja a fájlmegosztókat a MegaDebrid bejelentkezésével.</string>
     <string name="premium_realdebrid_description">A támogatott hivatkozásokat közvetlen letöltésekké alakítja.</string>
     <string name="premium_torbox_description">Felhőalapú letöltéseket készít elő, amelyeket később folytathat.</string>
+    <string name="premium_debrid_link_description">Feloldja a támogatott fájlmegosztók hivatkozásait.</string>
     <string name="premium_add_key">API-kulcs hozzáadása</string>
     <string name="premium_get">Prémium beszerzése</string>
     <string name="premium_provider_action">%1$s (%2$s)</string>

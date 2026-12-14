@@ -6,7 +6,7 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 
-enum class DiagnosticSource { App, Forum, RealDebrid, MegaDebrid, MobilismPremium, Vercel, TorBox }
+enum class DiagnosticSource { App, Forum, RealDebrid, MegaDebrid, MobilismPremium, Vercel, TorBox, DebridLink }
 enum class DiagnosticOperation { Startup, Settings, Export, Login, Categories, Releases, Search, Comments, Messages, Reaction, Account, Hosts, Resolve, SessionRenewal, NoticeDisplay, DeviceNotification, FollowingCheck, CacheLookup, CacheContribution, Other }
 enum class DiagnosticPhase { Started, Completed, Failed, Retrying, Rendered, Posted, Dismissed }
 enum class DiagnosticFailure { Timeout, Network, Cancelled, ProviderRejected, Unrestricting, Unexpected,
@@ -59,6 +59,7 @@ internal class DiagnosticInterceptor(private val logger: DiagnosticLogger) : Int
             "api.real-debrid.com" -> DiagnosticSource.RealDebrid
             "www.mega-debrid.eu" -> DiagnosticSource.MegaDebrid
             "api.torbox.app" -> DiagnosticSource.TorBox
+            "debrid-link.com" -> DiagnosticSource.DebridLink
             "mblservices.org" -> DiagnosticSource.MobilismPremium
             else -> DiagnosticSource.Forum
         }
@@ -86,6 +87,12 @@ internal class DiagnosticInterceptor(private val logger: DiagnosticLogger) : Int
         val path = request.url.encodedPath
         return when (source) {
             DiagnosticSource.MobilismPremium -> DiagnosticOperation.Resolve
+            DiagnosticSource.DebridLink -> when {
+                path.endsWith("/account/infos") -> DiagnosticOperation.Account
+                path.endsWith("/downloader/hosts") -> DiagnosticOperation.Hosts
+                path.endsWith("/downloader/add") -> DiagnosticOperation.Resolve
+                else -> DiagnosticOperation.Other
+            }
             DiagnosticSource.TorBox -> when {
                 path.endsWith("/user/me") -> DiagnosticOperation.Account
                 path.endsWith("/webdl/hosters") -> DiagnosticOperation.Hosts
