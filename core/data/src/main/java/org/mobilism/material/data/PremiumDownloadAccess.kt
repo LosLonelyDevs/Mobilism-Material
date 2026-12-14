@@ -14,10 +14,10 @@ class PremiumDownloadAccess(context: Context) {
     internal fun revoke() = proof.edit().clear().apply()
     internal fun revoke(provider: DebridProvider) = proof.edit().remove(provider.name).remove(provider.name + "-hosts").apply()
 
-    suspend fun permits(owner: String, host: String): Boolean {
+    suspend fun permits(owner: String, host: String, providerEnabled: (DebridProvider) -> Boolean = { true }): Boolean {
         if (owner.isBlank() || !owner.equals(session.read()?.username, ignoreCase = true)) return false
         return DebridProvider.entries.any { provider ->
-            owner.equals(proof.getString(provider.name, null), ignoreCase = true) &&
+            providerEnabled(provider) && owner.equals(proof.getString(provider.name, null), ignoreCase = true) &&
                 proof.getStringSet(provider.name + "-hosts", emptySet()).orEmpty().any { HostMatcher.matches(host, it) }
         }
     }

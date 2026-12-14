@@ -8,6 +8,7 @@
     <string name="debrid_hosts_unavailable">Host support could not be loaded. Try again.</string>
     <string name="debrid_connect_account">Sign in to %1$s to connect your Premium account.</string>
     <string name="debrid_disabled">Experimental premium services are disabled.</string>
+    <string name="debrid_provider_disabled">%1$s is currently unavailable.</string>
     <string name="debrid_saved_key_unreadable">The saved key could not be read. Enter it again.</string>
     <string name="premium_matching_forum_login">Sign in to the forum to use your connected Premium services.</string>
     <string name="login_response_missing">The server did not return a login session. Please try again.</string>

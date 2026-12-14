@@ -107,7 +107,8 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
     private val isEnabled: () -> Boolean = { true },
     private val diagnostics: DiagnosticLogger = DiagnosticLogger.None,
     private val requestLimits: () -> ApiRequestLimits = { ApiRequestLimits.Defaults },
-    private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val isProviderEnabled: (DebridProvider) -> Boolean = { true }) {
     private val resources = context.resources
     private val keys = DebridKeyStore(context)
     private val downloadAccess = PremiumDownloadAccess(context)
@@ -117,7 +118,9 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
     private val mutex = Mutex()
     private val loading = Mutex()
     @Volatile private var lastLoad: Long? = null
-    private val mutableState = MutableStateFlow(DebridState(enabled = isEnabled()))
+    private fun providerEnabled(provider: DebridProvider) = isEnabled() && isProviderEnabled(provider)
+    private val mutableState = MutableStateFlow(DebridState(
+        accounts = DebridProvider.entries.filter(::providerEnabled).map { DebridAccount(it) }, enabled = isEnabled()))
     val state = mutableState.asStateFlow()
     private val client = AppHttp.builder(client).connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
@@ -151,6 +154,26 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
         if (!isEnabled()) throw DebridException(resources.getString(R.string.debrid_disabled))
     }
 
+    private fun requireProviderEnabled(provider: DebridProvider) {
+        requireEnabled()
+        if (!isProviderEnabled(provider))
+            throw DebridException(resources.getString(R.string.debrid_provider_disabled, provider.label))
+    }
+
+    suspend fun syncProviderAvailability() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val available = DebridProvider.entries.filter(::providerEnabled)
+            val current = state.value.accounts
+            if (available.any { provider -> current.none { it.provider == provider } }) lastLoad = null
+            current.filter { it.provider !in available }.forEach { downloadAccess.revoke(it.provider) }
+            if (current.map { it.provider } != available || state.value.enabled != isEnabled()) {
+                mutableState.value = state.value.copy(accounts = available.map { provider ->
+                    current.firstOrNull { it.provider == provider } ?: DebridAccount(provider)
+                }, enabled = isEnabled())
+            }
+        }
+    }
+
     suspend fun fileHosts(): List<SupportedHost> = withContext(Dispatchers.IO) {
         Alphabetical.sorted(MobilismHosts.domains.map { domain ->
             SupportedHost(checkNotNull(HostMatcher.key(domain)), HostMatcher.displayName(domain))
@@ -162,6 +185,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
             deactivate()
             return@withContext
         }
+        syncProviderAvailability()
         if (!loading.tryLock()) return@withContext
         try {
             val owner = forumSession.read()?.username ?: return@withContext
@@ -170,7 +194,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
             if (previous != null && now() - previous in 0 until requestLimits().debridRefreshIntervalMs) return@withContext
             lastLoad = now()
             mutex.withLock {
-                mutableState.value = DebridState(DebridProvider.entries.map { provider ->
+                mutableState.value = DebridState(DebridProvider.entries.filter(::providerEnabled).map { provider ->
                     try {
                         val configured = owner.equals(keys.owner(provider), true) && !keys.read(provider).isNullOrBlank()
                         DebridAccount(provider, configured, if (configured) cachedHosts(provider) else emptyList(), forumOwner = owner)
@@ -179,7 +203,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                     }
                 }, enabled = isEnabled())
             }
-            for (account in state.value.accounts.filter { it.configured }) {
+            for (account in state.value.accounts.filter { it.configured && providerEnabled(it.provider) }) {
                 refresh(account.provider)
             }
         } catch (cancelled: CancellationException) {
@@ -190,7 +214,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
 
     suspend fun saveKey(provider: DebridProvider, value: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            requireEnabled()
+            requireProviderEnabled(provider)
             if (!provider.usesApiKey) {
                 throw DebridException(resources.getString(R.string.debrid_connect_account, provider.label), true)
             }
@@ -198,7 +222,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
             try {
                 val owner = currentForumUser()
                 api.validate(provider, value.trim())
-                requireEnabled()
+                requireProviderEnabled(provider)
                 requireForumUser(owner)
                 downloadAccess.revoke(provider)
                 if (provider == DebridProvider.TorBox &&
@@ -278,7 +302,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
 
     private suspend fun refreshHosts(provider: DebridProvider, validate: Boolean) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if (!isEnabled()) return@withLock
+            if (!providerEnabled(provider)) return@withLock
             applyCatalogPolicy()
             if (state.value.accounts.none { it.provider == provider && it.configured }) return@withLock
             update(provider) { it.copy(busy = true, hostsVerified = false, error = null) }
@@ -288,6 +312,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 if (validate) {
                     update(provider) { it.copy(validated = false) }
                     withAccount(provider, owner) { key -> api.validate(provider, key) }
+                    requireProviderEnabled(provider)
                     update(provider) { it.copy(validated = true, forumOwner = owner) }
                 }
                 val catalogDomains = if (provider == DebridProvider.RealDebrid) {
@@ -297,7 +322,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 if (provider == DebridProvider.Mobilism && mobilismCatalogStartedAt == null)
                     mobilismCatalogStartedAt = System.currentTimeMillis()
                 val providerHosts = withAccount(provider, owner) { key -> api.availableHosts(provider, key, catalogDomains) }
-                requireEnabled()
+                requireProviderEnabled(provider)
                 requireForumUser(owner)
                 val hosts = Alphabetical.sorted(if (provider == DebridProvider.Mobilism || provider == DebridProvider.TorBox) providerHosts
                     else MobilismHosts.shortlist(MobilismHosts.debridDomains, providerHosts)) { it.name }
@@ -339,7 +364,7 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
     suspend fun permitsDownload(owner: String, host: String): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
             applyCatalogPolicy()
-            isEnabled() && downloadAccess.permits(owner, host)
+            isEnabled() && downloadAccess.permits(owner, host, ::providerEnabled)
         }
     }
 
@@ -348,20 +373,19 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
         val owner = currentForumUser()
         val candidates = mutex.withLock {
             applyCatalogPolicy()
-            state.value.forForumUser(AuthState.SignedIn(owner)).supporting(url).map { it.provider }
+            state.value.forForumUser(AuthState.SignedIn(owner)).supporting(url).map { it.provider }.filter(::providerEnabled)
         }
         if (candidates.isEmpty()) throw DebridException(resources.getString(R.string.debrid_no_host_account))
-        val failures = mutableListOf<String>()
-        var fileUnavailable = false
+        val failures = mutableListOf<Pair<DebridProvider, DebridException>>()
         for (provider in candidates) {
             requireEnabled()
+            if (!providerEnabled(provider)) continue
             if (provider == DebridProvider.TorBox) {
                 try {
                     return@withContext resolveTorBox(url, owner)
                 } catch (failure: DebridException) {
                     requireEnabled()
-                    fileUnavailable = fileUnavailable || failure.fileUnavailable
-                    failures += "${provider.label}: ${failure.message}"
+                    failures += provider to failure
                 }
                 continue
             }
@@ -369,10 +393,11 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 requireForumUser(owner)
                 applyCatalogPolicy()
                 if (!owner.equals(keys.owner(provider), true) ||
+                    !providerEnabled(provider) ||
                     state.value.forForumUser(AuthState.SignedIn(owner)).supporting(url).none { it.provider == provider }) return@withLock
                 try {
                     val resolved = withAccount(provider, owner) { key -> api.resolve(provider, key, url) }
-                    requireEnabled()
+                    requireProviderEnabled(provider)
                     requireForumUser(owner)
                     return@withContext resolved
                 } catch (failure: DebridException) {
@@ -381,13 +406,13 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                         downloadAccess.revoke(provider)
                         update(provider) { it.copy(validated = false, error = failure.message) }
                     }
-                    fileUnavailable = fileUnavailable || failure.fileUnavailable
-                    failures += "${provider.label}: ${failure.message}"
+                    failures += provider to failure
                 }
             }
         }
-        throw DebridException(failures.joinToString("\n\n").ifEmpty { resources.getString(R.string.debrid_account_changed) },
-            fileUnavailable = fileUnavailable)
+        throw DebridException(failures.joinToString("\n\n") { (provider, failure) -> "${provider.label}: ${failure.message}" }
+            .ifEmpty { resources.getString(R.string.debrid_account_changed) },
+            fileUnavailable = failures.isNotEmpty() && failures.all { it.second.fileUnavailable })
     }
 
     private suspend fun resolveTorBox(url: String, owner: String): String {

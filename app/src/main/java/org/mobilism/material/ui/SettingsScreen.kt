@@ -476,7 +476,7 @@ private fun HostCatalogDialog(account: DebridAccount, debrid: DebridState, prefe
                     items(matches, key = { it.first().domain }) { aliases ->
                         val providers = providerHosts.filterValues { aliases.first().name in it }.keys
                         RoundedMenuItem(label = aliases.first().name, onClick = onDismiss, accent = MaterialTheme.colorScheme.primary,
-                            supportLabel = providers.takeIf { it.isNotEmpty() }?.joinToString(" · "), singleLine = true)
+                            supportLabel = providers.takeIf { it.isNotEmpty() }?.joinToString(" · "))
                     }
                 }
             }

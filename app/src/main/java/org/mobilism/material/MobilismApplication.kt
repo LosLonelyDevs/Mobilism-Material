@@ -108,7 +108,10 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
     val releaseDisplay by lazy { org.mobilism.material.settings.ReleaseDisplayStore(this) }
     val debrid by lazy { DebridRepository(this, isEnabled = {
         developer.state.value.debridEnabled
-    }, diagnostics = diagnostics, requestLimits = { remoteControl.limits }) }
+    }, diagnostics = diagnostics, requestLimits = { remoteControl.limits }, isProviderEnabled = { provider ->
+        provider != org.mobilism.material.data.DebridProvider.DebridLink ||
+            remoteControl.featureGates.value[org.mobilism.material.data.FeatureGate.DebridLinkPremiumEnabled]
+    }) }
     val library by lazy { AppLibraryStore(this) }
     val followPreferences by lazy { FollowingPreferences(this) }
     val followNotifications by lazy { FollowingNotifications(this) }
@@ -163,16 +166,22 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
         }
         scope.launch {
             diagnostics.record(DiagnosticEvent(DiagnosticSource.App, DiagnosticOperation.Startup, DiagnosticPhase.Completed))
-            combine(developer.state.map { it.debridEnabled }, foreground, repository.auth) { enabled, visible, auth ->
-                Triple(enabled, visible, auth)
-            }.distinctUntilChanged().collectLatest { (enabled, visible, auth) ->
+            combine(developer.state.map { it.debridEnabled }, foreground, repository.auth,
+                remoteControl.featureGates.map { it[org.mobilism.material.data.FeatureGate.DebridLinkPremiumEnabled] }) {
+                enabled, visible, auth, gate -> Triple(enabled, visible, auth) to gate
+            }
+                .distinctUntilChanged().collectLatest { (session, _) ->
+                    val (enabled, visible, auth) = session
                     if (!enabled) debrid.deactivate()
-                    else if (visible && auth is AuthState.SignedIn) {
-                        try { debrid.load() }
-                        catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) {
-                            diagnostics.record(DiagnosticEvent(DiagnosticSource.App, DiagnosticOperation.Hosts,
-                                DiagnosticPhase.Failed, failure = DiagnosticFailure.Unexpected))
+                    else {
+                        debrid.syncProviderAvailability()
+                        if (visible && auth is AuthState.SignedIn) {
+                            try { debrid.load() }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) {
+                                diagnostics.record(DiagnosticEvent(DiagnosticSource.App, DiagnosticOperation.Hosts,
+                                    DiagnosticPhase.Failed, failure = DiagnosticFailure.Unexpected))
+                            }
                         }
                     }
                 }

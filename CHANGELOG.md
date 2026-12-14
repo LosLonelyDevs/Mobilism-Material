@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Debrid-Link Premium downloads show errors.
+- Added Debrid-Link Premium downloads.
 - Choose language or follow your device.
 - Added Hungarian category names.
 - Reorder tabs and choose a default in Appearance.

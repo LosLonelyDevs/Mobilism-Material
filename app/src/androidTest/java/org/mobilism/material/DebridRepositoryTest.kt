@@ -1,6 +1,7 @@
 package org.mobilism.material
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
 import okhttp3.OkHttpClient
@@ -18,6 +19,88 @@ class DebridRepositoryTest {
     private val context = DebridTestContext()
 
     @Before fun signInToForum() = runBlocking { context.signIn() }
+
+    @Test fun debridLinkGateHidesProviderWithoutRemovingCredentialsOrAllowingCachedDownloads() = runBlocking {
+        val enabled = AtomicBoolean(false)
+        var requests = 0
+        val source = "https://rapidgator.net/file/fixture"
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            requests++
+            val body = when (chain.request().url.encodedPath) {
+                "/api/v2/account/infos" -> """{"success":true,"value":{"accountType":1,"premiumLeft":3600}}"""
+                "/api/v2/downloader/hosts" -> """{"success":true,"value":[{"status":1,"domains":["rapidgator.net"]}]}"""
+                "/api/v2/downloader/add" -> """{"success":true,"value":{"downloadUrl":"https://dl6.debrid.link/dl/fixture"}}"""
+                else -> error("Unexpected provider request")
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body(body.toResponseBody()).build()
+        }.build()
+        val provider = DebridProvider.DebridLink
+        val repository = DebridRepository(context, client, isProviderEnabled = { it != provider || enabled.get() })
+        try {
+            assertTrue(repository.state.value.accounts.none { it.provider == provider })
+            assertTrue(runCatching { repository.saveKey(provider, "fixture-key") }.exceptionOrNull() is DebridException)
+            assertEquals(0, requests)
+            enabled.set(true)
+            repository.syncProviderAvailability()
+            repository.saveKey(provider, "fixture-key")
+            assertEquals(listOf(provider), repository.state.value.supporting(source).map { it.provider })
+            assertTrue(repository.permitsDownload("ForumUser", source))
+            assertEquals("https://dl6.debrid.link/dl/fixture", repository.resolve(source))
+            enabled.set(false)
+            repository.syncProviderAvailability()
+            val before = requests
+            assertTrue(repository.state.value.accounts.none { it.provider == provider })
+            assertFalse(repository.permitsDownload("ForumUser", source))
+            assertTrue(runCatching { repository.resolve(source) }.exceptionOrNull() is DebridException)
+            repository.load()
+            assertEquals(before, requests)
+            assertTrue(context.getSharedPreferences("material-debrid-keys", 0).contains(provider.name))
+            enabled.set(true)
+            repository.syncProviderAvailability()
+            repository.load()
+            assertTrue(repository.state.value.accounts.single { it.provider == provider }.hostsVerified)
+            assertTrue(repository.permitsDownload("ForumUser", source))
+        } finally { repository.removeKey(provider) }
+    }
+
+    @Test fun mixedProviderFailuresKeepSubscriptionErrorVisible() = runBlocking {
+        val source = "https://rapidgator.net/file/fixture"
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val path = chain.request().url.encodedPath
+            val code = when (path) {
+                "/rest/1.0/unrestrict/link" -> 404
+                "/api/v2/downloader/add" -> 403
+                else -> 200
+            }
+            val body = when (path) {
+                "/rest/1.0/user" -> """{"id":1,"type":"premium","premium":3600}"""
+                "/rest/1.0/hosts/domains" -> """["rapidgator.net"]"""
+                "/rest/1.0/hosts/status" -> """{"rapidgator.net":{"supported":1,"status":"up"}}"""
+                "/rest/1.0/unrestrict/link" -> """{"error_code":7}"""
+                "/api/v2/account/infos" -> """{"success":true,"value":{"accountType":1,"premiumLeft":3600}}"""
+                "/api/v2/downloader/hosts" -> """{"success":true,"value":[{"status":1,"domains":["rapidgator.net"]}]}"""
+                "/api/v2/downloader/add" -> """{"success":false,"error":"notFreeHost"}"""
+                else -> error("Unexpected provider request")
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
+                .body(body.toResponseBody()).build()
+        }.build()
+        val repository = DebridRepository(context, client)
+        try {
+            repository.saveKey(DebridProvider.RealDebrid, "real-fixture")
+            repository.saveKey(DebridProvider.DebridLink, "link-fixture")
+            val error = runCatching { repository.resolve(source) }.exceptionOrNull() as DebridException
+            assertFalse(error.fileUnavailable)
+            assertTrue(error.message.orEmpty().contains("Real-Debrid:"))
+            assertTrue(error.message.orEmpty().contains("Debrid-Link:"))
+            assertTrue(error.message.orEmpty().contains(context.getString(
+                org.mobilism.material.data.R.string.debrid_link_subscription_required)))
+        } finally {
+            repository.removeKey(DebridProvider.RealDebrid)
+            repository.removeKey(DebridProvider.DebridLink)
+        }
+    }
 
     @Test fun automaticReloadsAreThrottledButManualRefreshAndExpiryStillWork() = runBlocking {
         var calls = 0
