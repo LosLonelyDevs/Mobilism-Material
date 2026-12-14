@@ -81,7 +81,7 @@ object HostMatcher {
     }
 
     fun displayName(url: String): String {
-        val host = domain(url) ?: return "Download"
+        val host = domain(url) ?: return ""
         return when {
             matches(url, "rapidgator.net") || matches(url, "rg.to") -> "Rapidgator"
             matches(url, "mega.nz") -> "MEGA"

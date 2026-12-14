@@ -148,6 +148,7 @@
     <string name="browse_tab_latest">Legújabb</string>
     <string name="browse_tab_top">Népszerű</string>
     <string name="download_copy_host_link">%1$s hivatkozás másolása</string>
+    <string name="download_host_fallback">Letöltés</string>
     <string name="download_resolving_host">%1$s feloldása</string>
     <string name="download_through_providers">Letöltés ezen keresztül: %1$s</string>
     <string name="download_cancel_action">Mégse</string>

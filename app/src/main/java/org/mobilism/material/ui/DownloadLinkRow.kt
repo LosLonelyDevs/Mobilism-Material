@@ -70,7 +70,7 @@ fun DownloadLinkRow(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val providers = debrid.supporting(link.url).map { it.provider.label }
-    val name = debrid.hostName(link.url)
+    val name = debrid.hostName(link.url).ifBlank { resources.getString(R.string.download_host_fallback) }
     val hostWeight = if (LocalForumFormatting.current.cleanUpReleaseText) FontWeight.Bold else null
     val supported = providers.isNotEmpty()
     val fileName = remember(link.url) { ReleaseFiles.directName(link.url) }

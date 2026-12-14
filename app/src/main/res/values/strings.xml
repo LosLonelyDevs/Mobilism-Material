@@ -148,6 +148,7 @@
     <string name="browse_tab_latest">Latest</string>
     <string name="browse_tab_top">Top</string>
     <string name="download_copy_host_link">Copy %1$s link</string>
+    <string name="download_host_fallback">Download</string>
     <string name="download_resolving_host">Resolving %1$s</string>
     <string name="download_through_providers">Download through %1$s</string>
     <string name="download_cancel_action">Cancel</string>
