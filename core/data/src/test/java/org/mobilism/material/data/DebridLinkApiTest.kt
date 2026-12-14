@@ -81,8 +81,22 @@ class DebridLinkApiTest {
         assertTrue(failure.message.orEmpty().contains("multiple files"))
     }
 
+    @Test fun upgradesHttpLinksFromDebridLinkDownloadServers() {
+        val http = "http://dl117-4.debrid.link/dl/example"
+        assertEquals("https://dl117-4.debrid.link/dl/example",
+            api("""{"success":true,"value":{"downloadUrl":"$http"}}""")
+                .resolve(DebridProvider.DebridLink, key, original))
+        for (url in listOf("http://other.example/dl/example", "http://dl117-4.debrid.link/other",
+            "http://dl117-4.debrid.link.evil.example/dl/example")) {
+            assertThrows(DebridException::class.java) {
+                api("""{"success":true,"value":{"downloadUrl":"$url"}}""")
+                    .resolve(DebridProvider.DebridLink, key, original)
+            }
+        }
+    }
+
     @Test fun rejectsPendingAndUnsafeDirectLinks() {
-        for (value in listOf("http://dl6.debrid.link/dl/test", "https://user:pass@dl6.debrid.link/dl/test",
+        for (value in listOf("http://untrusted.example/dl/test", "https://user:pass@dl6.debrid.link/dl/test",
             original, "https://dl6.debrid.link/dl/$key", "javascript:alert(1)")) {
             assertThrows(DebridException::class.java) {
                 api("""{"success":true,"value":{"downloadUrl":"$value"}}""")

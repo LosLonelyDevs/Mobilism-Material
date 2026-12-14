@@ -465,6 +465,7 @@
     <string name="download_http_retry">A fájltárhely HTTP %1$d hibát adott vissza. Próbálja újra később.</string>
     <string name="download_file_unavailable">A fájl nem érhető el. Próbáljon meg egy másik letöltési hivatkozást.</string>
     <string name="download_premium_fallback">A prémium letöltés nem érhető el. Eredeti hoszt megnyitása.</string>
+    <string name="download_premium_failed">A prémium letöltés sikertelen. Próbálja újra, vagy nyissa meg az eredeti hivatkozást.</string>
     <string name="download_close_sheet">Letöltések bezárása</string>
     <string name="download_empty_links">Nincsenek elérhető letöltési hivatkozások.</string>
     <string name="download_direct_unavailable">Ez a letöltési hivatkozás lejárt vagy eltávolították. Nyissa meg újra a kiadást egy másik hivatkozás kiválasztásához.</string>

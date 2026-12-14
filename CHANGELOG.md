@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Add Debrid-Link Premium downloads.
-- Choose app language or follow your device.
+- Debrid-Link Premium downloads show errors.
+- Choose language or follow your device.
 - Added Hungarian category names.
 - Reorder tabs and choose a default in Appearance.
 - See recent comment times in minutes.

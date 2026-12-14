@@ -63,7 +63,10 @@ internal class DebridLinkApi(private val message: (Int) -> String, private val r
         }
         if (link.optBoolean("isProcessing")) throw DebridException(message(R.string.debrid_link_processing))
         if (link.optBoolean("expired")) invalid()
-        val direct = link.optString("downloadUrl").toHttpUrlOrNull() ?: invalid()
+        val returned = link.optString("downloadUrl").toHttpUrlOrNull() ?: invalid()
+        // Accounts with HTTPS disabled can receive an HTTP link from Debrid-Link's own download CDN.
+        val direct = if (!returned.isHttps && returned.host.endsWith(".debrid.link") &&
+            returned.encodedPath.startsWith("/dl/")) returned.newBuilder().scheme("https").build() else returned
         if (!direct.isHttps || direct.username.isNotEmpty() || direct.password.isNotEmpty() ||
             direct == source || direct.toString().contains(key)) invalid()
         return direct.toString()

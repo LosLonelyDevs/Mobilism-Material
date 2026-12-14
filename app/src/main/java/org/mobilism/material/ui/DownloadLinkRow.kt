@@ -106,9 +106,11 @@ fun DownloadLinkRow(
                                 }
                                 catch (cancelled: CancellationException) { throw cancelled }
                                 catch (failure: Exception) {
-                                    if (failure is DebridException && failure.fileUnavailable) {
+                                    if (failure is DebridException) {
                                         scope.launch {
-                                            val result = snackbar.showSnackbar(resources.getString(R.string.download_file_unavailable),
+                                            val result = snackbar.showSnackbar(
+                                                if (failure.fileUnavailable) resources.getString(R.string.download_file_unavailable)
+                                                else failure.message.orEmpty().ifBlank { resources.getString(R.string.download_premium_failed) },
                                                 actionLabel = resources.getString(R.string.download_open_original), duration = SnackbarDuration.Long)
                                             if (result == SnackbarResult.ActionPerformed) open(link.url)
                                         }
