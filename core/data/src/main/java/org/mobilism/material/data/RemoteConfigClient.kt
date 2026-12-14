@@ -11,6 +11,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
+class ConfigFetchException(val retryAfterMs: Long) : IOException("Remote configuration unavailable")
+
 class RemoteConfigClient(usageEndpoint: String,
     private val client: OkHttpClient = AppHttp.builder().callTimeout(10, TimeUnit.SECONDS)
         .followRedirects(false).retryOnConnectionFailure(false).build(),
@@ -26,12 +28,14 @@ class RemoteConfigClient(usageEndpoint: String,
             request.header("X-Gate-Sampling", "1").post(body.toString().toRequestBody("application/json".toMediaType()))
         }
         client.newCall(request.build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Remote configuration unavailable")
+            if (!response.isSuccessful) throw ConfigFetchException(
+                retryAfterMillis(response.header("Retry-After"), System.currentTimeMillis()))
             val source = response.body?.source() ?: throw IOException("Empty configuration")
             val limit = RemoteAppConfig.maxResponseBytes(gates != null).toLong()
             source.request(limit + 1)
             if (source.buffer.size > limit) throw IOException("Configuration too large")
             RemoteAppConfig.parse(source.readUtf8(), withGates = gates != null)
+                .copy(gateVersion = response.gateVersion())
         }
     }
 

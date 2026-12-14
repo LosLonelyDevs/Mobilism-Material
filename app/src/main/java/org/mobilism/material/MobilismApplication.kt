@@ -138,7 +138,15 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
 
     override fun onCreate() {
         super.onCreate()
-        org.mobilism.material.data.AppHttp.initialize(this)
+        val signals = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val latestVersion = java.util.concurrent.atomic.AtomicInteger()
+        org.mobilism.material.data.AppHttp.initialize(this, BuildConfig.DAILY_USAGE_ENDPOINT) { version ->
+            latestVersion.updateAndGet { maxOf(it, version) }
+            signals.trySend(Unit)
+        }
+        scope.launch {
+            for (signal in signals) remoteControl.syncGates(latestVersion.get())
+        }
         scope.launch {
             for (page in latestPages) {
                 if (dailyUsage.enabled.value && remoteControl.limits.followCacheBatchSize > 0) {
@@ -152,6 +160,7 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
         scope.launch {
             repository.auth.collect { auth ->
                 remoteControl.accountChanged((auth as? AuthState.SignedIn)?.username, known = auth != AuthState.Restoring)
+                if (auth != AuthState.Restoring) signals.trySend(Unit)
             }
         }
         scope.launch {

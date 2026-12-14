@@ -6,6 +6,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.mobilism.material.data.ConfigFetchException
 import kotlinx.coroutines.withContext
 import org.mobilism.material.BuildConfig
 import org.mobilism.material.data.ApiRequestLimits
@@ -49,6 +51,7 @@ internal class RemoteControlStore(
     @Volatile private var poll = initialPoll
     val pollIntervalMinutes: Int get() = poll.minutes
     private val lock = Mutex()
+    private val polling = Mutex()
     private val audienceLock = Any()
     private var username: String? = null
     private var identityKnown = false
@@ -140,40 +143,61 @@ internal class RemoteControlStore(
             DiagnosticPhase.Rendered, noticeKey = notice.dismissalKey))
     }
 
+    suspend fun syncGates(version: Int) = lock.withLock {
+        val request = gates.beginSync(version) ?: return@withLock
+        try {
+            val result = fetch(request)
+            val values = result.gateValues ?: return@withLock
+            val received = result.gateVersion ?: return@withLock
+            gates.accept(request, values, received)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            gates.deferSync(request, (failure as? ConfigFetchException)?.retryAfterMs ?: 0)
+        }
+    }
+
     suspend fun refresh(force: Boolean = false, background: Boolean = false) {
         tick()
-        if (!lock.tryLock()) return
+        // A gate-only fetch must not cause a scheduled poll to be dropped.
+        if (!polling.tryLock()) return
         try {
-            val wall = wallTime()
-            // Foreground and Following need fresh limits after process death. A notice-only
-            // worker can skip the fetch when the last process already checked.
-            val age = attemptedAt?.let { now() - it } ?: poll.lastAttempt.takeIf {
-                it >= 0 && (background || force || !poll.succeeded)
-            }?.let { wall - it }
-            if (age != null && age in 0 until (if (force) 15_000L else poll.minutes * 60_000L)) return
-            attemptedAt = now()
-            poll = poll.copy(lastAttempt = wall, succeeded = false)
-            savePoll(poll)
-            try {
-                val request = gates.beginIfDue()
-                // Finish the single bounded request if the activity stops mid-fetch.
-                // Otherwise a cold client could lack controls for an entire polling interval.
-                config = withContext(NonCancellable) { fetch(request) }
-                if (request != null) config.gateValues?.let { gates.accept(request, it) }
-                fetchedAt = now()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                config = RemoteAppConfig()
-                fetchedAt = null
-            }
-            val minutes = config.limits.noticePollIntervalMinutes
-            val changed = minutes != poll.minutes
-            poll = poll.copy(minutes = minutes, succeeded = fetchedAt != null)
-            savePoll(poll)
-            if (changed) reschedule(minutes)
-            tick()
-        } finally { lock.unlock() }
+            lock.withLock { pollConfig(force, background) }
+        } finally { polling.unlock() }
+    }
+
+    private suspend fun pollConfig(force: Boolean, background: Boolean) {
+        val wall = wallTime()
+        // Foreground and Following need fresh limits after process death. A notice-only
+        // worker can skip the fetch when the last process already checked.
+        val age = attemptedAt?.let { now() - it } ?: poll.lastAttempt.takeIf {
+            it >= 0 && (background || force || !poll.succeeded)
+        }?.let { wall - it }
+        if (age != null && age in 0 until (if (force) 15_000L else poll.minutes * 60_000L)) return
+        attemptedAt = now()
+        poll = poll.copy(lastAttempt = wall, succeeded = false)
+        savePoll(poll)
+        val request = gates.beginIfDue()
+        try {
+            // Finish the single bounded request if the activity stops mid-fetch.
+            // Otherwise a cold client could lack controls for an entire polling interval.
+            config = withContext(NonCancellable) { fetch(request) }
+            if (request != null) config.gateValues?.let { gates.accept(request, it, config.gateVersion) }
+                ?: gates.deferSync(request)
+            fetchedAt = now()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (request != null) gates.deferSync(request, (failure as? ConfigFetchException)?.retryAfterMs ?: 0)
+            config = RemoteAppConfig()
+            fetchedAt = null
+        }
+        val minutes = config.limits.noticePollIntervalMinutes
+        val changed = minutes != poll.minutes
+        poll = poll.copy(minutes = minutes, succeeded = fetchedAt != null)
+        savePoll(poll)
+        if (changed) reschedule(minutes)
+        tick()
     }
 
     companion object {

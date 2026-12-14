@@ -153,7 +153,7 @@ data class ImageCacheControls(val cacheEnabled: Boolean = true, val retriesEnabl
 
 data class RemoteAppConfig(val limits: ApiRequestLimits = ApiRequestLimits.Defaults, val notices: List<AppNotice> = emptyList(),
     val userAgentRules: List<UserAgentRule> = emptyList(), val images: ImageCacheControls = ImageCacheControls(),
-    val gateValues: FeatureGateValues? = null) {
+    val gateValues: FeatureGateValues? = null, val gateVersion: Int? = null) {
     companion object {
         fun parse(text: String, withGates: Boolean = false): RemoteAppConfig {
             require(text.toByteArray(Charsets.UTF_8).size <= maxResponseBytes(withGates))

@@ -1,6 +1,7 @@
 package org.mobilism.material.remote
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.mobilism.material.data.ApiRequestLimits
@@ -32,6 +33,85 @@ class FeatureGateTest {
         assertTrue(enabled?.get(gate) == true)
     }
     private val day = 86_400_000L
+
+    @Test fun staleEmergencyResponseCannotAcknowledgeANewerSignal() = runBlocking {
+        var time = 1_000L
+        var version = 4
+        val store = RemoteControlStore({
+            RemoteAppConfig.parse("""{"schema":2,"gateValues":{"f1":true}}""", true).copy(gateVersion = version)
+        }, gates = FeatureGateCache(now = { time }))
+        store.accountChanged("Alice")
+        store.syncGates(5)
+        assertFalse(store.featureGates.value[snow])
+        time += 300_000
+        version = 5
+        store.syncGates(5)
+        assertTrue(store.featureGates.value[snow])
+    }
+
+    @Test fun emergencySyncCoalescesAndKeepsDailyDeadline() = runBlocking {
+        val disk = mutableMapOf<String, String>()
+        val calls = mutableListOf<GateRequest?>()
+        var time = 1_000L
+        var version = 0
+        fun store() = RemoteControlStore({ request ->
+            calls += request
+            RemoteAppConfig.parse("""{"schema":2,"gateValues":{"f1":${version > 0}}}""", true)
+                .copy(gateVersion = version)
+        }, now = { time }, gates = FeatureGateCache(disk::get, { k, v -> disk[k] = v }, { time }))
+        val app = store()
+        app.accountChanged("Alice")
+        app.refresh()
+        time += day / 2
+        version = 3
+        kotlinx.coroutines.coroutineScope {
+            repeat(10) { launch { app.syncGates(3) } }
+        }
+        assertEquals(2, calls.size)
+        assertTrue(app.featureGates.value[snow])
+        val restart = store()
+        restart.accountChanged("Alice")
+        restart.syncGates(2)
+        restart.syncGates(3)
+        assertEquals(2, calls.size)
+        time += day / 2
+        restart.refresh()
+        assertEquals(3, calls.size)
+        assertNotNull(calls.last())
+        restart.accountChanged(null)
+        restart.syncGates(3)
+        assertEquals(GateRequest(null), calls.last())
+        assertEquals(4, calls.size)
+    }
+
+    @Test fun failedSyncDoesNotAcknowledgeVersionOrLoopOnItsOwnHeader() = runBlocking {
+        var time = 1_000L
+        var calls = 0
+        val store = RemoteControlStore({
+            when (++calls) {
+                1 -> throw org.mobilism.material.data.ConfigFetchException(600_000)
+                2 -> RemoteAppConfig(gateVersion = 2)
+                else -> RemoteAppConfig.parse("""{"schema":2,"gateValues":{"f1":true}}""", true).copy(gateVersion = 2)
+            }
+        }, gates = FeatureGateCache(now = { time }))
+        store.syncGates(2)
+        assertEquals(0, calls)
+        store.accountChanged("Alice")
+        store.syncGates(0)
+        time += 300_000
+        store.syncGates(2)
+        assertEquals(1, calls)
+        time += 300_000
+        store.syncGates(2)
+        store.syncGates(2)
+        assertEquals(2, calls)
+        assertFalse(store.featureGates.value[snow])
+        time += 300_000
+        store.syncGates(2)
+        store.syncGates(2)
+        assertTrue(store.featureGates.value[snow])
+        assertEquals(3, calls)
+    }
 
     @Test fun cachedSamplingCountsEachReadAtFullRateAndDefaultsToOff() {
         val disk = mutableMapOf<String, String>()

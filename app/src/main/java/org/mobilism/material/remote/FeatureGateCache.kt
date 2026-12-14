@@ -19,6 +19,7 @@ internal class FeatureGateCache(
     val values = mutable.asStateFlow()
     private var identity: GateRequest? = null
     private var record = JSONObject()
+    private var newest = read("sync-version")?.toIntOrNull() ?: 0
 
     private val GateRequest.cacheKey get() = usernameHash ?: "guest"
 
@@ -40,8 +41,33 @@ internal class FeatureGateCache(
         return subject
     }
 
-    @Synchronized fun accept(subject: GateRequest, values: FeatureGateValues) {
+    // A manual sync never moves the daily attempt timestamp.
+    @Synchronized fun beginSync(version: Int): GateRequest? {
+        if (version > newest) {
+            newest = version
+            write("sync-version", version.toString())
+        }
+        val subject = identity ?: return null
+        if (newest <= record.optInt("version")) return null
+        val time = now()
+        if (time < record.optLong("retryAt")) return null
+        deferSync(subject)
+        return subject
+    }
+
+    @Synchronized fun deferSync(subject: GateRequest, retryAfterMs: Long = 0) {
         val saved = if (subject == identity) record else load(subject)
+        val time = now()
+        val delay = retryAfterMs.coerceAtLeast(300_000L).coerceAtMost(Long.MAX_VALUE - time)
+        saved.put("retryAt", maxOf(saved.optLong("retryAt"), time + delay))
+        write(subject.cacheKey, saved.toString())
+    }
+
+    @Synchronized fun accept(subject: GateRequest, values: FeatureGateValues, version: Int? = null) {
+        val saved = if (subject == identity) record else load(subject)
+        if (version != null && version < maxOf(newest, saved.optInt("version"))) return
+        if (version != null) saved.put("version", version)
+        if (version != null && version >= newest) saved.remove("retryAt")
         saved.put("values", values.toJson())
         saved.put("sampling", values.samplingJson())
         write(subject.cacheKey, saved.toString())
