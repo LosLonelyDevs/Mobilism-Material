@@ -72,6 +72,24 @@ class LandingPageSettingsTest {
         assertEquals(LandingPage(ContentSection.Books, FeedOrder.Top), LandingPageStore(context).state.value)
     }
 
+    @Test fun defaultTabDialogKeepsItsSizeWhenCategoriesAreEnabled() {
+        val appearance = AppearanceStore(context)
+        val categories = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            MobilismTheme(reduceMotion = true) {
+                TabsScreen(appearance.state.value, appearance, categories.value, LandingPage(), {}) {}
+            }
+        }
+        compose.onNodeWithText("Default Tab").performClick()
+        val dialog = compose.onNodeWithTag("default-tab-dialog")
+        val original = dialog.getUnclippedBoundsInRoot()
+        compose.onNodeWithText("Books").performClick()
+        categories.value = true
+        compose.onNode(hasText("Categories") and hasAnyAncestor(isDialog())).performScrollTo().assertIsDisplayed()
+        assertEquals(original, dialog.getUnclippedBoundsInRoot())
+        compose.onNodeWithText("Save").assertIsDisplayed()
+    }
+
     @Test fun dragOrderSurvivesVisibilityChangesAndRestart() {
         val store = LandingPageStore(context)
         val appearance = AppearanceStore(context)

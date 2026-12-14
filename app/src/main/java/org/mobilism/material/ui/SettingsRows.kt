@@ -38,7 +38,10 @@ import org.mobilism.material.R
 @Composable
 internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit) {
-    LazyColumn(modifier, state = state, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
+    // Keep the existing top gap outside the scrollable area while the strand is present.
+    val fixedTop = if (hasHolidayLights()) 16.dp else 0.dp
+    LazyColumn(modifier.padding(top = fixedTop), state = state,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp - fixedTop, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
 

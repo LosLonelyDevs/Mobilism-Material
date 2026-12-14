@@ -36,6 +36,9 @@ import org.mobilism.material.ui.AppearanceScreen
 import org.mobilism.material.settings.SnowSettings
 import org.mobilism.material.ui.BrowseHolidayLights
 import org.mobilism.material.ui.HolidaySnowHost
+import org.mobilism.material.ui.SettingsScreen
+import org.mobilism.material.data.DebridRepository
+import org.mobilism.material.data.DebridState
 import org.mobilism.material.ui.isHolidaySnowAvailable
 import org.mobilism.material.ui.rememberHolidaySnowAvailable
 import org.mobilism.material.data.FeatureGate
@@ -144,19 +147,85 @@ class HolidaySnowfallTest {
                 list.performScrollToNode(hasContentDescription(label))
                 compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
             }
-            adjust(opacity, 75f)
+            assertEquals(75, store.state.value.snow.opacity)
+            assertEquals(150, store.state.value.snow.volume)
+            assertEquals(100, store.state.value.snow.volumePercent)
+            list.performScrollToNode(hasContentDescription(volume))
+            compose.onNodeWithContentDescription(volume).assert(
+                SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription,
+                    context.getString(R.string.snow_percent, 100)))
+            adjust(opacity, 60f)
             adjust(volume, 225f)
             list.performScrollToNode(hasContentDescription(lights))
             compose.onNodeWithContentDescription(lights).assertIsOn().performClick().assertIsOff()
             val restored = AppearanceStore(context).state.value.snow
             assertFalse(restored.lights)
-            assertEquals(75, restored.opacity)
+            assertEquals(60, restored.opacity)
             assertEquals(225, restored.volume)
+            assertEquals(150, restored.volumePercent)
             compose.runOnIdle { available.value = false }
             listOf(opacity, volume, lights).forEach { compose.onNodeWithContentDescription(it).assertDoesNotExist() }
         } finally {
             prefs.edit().clear().commit()
         }
+    }
+
+    @Test fun returningLightsKeepSettingsHeadingAndContentInPlace() {
+        val available = mutableStateOf(false)
+        val outgoingTabs = mutableStateOf(true)
+        val repository = DebridRepository(compose.activity)
+        compose.setContent {
+            MobilismTheme {
+                HolidaySnowHost(available.value, enabled = false) {
+                    SettingsScreen(DebridState(), repository, {}, {}, {})
+                    if (outgoingTabs.value) BrowseHolidayLights(3)
+                }
+            }
+        }
+        val heading = compose.onNodeWithText(compose.activity.getString(R.string.settings_title))
+        val appearance = compose.onNodeWithText(compose.activity.getString(R.string.appearance_title))
+        fun positions() = heading.getUnclippedBoundsInRoot() to appearance.getUnclippedBoundsInRoot()
+        val initial = positions()
+        available.value = true
+        compose.onNodeWithTag("browse-lights").assertIsDisplayed()
+        assertEquals(initial, positions())
+        outgoingTabs.value = false
+        compose.onNodeWithTag("top-lights").assertIsDisplayed()
+        assertEquals(initial, positions())
+        compose.mainClock.advanceTimeBy(1200)
+        assertEquals(initial, positions())
+        available.value = false
+        assertEquals(initial, positions())
+    }
+
+    @Test fun lightsSweepInThenPulseUnlessMotionIsReduced() {
+        val reduced = mutableStateOf(false)
+        val tabs = mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MobilismTheme {
+                CompositionLocalProvider(LocalReducedMotion provides reduced.value) {
+                    HolidaySnowHost(true, enabled = false) {
+                        if (tabs.value) BrowseHolidayLights(3)
+                    }
+                }
+            }
+        }
+        fun frame() = compose.onNodeWithTag("top-lights").captureToImage().asAndroidBitmap()
+        tabs.value = false
+        compose.mainClock.advanceTimeBy(500)
+        val wave = frame()
+        compose.mainClock.advanceTimeBy(750)
+        val lit = frame()
+        assertFalse(wave.sameAs(lit))
+        // Sample the next beat after the held third note.
+        compose.mainClock.advanceTimeBy(750)
+        assertFalse(lit.sameAs(frame()))
+        reduced.value = true
+        compose.mainClock.advanceTimeBy(100)
+        val steady = frame()
+        compose.mainClock.advanceTimeBy(1500)
+        assertTrue(steady.sameAs(frame()))
     }
 
     @Test fun tabLightsReplaceTheTopStrandUntilTabsLeave() {

@@ -90,7 +90,7 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () 
                 }
                 item {
                     SnowSlider(stringResource(R.string.snow_volume), state.snow.volume,
-                        SnowSettings.volumeRange, store::setSnowVolume)
+                        SnowSettings.volumeRange, store::setSnowVolume, state.snow.volumePercent)
                 }
             }
             if (holidaySnowAvailable) item {
@@ -105,8 +105,9 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () 
 }
 
 @Composable
-private fun SnowSlider(label: String, value: Int, range: IntProgression, onChange: (Int) -> Unit) {
-    val percent = stringResource(R.string.snow_percent, value)
+private fun SnowSlider(label: String, value: Int, range: IntProgression, onChange: (Int) -> Unit,
+    displayPercent: Int = value) {
+    val percent = stringResource(R.string.snow_percent, displayPercent)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)

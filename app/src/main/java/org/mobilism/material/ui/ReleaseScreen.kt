@@ -278,10 +278,12 @@ fun ReleaseScreen(
                 LoadingState(resources.getString(R.string.release_loading), Modifier.align(Alignment.Center), indicatorSize = 96.dp)
             }
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            val fixedTop = if (hasHolidayLights()) 24.dp else 0.dp
             CommentJumpList(release?.id, ordered, commentRows, collapsedComments, { collapsedComments = it }, list,
                 firstRow = { list.layoutInfo.totalItemsCount - commentRows.size - if (commentRows.isEmpty()) 1 else 2 },
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("release-content"),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp),
+                modifier = Modifier.widthIn(max = 840.dp).fillMaxSize().padding(top = fixedTop).testTag("release-content"),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 24.dp, end = 24.dp, top = 24.dp - fixedTop, bottom = 24.dp),
             ) { highlight, followingLink ->
                 if (state.busy && release != null) releaseDetailItem { LoadingState(resources.getString(R.string.release_updating), Modifier.fillMaxWidth()) }
                 state.error?.let { releaseDetailItem { ErrorPanel(it, onRetry = onRetry) } }

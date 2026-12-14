@@ -207,6 +207,9 @@
     <string name="appearance_theme_folder_error">Nem sikerült létrehozni a témamappát.</string>
     <string name="settings_preferences">Beállítások</string>
     <string name="settings_language">Nyelv</string>
+    <string name="language_search">Nyelvek keresése</string>
+    <string name="language_search_clear">Keresés törlése</string>
+    <string name="language_no_matches">Nincs találat</string>
     <string name="settings_system_default">Rendszer alapértelmezett</string>
     <string name="settings_default_landing_page">Alapértelmezett lap</string>
     <string name="settings_landing_destination">%1$s · %2$s</string>

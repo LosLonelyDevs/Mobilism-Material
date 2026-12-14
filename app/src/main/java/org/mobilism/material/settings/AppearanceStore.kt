@@ -18,8 +18,12 @@ import org.mobilism.material.designsystem.AppFont
 import org.mobilism.material.designsystem.ThemeCatalog
 import org.mobilism.material.designsystem.ThemeDefinition
 
-data class SnowSettings(val opacity: Int = 30, val volume: Int = 100, val lights: Boolean = true) {
+data class SnowSettings(val opacity: Int = 75, val volume: Int = DEFAULT_VOLUME, val lights: Boolean = true) {
+    // Keep the stored density and flake count stable across changes to the displayed scale.
+    val volumePercent: Int get() = (volume * 100 + DEFAULT_VOLUME / 2) / DEFAULT_VOLUME
+
     companion object {
+        private const val DEFAULT_VOLUME = 150
         val opacityRange = 10..100 step 5
         val volumeRange = 25..300 step 25
     }

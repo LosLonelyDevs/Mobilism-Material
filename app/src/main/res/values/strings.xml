@@ -207,6 +207,9 @@
     <string name="appearance_theme_folder_error">Could not create the theme folder.</string>
     <string name="settings_preferences">Preferences</string>
     <string name="settings_language">Language</string>
+    <string name="language_search">Search languages</string>
+    <string name="language_search_clear">Clear search</string>
+    <string name="language_no_matches">No matching languages</string>
     <string name="settings_system_default">System default</string>
     <string name="settings_default_landing_page">Default Tab</string>
     <string name="settings_landing_destination">%1$s · %2$s</string>

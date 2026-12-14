@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import org.mobilism.material.R
@@ -140,10 +141,12 @@ private fun DefaultTabDialog(page: LandingPage, visible: List<BrowseTab>, onDism
     var tab by rememberSaveable(page.tab) { mutableStateOf(page.tab) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(16.dp).size(width = 360.dp, height = 536.dp).testTag("default-tab-dialog"),
         icon = { Icon(Icons.Outlined.Home, null) },
         title = { Text(stringResource(R.string.settings_default_landing_page)) },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.tab_section), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
                 FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

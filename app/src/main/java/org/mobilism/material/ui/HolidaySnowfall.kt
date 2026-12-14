@@ -9,13 +9,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,6 +49,9 @@ private class LightPlacement(val background: Color) {
 private val LocalLightPlacement = staticCompositionLocalOf<LightPlacement?> { null }
 
 @Composable
+internal fun hasHolidayLights() = LocalLightPlacement.current != null
+
+@Composable
 internal fun BrowseHolidayLights(tabCount: Int) {
     val placement = LocalLightPlacement.current ?: return
     // Keep the top strand hidden until the outgoing tab row finishes its navigation transition.
@@ -59,7 +62,7 @@ internal fun BrowseHolidayLights(tabCount: Int) {
     HolidayLights(Modifier.fillMaxWidth().height(24.dp).testTag("browse-lights"), placement.background, tabCount)
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, snow: SnowSettings = SnowSettings(),
     content: @Composable () -> Unit) {
@@ -78,15 +81,17 @@ internal fun HolidaySnowHost(available: Boolean, enabled: Boolean, snow: SnowSet
             if (colors.background.luminance() < 0.45f) Color.White else Color(0xFF6486A3),
             Modifier.matchParentSize(), snow,
         )
-        val inset = if (showLights) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier
-        if (showLights) HolidayLights(inset.fillMaxWidth().height(32.dp).testTag("top-lights"), colors.background)
-        Box(if (showLights) inset.padding(top = 32.dp) else Modifier) {
-            CompositionLocalProvider(
-                LocalHolidaySnowAvailable provides available,
-                LocalLightPlacement provides lights,
-            ) {
-                MaterialTheme(colorScheme = screenColors, motionScheme = MaterialTheme.motionScheme, content = content)
-            }
+        CompositionLocalProvider(
+            LocalHolidaySnowAvailable provides available,
+            LocalLightPlacement provides lights,
+        ) {
+            MaterialTheme(colorScheme = screenColors, motionScheme = MaterialTheme.motionScheme, content = content)
+        }
+        // Match the single-row toolbar without changing the screen's insets during navigation.
+        if (showLights) {
+            HolidayLights(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets)
+                .padding(top = TopAppBarDefaults.TopAppBarExpandedHeight)
+                .fillMaxWidth().height(24.dp).testTag("top-lights"), colors.background)
         }
     }
 }
