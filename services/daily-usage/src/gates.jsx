@@ -3,7 +3,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { api } from './api';
-import { Action, Button, Card, Heading, Icon, IconButton, InputField, Notice, Skeleton, TextArea } from './ui';
+import { Action, Button, Card, Heading, Icon, IconButton, InputField, Modal, Notice, Skeleton, TextArea } from './ui';
 import Audience, { AudienceTest, useReleaseCatalog } from './audience';
 import { RuleCard, RuleEditor } from './rule-workspace';
 import { collectUsernames, normalizeUsername, usernameHashInput } from '../public/audience.js';
@@ -84,6 +84,8 @@ function GateTest({ gate, draft, catalog, onClose }) {
 export default function Gates() {
   const [gates, setGates] = useState(null), [draft, setDraft] = useState(null), [test, setTest] = useState(null);
   const [metrics, setMetrics] = useState([]);
+  const [syncVersion, setSyncVersion] = useState(null), [confirmSync, setConfirmSync] = useState(false);
+  const [requested, setRequested] = useState(false);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [attempt, setAttempt] = useState(0);
   const { catalog, catalogError, loadCatalog } = useReleaseCatalog('/api/releases?view=gates');
   const heading = useRef(null), returnToList = useRef(false);
@@ -102,7 +104,7 @@ export default function Gates() {
   useEffect(() => {
     const abort = new AbortController();
     api(endpoint, { signal: abort.signal }).then(result => {
-      if (!abort.signal.aborted) { setGates(result.gates); setMetrics(result.metrics || []); }
+      if (!abort.signal.aborted) { setGates(result.gates); setMetrics(result.metrics || []); setSyncVersion(result.syncVersion); }
     })
       .catch(failure => { if (!abort.signal.aborted) setError(failure.message); });
     return () => abort.abort();
@@ -132,6 +134,15 @@ export default function Gates() {
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
+  async function requestSync() {
+    setBusy(true); setError(''); setRequested(false);
+    try {
+      const result = await api(endpoint + '&action=sync', { method: 'POST', body: { syncVersion } });
+      setSyncVersion(result.syncVersion);
+      setRequested(true);
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); setConfirmSync(false); }
+  }
   function saveDraft() {
     try { save({ ...draft, rules: validateGateRules(draft.rules) }, draft.key ? 'PUT' : 'POST'); }
     catch (failure) { setError(failure.message); return; }
@@ -148,7 +159,17 @@ export default function Gates() {
   const names = collectUsernames((gates || []).flatMap(gate => gate.rules));
   const draftId = draft && (draft.key ?? gateIdFromName(draft.name));
   return <div className="page gates-page"><header className="page-heading" tabIndex={-1} ref={heading}><Heading level={1}>Gates</Heading>
-    {!draft && <Button variant="filled" disabled={!gates || busy || gates.length >= 64} onClick={() => edit(newGate())}><Icon name="plus" size={17} /> Add gate</Button>}</header>
+    {!draft && <div className="gate-actions">
+      <span role="status">{requested && 'Sync requested · '}{syncVersion != null && `Version ${syncVersion}`}</span>
+      <Button disabled={syncVersion == null || busy} onClick={() => setConfirmSync(true)}>Request gate sync</Button>
+      <Button variant="filled" disabled={!gates || busy || gates.length >= 64} onClick={() => edit(newGate())}><Icon name="plus" size={17} /> Add gate</Button>
+    </div>}</header>
+    <Modal open={confirmSync} onClose={() => !busy && setConfirmSync(false)} title="Request a gate sync on all devices?" size="small"
+      footer={<><Button disabled={busy} onClick={() => setConfirmSync(false)}>Cancel</Button>
+        <Button variant="filled" disabled={busy} onClick={requestSync}>Request sync</Button></>}>
+      This raises the sync version to {syncVersion + 1}. Supported devices will refresh all saved gates on their next API response.
+      Offline devices will catch up when they reconnect. The regular 24-hour check stays on schedule.
+    </Modal>
     {error && <div role="alert"><Notice variant="danger">{error}</Notice></div>}
     {draft ? <RuleEditor type="gate" editing={!!draft.key} dirty={dirty && draft.name.trim()} busy={busy}
       onClose={close} onSave={saveDraft} testLabel="Test rules as enabled" onTest={() => setTest(draft)}>

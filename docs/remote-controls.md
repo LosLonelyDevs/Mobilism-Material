@@ -23,7 +23,13 @@ To use a dashboard-created gate in Android, register its permanent ID in `servic
 
 **Metrics sampling (%)** controls independent sampling at each client gate read. The default is 0. At 100 every eligible read counts. Rates take effect on the next personalized gate refresh. Checks use the gate boolean before any calendar or UI conditions. Participating clients batch check and pass counts by gate and UTC day with the next daily usage report. The card shows the last seven completed days with reported samples. Pass rate is passes divided by sampled checks. The service discards incoming samples for gates currently at 0%.
 
-Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration. Gate checks run at most once per 24 hours per account for the same app and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
+Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration. Regular gate checks run at most once per 24 hours per account for the same app and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
+
+For an urgent change, save the rules first. Choose **Gates > Request gate sync** and confirm once. This increments the shared sync version. Creating, editing, enabling or disabling a gate leaves the version alone. The number confirms the request. Devices do not report delivery.
+
+Updated Android clients read `X-Feature-Gate-Version` on responses from the configured service. When a newer version arrives, the app makes one personalized check outside the daily schedule. Offline devices catch up on their next contact. A device can skip intermediate versions. Only valid gate values advance the account's saved version. After a failure the next signal can retry after five minutes or the server's longer Retry-After delay.
+
+Apply the `gate_sync` table and seed from `services/daily-usage/schema.sql` before deploying. The server caches the counter for 60 seconds and purges tagged responses on a bump. Existing cached responses may delay delivery. Older clients keep the regular schedule.
 
 ## Existing installations
 

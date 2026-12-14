@@ -3,12 +3,14 @@ import { dangerouslyDeleteByTag, getCache } from '@vercel/functions';
 const platformCache = () => process.env.VERCEL ? getCache({ namespace: 'public-app-reads-v1' }) : null;
 export const publicConfigTag = 'public-app-config';
 
-export async function expirePublicConfig() {
+export async function expireTag(tag) {
   const cache = platformCache();
   if (!cache) return;
-  try { await cache.expireTag(publicConfigTag); }
-  finally { await dangerouslyDeleteByTag(publicConfigTag); }
+  try { await cache.expireTag(tag); }
+  finally { await dangerouslyDeleteByTag(tag); }
 }
+
+export const expirePublicConfig = () => expireTag(publicConfigTag);
 
 // Only shared, public GET results belong here. Keep their original expiry across cache layers.
 export function publicReadCache(clock, store = platformCache) {

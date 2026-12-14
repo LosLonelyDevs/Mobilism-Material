@@ -1,3 +1,4 @@
+import { gateSyncTag, withGateVersion } from '../lib/gate-sync.js';
 import { query } from '../lib/database.js';
 import { readConfig, publicConfig } from '../lib/app-config.js';
 import { clientAppVersion, respond } from '../lib/protocol.js';
@@ -39,11 +40,11 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
         }
         catch { return respond(res, 200, body); }
       }
-      res.setHeader('Vercel-Cache-Tag', publicConfigTag);
+      res.setHeader('Vercel-Cache-Tag', [publicConfigTag, gateSyncTag].join(','));
       res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=' + Math.max(0, expiresAt - clock()));
       return respond(res, 200, body);
     } catch { return respond(res, 503, { error: 'Configuration unavailable' }); }
   };
 }
 
-export default createHandler();
+export default withGateVersion(createHandler());

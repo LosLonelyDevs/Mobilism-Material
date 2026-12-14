@@ -1,3 +1,4 @@
+import { gateSyncTag, withGateVersion } from '../lib/gate-sync.js';
 import { query } from '../lib/database.js';
 import { authorizeAppWrite, enrollmentEnabled } from '../lib/app-writes.js';
 import { clientAppVersion, respond } from '../lib/protocol.js';
@@ -171,6 +172,7 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
         if ((discover || installed) && !['0', '1'].includes(params.get('safe'))) return respond(res, 400, { error: 'Invalid visibility' });
         const { body, expiresAt } = await browse(params.get('view'), safe, now);
         const ttl = Math.max(0, expiresAt - clock());
+        res.setHeader('Vercel-Cache-Tag', gateSyncTag);
         res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=' + ttl);
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Cache-Control', 'public, max-age=' + ttl);
@@ -225,4 +227,4 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
   };
 }
 
-export default createHandler();
+export default withGateVersion(createHandler());

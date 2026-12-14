@@ -10,6 +10,7 @@ import { createHandler as statsHandler } from '../api/stats.js';
 import { createHandler as controlsHandler } from '../api/control-config.js';
 import { createHandler as appConfigHandler } from '../api/app-config.js';
 import { usernameHash } from '../lib/app-config.js';
+import { withGateVersion } from '../lib/gate-sync.js';
 import { createHandler as followingHandler } from '../api/following-cache.js';
 import { createHandler as releasesHandler } from '../api/releases.js';
 import { encodeBase32, totp } from '../lib/admin-auth.js';
@@ -52,6 +53,32 @@ beforeEach(async () => {
   ownerCookie = (await signIn(owner)).cookie;
 });
 after(async () => { await db.close(); });
+
+test('only an explicit authorized sync advances the version, once per confirmation', async () => {
+  const handler = controlsHandler(query, access);
+  const url = '/api/control-config?view=gates';
+  const read = async () => (await call(handler, { url, method: 'GET' })).body.syncVersion;
+  const sync = (options = {}) => call(handler, { url: url + '&action=sync', body: { syncVersion: 0 }, ...options });
+  const config = withGateVersion(appConfigHandler(query), query);
+  const header = 'X-Feature-Gate-Version';
+  assert.equal(await read(), 0);
+  assert.equal((await call(config, { method: 'GET' })).headers[header], '0');
+  assert.equal((await sync({ cookie: '' })).statusCode, 401);
+  assert.equal((await sync({ origin: 'https://other.example' })).statusCode, 403);
+  const restricted = await signIn(await createUser(['app-controls']));
+  assert.equal((await sync({ cookie: restricted.cookie })).statusCode, 403);
+  assert.equal((await sync({ body: { syncVersion: -1 } })).statusCode, 400);
+  assert.equal((await call(handler, { url, body: { name: 'Demo', description: '', sampleRate: 0, rules: [
+    { audience: { type: 'everyone' }, rollout: 100 }] } })).statusCode, 201);
+  assert.equal(await read(), 0);
+  assert.equal((await sync()).body.syncVersion, 1);
+  assert.equal((await sync()).statusCode, 409);
+  assert.equal(await read(), 1);
+  const result = await call(config, { body: { usernameHash: null } });
+  assert.equal(result.headers[header], '1');
+  assert.equal(result.body.gateValues.demo, false);
+  await db.exec('UPDATE gate_sync SET version = 0');
+});
 
 test('owner is bootstrapped once, protected from deletion and access changes, and never leaks credentials', async () => {
   const list = await call(users, { method: 'GET' });

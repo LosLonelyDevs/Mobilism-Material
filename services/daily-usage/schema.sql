@@ -130,6 +130,12 @@ CREATE TABLE IF NOT EXISTS app_control (
     updated_at timestamptz NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS gate_sync (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    version integer NOT NULL DEFAULT 0 CHECK (version >= 0)
+);
+INSERT INTO gate_sync DEFAULT VALUES ON CONFLICT DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS feature_gates (
     key text PRIMARY KEY,
     revision integer NOT NULL CHECK (revision > 0),

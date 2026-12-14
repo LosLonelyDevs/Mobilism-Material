@@ -95,6 +95,13 @@ input::-webkit-calendar-picker-indicator { opacity: .85; }
 .workspace-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0 0 20px; }
 .control-workspace { padding: 0; margin: 0; min-width: 0; border: 0; }
 .gate-branch { display: grid; gap: 16px; margin: 16px 0; padding: clamp(12px, 3vw, 22px); border: 1px solid var(--border); border-radius: 16px; min-width: 0; }
+.gates-page .page-heading, .gate-actions { flex-wrap: wrap; }
+.gate-actions { display: flex; align-items: center; gap: 10px; }
+.gate-actions [role="status"] { font-size: 14px; }
+@media (max-width: 600px) {
+  .gate-actions { width: 100%; }
+  .gate-actions [role="status"] { flex-basis: 100%; }
+}
 .gate-branch .audience-section { margin: 0; padding: 0; border: 0; }
 .gate-branch h3 { margin: 0; }
 .gate-branch-header { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(4.25rem, 6rem) auto; gap: 8px; align-items: center; }

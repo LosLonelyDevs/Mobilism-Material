@@ -9,6 +9,7 @@ import { createHandler as sessionHandler } from '../api/admin-session.js';
 import { createHandler as statsHandler } from '../api/stats.js';
 import { createHandler as followingHandler } from '../api/following-cache.js';
 import { createHandler as configHandler } from '../api/app-config.js';
+import { withGateVersion } from '../lib/gate-sync.js';
 import { createHandler as controlHandler } from '../api/control-config.js';
 import { createHandler as releasesHandler } from '../api/releases.js';
 import { encodeBase32, makeToken, SESSION_COOKIE, SESSION_SECONDS } from '../lib/admin-auth.js';
@@ -43,7 +44,7 @@ for (let days = 0; days < 90; days++) {
 const session = sessionHandler({ database: query, env });
 const dashboardPreview = process.argv.includes('--dashboard');
 const access = req => dashboardPreview ? previewUser : sessionUser(req, { database: query, env });
-const config = configHandler(query);
+const config = withGateVersion(configHandler(query), query);
 const control = controlHandler(query, access);
 const catalog = async () => ({
   versions: [stable], comparisonsAvailable: true,

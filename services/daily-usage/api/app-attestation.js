@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { withGateVersion } from '../lib/gate-sync.js';
 import { query } from '../lib/database.js';
 import { respond } from '../lib/protocol.js';
 import { verifyAndroidKey } from '../lib/android-attestation.js';
@@ -34,4 +35,4 @@ export function createHandler(database = query, env = process.env, clock = secon
     } catch { return respond(res, 403, { error: 'Unable to verify install' }); }
   };
 }
-export default createHandler();
+export default withGateVersion(createHandler());

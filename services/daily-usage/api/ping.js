@@ -1,3 +1,4 @@
+import { withGateVersion } from '../lib/gate-sync.js';
 import { query, recordReport } from '../lib/database.js';
 import { authorizeAppWrite, enrollmentEnabled } from '../lib/app-writes.js';
 import { readReport, validateReport, respond } from '../lib/protocol.js';
@@ -32,4 +33,4 @@ export function createHandler(database = query, now = () => new Date(), env = pr
   };
 }
 
-export default createHandler();
+export default withGateVersion(createHandler());

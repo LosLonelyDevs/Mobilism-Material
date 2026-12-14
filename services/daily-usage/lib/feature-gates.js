@@ -6,6 +6,7 @@ import { authorize } from './access.js';
 import { respond } from './protocol.js';
 import { requestBody } from './request-body.js';
 import { gateIdFromName } from '../public/gate-id.js';
+import { bumpGateVersion, gateVersion } from './gate-sync.js';
 
 const fields = 'key, name, description, revision, enabled, rules, audience, rollout, force_on, force_off, sample_rate';
 
@@ -55,7 +56,7 @@ export async function manageGates(req, res, database, session) {
       }
       const [gates, metrics] = await Promise.all([readGates(database), database(`SELECT day::text, gate_key AS key, checks::text, passed::text
         FROM daily_gate_checks WHERE day >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 7 ORDER BY day DESC, gate_key`)]);
-      return respond(res, 200, { gates, metrics });
+      return respond(res, 200, { gates, metrics, syncVersion: await gateVersion(database) });
     }
     if (!['POST', 'PUT'].includes(req.method)) {
       res.setHeader('Allow', 'GET, POST, PUT');
@@ -64,6 +65,15 @@ export async function manageGates(req, res, database, session) {
     if (!sameOrigin(req)) return respond(res, 403, { error: 'Request denied.' });
     const body = requestBody(req, res, respond, maxGateBodyBytes);
     if (!body) return;
+    if (new URL(req.url, 'http://localhost').searchParams.get('action') === 'sync') {
+      const { syncVersion } = body;
+      if (req.method !== 'POST' || Object.keys(body).length !== 1 ||
+          !Number.isInteger(syncVersion) || syncVersion < 0 || syncVersion >= 2147483647)
+        return respond(res, 400, { error: 'Invalid sync version.' });
+      const next = await bumpGateVersion(database, syncVersion);
+      return next ? respond(res, 200, { syncVersion: next }) :
+        respond(res, 409, { error: 'Another sync was already requested. Reload to see the latest version.' });
+    }
     const { key, revision } = body, creating = req.method === 'POST';
     const conflict = () => respond(res, 409, { error: 'This gate changed elsewhere. Reload before saving.' });
     if (!creating && (typeof key !== 'string' || !/^[a-z0-9_]{1,120}$/.test(key) || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647))
