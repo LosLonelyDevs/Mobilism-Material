@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.net.Uri
 import android.os.Message
 import android.view.View
@@ -55,15 +57,15 @@ internal fun ConnectionVerification(site: VerificationSite, onDismiss: () -> Uni
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-                Text("Verify connection", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-                Text("Complete the browser check, then tap Continue to try again. If the check keeps failing, try another network.",
+                Text(stringResource(R.string.verification_verify_connection), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.verification_retry_instructions),
                     Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 FlowRow {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    TextButton(onClick = { browser?.reload() }) { Text("Reload") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.forum_comment_cancel)) }
+                    TextButton(onClick = { browser?.reload() }) { Text(stringResource(R.string.verification_reload)) }
                     TextButton(onClick = { CookieManager.getInstance().flush(); onContinue() },
-                        modifier = Modifier.testTag("continue-connection-verification")) { Text("Continue") }
-                    TextButton(onClick = { openForumBrowser(context, "https://forum.mobilism.org/") }) { Text("Use forum in browser") }
+                        modifier = Modifier.testTag("continue-connection-verification")) { Text(stringResource(R.string.verification_continue)) }
+                    TextButton(onClick = { openForumBrowser(context, "https://forum.mobilism.org/") }) { Text(stringResource(R.string.verification_use_forum_in_browser)) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     VerificationBrowserPane(modifier = Modifier.fillMaxSize().clipToBounds(), factory = { viewContext, onPageVisible -> org.mobilism.material.data.AppHttp.webView(viewContext).apply {
@@ -85,7 +87,7 @@ internal fun ConnectionVerification(site: VerificationSite, onDismiss: () -> Uni
                         loadUrl(site.url)
                     } }, update = { view -> view.visibility = if (complete) View.INVISIBLE else View.VISIBLE },
                         onRelease = { view -> browser = null; view.stopLoading(); view.destroy() })
-                    if (complete) Text("Browser check finished. Tap Continue to try again.", Modifier.padding(16.dp),
+                    if (complete) Text(stringResource(R.string.verification_retry_ready), Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyLarge)
                 }
             }

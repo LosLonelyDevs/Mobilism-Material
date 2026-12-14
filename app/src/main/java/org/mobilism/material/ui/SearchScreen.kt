@@ -1,5 +1,8 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -53,6 +56,9 @@ import org.mobilism.material.designsystem.AppIconButton
 import org.mobilism.material.designsystem.ExpressiveButton
 import org.mobilism.material.designsystem.LoadingState
 
+@Composable
+private fun SearchScope.displayLabel() = section?.categorySectionLabel() ?: stringResource(R.string.search_all_releases)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
@@ -83,7 +89,7 @@ fun SearchScreen(
             onDismiss = { filters = false }, onReset = { selection = SearchScope.All },
             onApply = { onScope(selection) }, applyEnabled = true,
         ) {
-            item { FilterSectionHeader("Search in", "Choose the release section to search.") }
+            item { FilterSectionHeader(stringResource(R.string.search_scope), stringResource(R.string.search_scope_hint)) }
             items(org.mobilism.material.data.Alphabetical.sorted(SearchScope.entries) { it.label }) { scope ->
                 Surface(shape = MaterialTheme.shapes.large,
                     color = if (selection == scope) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -92,25 +98,25 @@ fun SearchScreen(
                         .padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         RadioButton(selection == scope, onClick = null)
-                        Text(scope.label, style = MaterialTheme.typography.titleSmall)
+                        Text(scope.displayLabel(), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
         }
     }
     Scaffold(topBar = {
-        TopAppBar(title = { AppHeading("Search releases", HeadingLevel.Page) },
-            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack) })
+        TopAppBar(title = { AppHeading(stringResource(R.string.feed_search), HeadingLevel.Page) },
+            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) })
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
                 OutlinedTextField(
                     value = state.query, onValueChange = onQuery,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    label = { Text("Search releases") }, singleLine = true, shape = MaterialTheme.shapes.extraLarge,
+                    label = { Text(stringResource(R.string.feed_search)) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge,
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Transparent),
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = { if (state.query.isNotEmpty()) AppIconButton(Icons.Outlined.Close, "Clear search", { onQuery("") }) },
+                    trailingIcon = { if (state.query.isNotEmpty()) AppIconButton(Icons.Outlined.Close, stringResource(R.string.language_search_clear), { onQuery("") }) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
                 )
@@ -119,10 +125,10 @@ fun SearchScreen(
                     ExpressiveButton({ keyboard?.hide(); filters = true }, modifier = Modifier.weight(1f), compact = true,
                         colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors()) {
                         Icon(Icons.Outlined.FilterList, null, Modifier.padding(end = 8.dp))
-                        Text(state.scope.label)
+                        Text(state.scope.displayLabel())
                     }
-                    ExpressiveButton(submit, compact = true, enabled = state.query.isNotBlank()) { Text("Search") }
-                    AppIconButton(Icons.Outlined.FilterList, "Release filters", openFilters)
+                    ExpressiveButton(submit, compact = true, enabled = state.query.isNotBlank()) { Text(stringResource(R.string.search_title)) }
+                    AppIconButton(Icons.Outlined.FilterList, stringResource(R.string.search_release_filters), openFilters)
                 }
                 val sorted = state.filters.searchSort != org.mobilism.material.data.SearchSort.Newest
                 ActiveFilterSummary(state.filters, openFilters, { onFilters(FeedFilters()) }, categories.items, showSearchSort = sorted)
@@ -133,18 +139,18 @@ fun SearchScreen(
                     items(state.items, key = { it.id }) { release ->
                         ReleaseCard(release, MaterialTheme.colorScheme.primary) { onRelease(release.id) }
                     }
-                    if (state.busy) item { LoadingState(state.sortingMatches?.let { "Checking post dates · $it matches…" }
-                        ?: "Searching…", Modifier.fillMaxWidth()) }
+                    if (state.busy) item { LoadingState(state.sortingMatches?.let { pluralStringResource(R.plurals.search_checking_dates, it, it) }
+                        ?: stringResource(R.string.search_searching), Modifier.fillMaxWidth()) }
                     state.error?.let { error -> item { ErrorPanel(error, onRetry = onMore) } }
                     if (!state.busy && state.error == null && state.submitted.isNotBlank() && state.page > 0 && state.canLoadMore) item {
-                        if (state.awaitingMore) Text("No matches in the posts just checked.",
+                        if (state.awaitingMore) Text(stringResource(R.string.search_no_recent_matches),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ExpressiveButton(onMore, modifier = Modifier.fillMaxWidth()) { Text("Load more") }
+                        ExpressiveButton(onMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feed_more)) }
                     }
                     val showRecent = state.query.isBlank() && state.submitted.isBlank() && state.items.isEmpty() &&
                         !state.busy && state.error == null && recentQueries.isNotEmpty()
                     if (showRecent) {
-                        item { Text("Recent searches", style = MaterialTheme.typography.titleSmall,
+                        item { Text(stringResource(R.string.search_recent_searches), style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary) }
                         items(recentQueries.take(10), key = { "recent:$it" }) { query ->
                             Row(Modifier.fillMaxWidth().animateItem().clip(MaterialTheme.shapes.large)
@@ -152,13 +158,13 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text(query, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                AppIconButton(Icons.Outlined.Close, "Remove recent search: $query", { onRemoveRecent(query) })
+                                AppIconButton(Icons.Outlined.Close, stringResource(R.string.search_remove_recent, query), { onRemoveRecent(query) })
                             }
                         }
-                        item { TextButton(onClick = onClearRecent) { Text("Clear all") } }
+                        item { TextButton(onClick = onClearRecent) { Text(stringResource(R.string.search_clear_all)) } }
                     }
                     if (!showRecent && !state.busy && state.error == null && state.items.isEmpty() && !state.awaitingMore) item {
-                        Text(if (state.submitted.isEmpty()) "Find apps, games, and books." else "No releases found for “${state.submitted}”.",
+                        Text(if (state.submitted.isEmpty()) stringResource(R.string.search_find_apps_games_and_books) else stringResource(R.string.search_no_results, state.submitted),
                             Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

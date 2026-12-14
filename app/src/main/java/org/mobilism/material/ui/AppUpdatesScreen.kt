@@ -118,9 +118,10 @@ internal fun AppUpdateSettings(checker: AppUpdateChecker, onDownload: (AppReleas
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val release = state.available
+                val error = state.error
                 val message = when {
                     state.checking -> stringResource(R.string.updates_checking)
-                    state.error != null -> state.error
+                    error != null -> stringResource(error)
                     release != null -> stringResource(R.string.updates_available_version, release.version)
                     state.checked && requiredBuild != null -> stringResource(R.string.updates_none_yet)
                     state.checked -> stringResource(R.string.updates_up_to_date, BuildConfig.VERSION_NAME)

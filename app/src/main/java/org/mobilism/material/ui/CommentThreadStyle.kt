@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Benny Barak. MIT license: core/designsystem/src/main/res/raw/lulireddit_mit.txt.
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -25,7 +28,7 @@ import org.mobilism.material.designsystem.AppIconButton
 
 @Composable
 internal fun CommentCollapseButton(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-    label: String = if (expanded) "Collapse comment" else "Expand comment") {
+    label: String = stringResource(if (expanded) R.string.comment_collapse else R.string.comment_expand)) {
     AppIconButton(
         icon = if (expanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
         label = label,

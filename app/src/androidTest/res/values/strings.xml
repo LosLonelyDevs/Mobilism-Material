@@ -1,0 +1,4 @@
+<resources>
+    <string name="fallback_control">Language</string>
+    <string name="fallback_english_only">Download help</string>
+</resources>

@@ -1,5 +1,8 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,11 +43,11 @@ internal fun QuotedReply(quote: QuotedComment, baseUrl: String, onRelease: ((Lon
         Column(Modifier.commentRail(depth).padding(start = if (depth <= 4) 12.dp else 4.dp, end = 4.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UsernameLink(quote.author, Modifier.weight(1f), label = quote.author.ifBlank { "Quoted message" },
-                    prefix = if (quote.author.isBlank()) "" else "Replying to ",
+                UsernameLink(quote.author, Modifier.weight(1f), label = quote.author.ifBlank { stringResource(R.string.quote_quoted_message) },
+                    prefix = if (quote.author.isBlank()) "" else stringResource(R.string.quote_replying_to_prefix),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary,
                     maxLines = 2)
-                AppTextButton(if (expanded) "Hide quote" else "Show quote", { expanded = !expanded })
+                AppTextButton(if (expanded) stringResource(R.string.quote_hide_quote) else stringResource(R.string.quote_show_quote), { expanded = !expanded })
             }
             if (expanded) {
                 bodyState.SaveableStateProvider("quote") {
@@ -56,10 +59,10 @@ internal fun QuotedReply(quote: QuotedComment, baseUrl: String, onRelease: ((Lon
             } else {
                 if (preview.isNotBlank()) Text(preview, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (quote.content.quotes.isNotEmpty()) Text("${quote.content.quotes.size} earlier quoted ${if (quote.content.quotes.size == 1) "reply" else "replies"}",
+                if (quote.content.quotes.isNotEmpty()) Text(pluralStringResource(R.plurals.quote_earlier_replies, quote.content.quotes.size, quote.content.quotes.size),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            onRemove?.let { AppTextButton("Remove reply", it) }
+            onRemove?.let { AppTextButton(stringResource(R.string.quote_remove_reply), it) }
         }
     }
 }

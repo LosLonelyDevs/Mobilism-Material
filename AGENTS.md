@@ -31,11 +31,14 @@ Keep the saved landing page separate from current browsing. Fresh installs open
 Apps > Home; preserve an existing saved section until a landing page is chosen.
 
 ## Android strings
-Put all new or updated user-facing app text in the owning module's
-`res/values/strings.xml`. When editing an Android source or layout file, move
-its existing hardcoded English UI text into string resources in the same change.
-Include accessibility labels, errors, and notifications. Use placeholders for
-dynamic text and plurals for counts. Preserve user content and stable IDs.
+Never hardcode user-facing English in new Android files or features. Use the
+owning module's `res/values/strings.xml` for English, including dialog text,
+accessibility labels, errors, notifications, and text built outside Compose.
+Use placeholders and plurals. Leave missing localized entries absent so Android
+falls back to English. Keep them translatable. Do not copy English into other
+locales or translate server data, user content, protocol values, or stable IDs.
+When editing Android source or layouts, migrate existing hardcoded English UI
+text in those files in the same change.
 
 ## Request volume and app controls
 Create Android HTTP clients, URL connections, and WebViews through `AppHttp`.

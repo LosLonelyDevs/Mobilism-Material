@@ -215,7 +215,7 @@ class MessagesTest {
         val fixture = Fixture().apply { preview = """Premium support added [smile]\\ud83d\\ude0a[/smile]""" }
         fixture.repository.signIn("Reader", "sample-password")
         lateinit var model: MessagesViewModel
-        compose.runOnUiThread { model = MessagesViewModel(fixture.repository, "Reader", SavedStateHandle()) }
+        compose.runOnUiThread { model = MessagesViewModel(fixture.repository, "Reader", SavedStateHandle(), compose.activity::getString) }
         compose.setContent { MobilismTheme(reduceMotion = true) {
             val state by model.state.collectAsState()
             MessagesScreen(state, "Reader", onFolder = model::selectFolder, onRefresh = { model.loadMailbox(true) },
@@ -388,7 +388,7 @@ class MessagesTest {
     private suspend fun openMailbox(fixture: Fixture): MessagesViewModel {
         fixture.repository.signIn("Reader", "sample-password")
         lateinit var model: MessagesViewModel
-        compose.runOnUiThread { model = MessagesViewModel(fixture.repository, "Reader", SavedStateHandle()) }
+        compose.runOnUiThread { model = MessagesViewModel(fixture.repository, "Reader", SavedStateHandle(), compose.activity::getString) }
         compose.setContent { MobilismTheme(reduceMotion = true) {
             val state by model.state.collectAsState()
             MessagesScreen(state, "Reader", onFolder = model::selectFolder, onRefresh = { model.loadMailbox(true) },

@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.content.Context
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -56,7 +58,7 @@ internal fun VerificationBrowserFrame(opening: Boolean, modifier: Modifier, cont
         content()
         if (opening) Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            LoadingState("Opening verification…")
+            LoadingState(stringResource(R.string.verification_opening_verification))
         }
     }
 }

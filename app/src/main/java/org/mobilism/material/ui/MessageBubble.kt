@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import org.mobilism.material.designsystem.AppIconButton
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -81,20 +84,21 @@ internal fun MessageBubble(message: PrivateMessage, username: String, onRead: ()
                 bottomStart = if (outgoing) 20.dp else 4.dp, bottomEnd = if (outgoing) 4.dp else 20.dp),
             color = fill, contentColor = foreground) {
             Column {
+                val expansionState = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("message-toggle-${message.id}")
-                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                    .semantics { stateDescription = expansionState }
                     .focusOutline(interaction).clickable(interactionSource = interaction, indication = ripple(), role = Role.Button,
-                        onClickLabel = if (expanded) "Collapse message" else "Expand message", onClick = toggle)
+                        onClickLabel = if (expanded) stringResource(R.string.message_collapse_message) else stringResource(R.string.message_expand_message), onClick = toggle)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MessageAvatar(message.from, message.avatar, Modifier.size(28.dp))
                     Column(Modifier.weight(1f)) {
-                        UsernameLink(message.from, label = if (outgoing) "You" else message.from,
+                        UsernameLink(message.from, label = if (outgoing) stringResource(R.string.message_you) else message.from,
                             style = MaterialTheme.typography.titleSmall, color = accent, fontWeight = FontWeight.SemiBold,
                             showAvatar = false)
                         if (!expanded) MessageTimestamp(message.publishedAt, Modifier.testTag("message-time-${message.id}"))
                     }
-                    if (!expanded) CommentCollapseButton(false, toggle, label = "Expand message")
+                    if (!expanded) CommentCollapseButton(false, toggle, label = stringResource(R.string.message_expand_message))
                 }
                 AnimatedVisibility(expanded,
                     enter = if (reduced) EnterTransition.None else expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
@@ -107,15 +111,15 @@ internal fun MessageBubble(message: PrivateMessage, username: String, onRead: ()
                                     contentColor = foreground, linkColor = foreground, allowMarkdown = false,
                                     messageQuoteColor = quoteColor)
                             }
-                            if (!message.read && message.to.equals(username, ignoreCase = true)) AppTextButton("Mark as read",
+                            if (!message.read && message.to.equals(username, ignoreCase = true)) AppTextButton(stringResource(R.string.message_mark_as_read),
                                 onRead, enabled = !marking)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) {
                                     MessageTimestamp(message.publishedAt, Modifier.testTag("message-time-${message.id}"))
                                 }
-                                if (onDelete != null) AppIconButton(Icons.Outlined.Delete, "Delete message", onDelete,
+                                if (onDelete != null) AppIconButton(Icons.Outlined.Delete, stringResource(R.string.message_delete_message), onDelete,
                                     Modifier.testTag("delete-message-${message.messageId}"))
-                                CommentCollapseButton(true, toggle, label = "Collapse message")
+                                CommentCollapseButton(true, toggle, label = stringResource(R.string.message_collapse_message))
                             }
                         }
                     }
@@ -129,6 +133,7 @@ internal fun MessageBubble(message: PrivateMessage, username: String, onRead: ()
 internal fun MessageTimestamp(timestamp: Long, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     if (timestamp <= 0) return
     val context = LocalContext.current
+    val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
     val use24Hour = android.text.format.DateFormat.is24HourFormat(context)
     val timeZone = TimeZone.getDefault().id
@@ -136,7 +141,7 @@ internal fun MessageTimestamp(timestamp: Long, modifier: Modifier = Modifier, co
         val date = Date(timestamp * 1000)
         val day = DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(date)
         val time = android.text.format.DateFormat.getTimeFormat(context).format(date)
-        "$day · $time"
+        resources.getString(R.string.release_time_inline, day, time)
     }
     Text(label, modifier, color = color, style = MaterialTheme.typography.labelSmall)
 }

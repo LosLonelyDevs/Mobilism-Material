@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.content.Context
 import android.os.Message
 import android.view.View
@@ -161,9 +163,9 @@ internal fun ConnectionRecoveryHost(controller: ConnectionRecoveryController,
                 }
                 Snackbar(modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(12.dp),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface,
-                    action = { AppTextButton("Verify", { controller.showInteraction(pending.id) }) },
-                    dismissAction = { AppTextButton("Later", { controller.defer(pending.id) }) }) {
-                    Text("Verification needed to finish loading.")
+                    action = { AppTextButton(stringResource(R.string.release_verify), { controller.showInteraction(pending.id) }) },
+                    dismissAction = { AppTextButton(stringResource(R.string.updates_later), { controller.defer(pending.id) }) }) {
+                    Text(stringResource(R.string.verification_required))
                 }
             }
         }
@@ -173,12 +175,12 @@ internal fun ConnectionRecoveryHost(controller: ConnectionRecoveryController,
                 properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-                        Text("Verify connection", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-                        Text("Complete the browser check. Loading will resume automatically.", Modifier.padding(horizontal = 16.dp))
+                        Text(stringResource(R.string.verification_verify_connection), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.verification_auto_resume), Modifier.padding(horizontal = 16.dp))
                         FlowRow {
-                            TextButton({ controller.defer(current.id) }) { Text("Cancel") }
-                            TextButton({ browser.reload() }) { Text("Reload") }
-                            TextButton({ openForumBrowser(context, "https://forum.mobilism.org/") }) { Text("Use forum in browser") }
+                            TextButton({ controller.defer(current.id) }) { Text(stringResource(R.string.forum_comment_cancel)) }
+                            TextButton({ browser.reload() }) { Text(stringResource(R.string.verification_reload)) }
+                            TextButton({ openForumBrowser(context, "https://forum.mobilism.org/") }) { Text(stringResource(R.string.verification_use_forum_in_browser)) }
                         }
                         VerificationBrowserFrame(opening, Modifier.weight(1f).fillMaxWidth()) {
                             RecoveryBrowser(browser, true, Modifier.fillMaxSize().testTag("interactive-connection-browser"))

@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -61,13 +63,13 @@ fun ErrorPanel(error: ScreenError, modifier: Modifier = Modifier, onRetry: (() -
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(error.message, style = MaterialTheme.typography.bodyMedium)
-            if (onVerify != null) AppTextButton("Verify forum access", onVerify)
-            else if (error.verificationSite != null) AppTextButton("Verify connection", {
+            if (onVerify != null) AppTextButton(stringResource(R.string.verification_verify_forum_access), onVerify)
+            else if (error.verificationSite != null) AppTextButton(stringResource(R.string.verification_verify_connection), {
                 if (recovery == null) verify = true
                 else scope.launch { recovery.verifyManually(error.verificationSite) }
             })
-            onRetry?.let { AppTextButton("Try again", it) }
-            if (error.showNetworkSettings) AppTextButton("Open app permissions", {
+            onRetry?.let { AppTextButton(stringResource(R.string.forum_comment_retry), it) }
+            if (error.showNetworkSettings) AppTextButton(stringResource(R.string.action_open_app_permissions), {
                 launch(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             })
         }
@@ -99,7 +101,7 @@ internal fun openForumBrowser(context: Context, url: String): Boolean = forumBro
 private fun launch(context: Context, intent: Intent): Boolean {
     return try { context.startActivity(intent); true }
     catch (_: android.content.ActivityNotFoundException) {
-        Toast.makeText(context, "No app is available to open this link.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.action_no_link_handler), Toast.LENGTH_SHORT).show()
         false
     }
 }

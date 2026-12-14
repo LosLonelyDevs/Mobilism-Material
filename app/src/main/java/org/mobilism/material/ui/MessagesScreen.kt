@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,12 +78,12 @@ fun MessagesScreen(state: MessagesState, username: String, onFolder: (MessageFol
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = { TopAppBar(
-            title = { AppHeading(if (detail) "Conversation" else "Messages", HeadingLevel.Page,
+            title = { AppHeading(if (detail) stringResource(R.string.message_conversation) else stringResource(R.string.notification_messages_channel), HeadingLevel.Page,
                 style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, enabled = !state.sending) },
+            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, enabled = !state.sending) },
             actions = {
-                if (!detail && actions != null) AppTextButton("New message", actions::compose)
-                AppIconButton(Icons.Outlined.Refresh, "Refresh messages",
+                if (!detail && actions != null) AppTextButton(stringResource(R.string.notification_message_new), actions::compose)
+                AppIconButton(Icons.Outlined.Refresh, stringResource(R.string.message_refresh_messages),
                 if (detail) onRefreshConversation else onRefresh,
                 enabled = !state.sending && !state.checkingReply && !(if (detail) state.loading else state.mailbox.busy)) },
         ) },
@@ -89,7 +91,7 @@ fun MessagesScreen(state: MessagesState, username: String, onFolder: (MessageFol
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (!detail) PrimaryTabRow(selectedTabIndex = state.folder.ordinal) {
                 MessageFolder.entries.forEach { folder ->
-                    Tab(selected = state.folder == folder, onClick = { onFolder(folder) }, text = { Text(folder.label) })
+                    Tab(selected = state.folder == folder, onClick = { onFolder(folder) }, text = { Text(stringResource(if (folder == MessageFolder.Inbox) R.string.message_inbox else R.string.message_sent_folder)) })
                 }
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -97,10 +99,10 @@ fun MessagesScreen(state: MessagesState, username: String, onFolder: (MessageFol
                     LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("message-conversation"),
                         contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         state.conversation.firstOrNull()?.let { item -> item("subject") {
-                            AppHeading(item.subject.ifBlank { "No subject" }, HeadingLevel.Section,
+                            AppHeading(item.subject.ifBlank { stringResource(R.string.message_no_subject) }, HeadingLevel.Section,
                                 style = MaterialTheme.typography.headlineSmall)
                         } }
-                        if (state.loading) item { LoadingState("Loading conversation…", Modifier.fillMaxWidth()) }
+                        if (state.loading) item { LoadingState(stringResource(R.string.message_loading_conversation), Modifier.fillMaxWidth()) }
                         state.error?.let { item { ErrorPanel(it, onRetry = onRefreshConversation) } }
                         state.readError?.let { item { ErrorPanel(it, onRetry = onRefreshConversation) } }
                         items(state.conversation, key = { it.id }) { message ->
@@ -112,9 +114,9 @@ fun MessagesScreen(state: MessagesState, username: String, onFolder: (MessageFol
                         if (state.replyTarget != null) item("reply") {
                             ExpressiveButton(if (state.sendUnconfirmed) onNewReply else onReply,
                                 Modifier.fillMaxWidth(), enabled = !state.loading && !state.sending) {
-                                Text(if (state.sendUnconfirmed) "New reply" else if (state.draft.isBlank()) "Reply" else "Continue reply")
+                                Text(if (state.sendUnconfirmed) stringResource(R.string.message_new_reply) else if (state.draft.isBlank()) stringResource(R.string.comment_reply) else stringResource(R.string.message_continue_reply))
                             }
-                            if (state.sendUnconfirmed) AppTextButton("Review previous reply", onReply)
+                            if (state.sendUnconfirmed) AppTextButton(stringResource(R.string.message_review_previous_reply), onReply)
                         }
                     }
                 } else {
@@ -126,14 +128,14 @@ fun MessagesScreen(state: MessagesState, username: String, onFolder: (MessageFol
                         items(mailbox.threads, key = { it.id }) { thread ->
                             MessageThreadCard(thread, state.folder, state.marking, onOpen, onRead)
                         }
-                        if (mailbox.busy) item { LoadingState("Loading messages…", Modifier.fillMaxWidth()) }
+                        if (mailbox.busy) item { LoadingState(stringResource(R.string.message_loading_messages), Modifier.fillMaxWidth()) }
                         mailbox.error?.let { item {
                             ErrorPanel(it, onRetry = if (mailbox.page == 0 || mailbox.refreshFailed) onRefresh else onMore)
-                            if (mailbox.needsSignIn) AppTextButton("Sign in again", onSignIn)
+                            if (mailbox.needsSignIn) AppTextButton(stringResource(R.string.premium_sign_in_again), onSignIn)
                         } }
                         if (!mailbox.busy && mailbox.error == null) {
-                            if (mailbox.items.isEmpty()) item { Text(if (state.folder == MessageFolder.Inbox) "Your inbox is empty." else "No sent messages.") }
-                            else if (mailbox.canLoadMore) item { AppTextButton("Load more messages", onMore) }
+                            if (mailbox.items.isEmpty()) item { Text(if (state.folder == MessageFolder.Inbox) stringResource(R.string.message_your_inbox_is_empty) else stringResource(R.string.message_no_sent_messages)) }
+                            else if (mailbox.canLoadMore) item { AppTextButton(stringResource(R.string.message_load_more_messages), onMore) }
                         }
                     }
                 }
@@ -155,11 +157,11 @@ private fun MessageReplyComposer(state: MessagesState, username: String, onEdit:
         onContinue = { verifying = false; onCheck() })
     if (confirmRetry && state.sendUnconfirmed && !state.sending) AlertDialog(
         onDismissRequest = { confirmRetry = false },
-        title = { Text("Send this reply again?") },
-        text = { Text("Sending again could create a duplicate.") },
-        confirmButton = { AppTextButton("Send again", { confirmRetry = false; onRetry() },
+        title = { Text(stringResource(R.string.message_send_this_reply_again)) },
+        text = { Text(stringResource(R.string.message_duplicate_warning)) },
+        confirmButton = { AppTextButton(stringResource(R.string.mailbox_send_again), { confirmRetry = false; onRetry() },
             enabled = !state.checkingReply, modifier = Modifier.testTag("confirm-message-retry")) },
-        dismissButton = { AppTextButton("Cancel", { confirmRetry = false }) },
+        dismissButton = { AppTextButton(stringResource(R.string.forum_comment_cancel), { confirmRetry = false }) },
     )
     ModalBottomSheet(onDismissRequest = { if (!state.sending) onClose() },
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden,
@@ -169,34 +171,34 @@ private fun MessageReplyComposer(state: MessagesState, username: String, onEdit:
             shouldDismissOnClickOutside = !state.sending)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            AppHeading("Reply to ${state.replyTarget?.recipient(username).orEmpty()}", HeadingLevel.Page,
+            AppHeading(stringResource(R.string.message_reply_to, state.replyTarget?.recipient(username).orEmpty()), HeadingLevel.Page,
                 style = MaterialTheme.typography.headlineSmall)
             Text(state.replyTarget?.subject.orEmpty(), style = MaterialTheme.typography.titleSmall)
             OutlinedTextField(state.draft, onEdit, Modifier.fillMaxWidth().testTag("message-draft"),
-                readOnly = state.sending || state.sendUnconfirmed, label = { Text("Message") }, minLines = 4, maxLines = 8,
-                shape = MaterialTheme.shapes.large, supportingText = { Text("${state.draft.length} / ${PrivateMessages.MAX_LENGTH}") })
+                readOnly = state.sending || state.sendUnconfirmed, label = { Text(stringResource(R.string.message_body_label)) }, minLines = 4, maxLines = 8,
+                shape = MaterialTheme.shapes.large, supportingText = { Text(stringResource(R.string.forum_comment_length, state.draft.length, PrivateMessages.MAX_LENGTH)) })
             state.sendError?.let {
                 Text(it, color = if (state.sendUnconfirmed) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.error)
             }
-            if (state.sending) LoadingState("Sending reply…", Modifier.fillMaxWidth())
-            else if (state.checkingReply) LoadingState("Checking send status…", Modifier.fillMaxWidth())
+            if (state.sending) LoadingState(stringResource(R.string.message_sending_reply), Modifier.fillMaxWidth())
+            else if (state.checkingReply) LoadingState(stringResource(R.string.message_checking_send_status), Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppTextButton("Close", onClose, enabled = !state.sending)
+                AppTextButton(stringResource(R.string.forum_comment_close), onClose, enabled = !state.sending)
                 if (needsVerification) ExpressiveButton({ verifying = true }, Modifier.weight(1f).testTag("verify-message-access"),
-                    enabled = !state.sending && !state.checkingReply) { Text("Verify access") }
+                    enabled = !state.sending && !state.checkingReply) { Text(stringResource(R.string.mailbox_verify_access)) }
                 else if (needsSignIn) ExpressiveButton(onSignIn, Modifier.weight(1f),
-                    enabled = !state.sending && !state.checkingReply) { Text("Sign in again") }
+                    enabled = !state.sending && !state.checkingReply) { Text(stringResource(R.string.premium_sign_in_again)) }
                 else if (state.sendUnconfirmed) ExpressiveButton(onCheck, Modifier.weight(1f).testTag("check-message-delivery"),
-                    enabled = !state.sending && !state.checkingReply) { Text("Check status") }
+                    enabled = !state.sending && !state.checkingReply) { Text(stringResource(R.string.message_check_status)) }
                 else ExpressiveButton(onSend, Modifier.weight(1f).testTag("send-message"),
-                    enabled = !state.sending && !state.checkingReply && state.draft.isNotBlank() && state.draft.length <= PrivateMessages.MAX_LENGTH) { Text("Send reply") }
+                    enabled = !state.sending && !state.checkingReply && state.draft.isNotBlank() && state.draft.length <= PrivateMessages.MAX_LENGTH) { Text(stringResource(R.string.message_send_reply)) }
             }
             if (state.sendUnconfirmed && !state.sending)
-                AppTextButton("New reply", onNew, modifier = Modifier.testTag("new-message-reply"))
+                AppTextButton(stringResource(R.string.message_new_reply), onNew, modifier = Modifier.testTag("new-message-reply"))
             if (state.sendUnconfirmed && !state.sending && !state.checkingReply && !needsSignIn && !needsVerification)
-                AppTextButton("Send again…", { confirmRetry = true }, modifier = Modifier.testTag("retry-message"))
-            Text("Your draft stays here when you close this sheet.", style = MaterialTheme.typography.bodySmall)
+                AppTextButton(stringResource(R.string.message_send_again_prompt), { confirmRetry = true }, modifier = Modifier.testTag("retry-message"))
+            Text(stringResource(R.string.message_draft_hint), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -1,5 +1,8 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,7 +33,7 @@ import org.mobilism.material.designsystem.LocalReducedMotion
 
 @Composable
 internal fun NewReleaseBadge(id: Long, modifier: Modifier = Modifier) {
-    PulsingNotificationDot("New since your last visit", modifier.testTag("new-release-$id"))
+    PulsingNotificationDot(stringResource(R.string.release_new_since_visit), modifier.testTag("new-release-$id"))
 }
 
 @Composable

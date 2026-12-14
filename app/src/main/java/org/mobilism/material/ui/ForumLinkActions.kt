@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.content.ClipData
 import android.text.Spanned
 import android.text.style.URLSpan
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -107,25 +110,26 @@ internal class ForumLinkTouchListener(private val view: TextView, private val on
 @Composable
 internal fun ForumLinkActions(url: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text("Link options", Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.primary,
+            Text(stringResource(R.string.link_options), Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleLarge)
             Text(url, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), maxLines = 3, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-            ListItem(headlineContent = { Text("Copy to clipboard") },
+            ListItem(headlineContent = { Text(stringResource(R.string.link_copy_to_clipboard)) },
                 leadingContent = { Icon(Icons.Outlined.ContentCopy, null, tint = MaterialTheme.colorScheme.primary) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable {
                     scope.launch {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("URL", url)))
-                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(resources.getString(R.string.link_url), url)))
+                        Toast.makeText(context, resources.getString(R.string.release_link_copied), Toast.LENGTH_SHORT).show()
                         onDismiss()
                     }
                 })
-            ListItem(headlineContent = { Text("Open in browser") },
+            ListItem(headlineContent = { Text(stringResource(R.string.release_open_browser)) },
                 leadingContent = { Icon(Icons.Outlined.OpenInBrowser, null, tint = MaterialTheme.colorScheme.tertiary) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable { onDismiss(); openForumBrowser(context, url) })

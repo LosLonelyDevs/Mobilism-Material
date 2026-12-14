@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import org.mobilism.material.BuildConfig
+import org.mobilism.material.R
 import org.mobilism.material.data.AppRelease
 import org.mobilism.material.data.AppReleaseUpdates
 import org.mobilism.material.data.AppVersions
@@ -63,7 +64,7 @@ internal data class AppUpdateState(
     val checking: Boolean = false,
     val checked: Boolean = false,
     val available: AppRelease? = null,
-    val error: String? = null,
+    @androidx.annotation.StringRes val error: Int? = null,
     val prompt: AppRelease? = null,
 )
 
@@ -131,7 +132,7 @@ internal class AppUpdateChecker(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            mutable.update { it.copy(error = "Couldn't check for updates. Try again.") }
+            mutable.update { it.copy(error = R.string.follow_search_error) }
         } finally {
             mutable.update { it.copy(checking = false) }
             checking.unlock()

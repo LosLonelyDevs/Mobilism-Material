@@ -21,6 +21,7 @@ import org.mobilism.material.data.MessagePage
 import org.mobilism.material.data.MessagesRepository
 import org.mobilism.material.data.PrivateMessage
 import org.mobilism.material.data.PrivateMessages
+import org.mobilism.material.R
 import org.mobilism.material.settings.MessageReadHistory
 
 data class MailboxState(
@@ -47,7 +48,8 @@ data class MessagesState(
 }
 
 class MessagesViewModel(private val repository: MessagesRepository, private val username: String,
-    private val savedState: SavedStateHandle, private val now: () -> Long = System::currentTimeMillis,
+    private val savedState: SavedStateHandle, private val text: (Int) -> String,
+    private val now: () -> Long = System::currentTimeMillis,
     private val readHistory: MessageReadHistory = MessageReadHistory()) : ViewModel() {
     private val mutableState = MutableStateFlow(MessagesState(
         folder = MessageFolder.entries.firstOrNull { it.name == savedState.get<String>("message-folder") } ?: MessageFolder.Inbox,
@@ -63,11 +65,12 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
     private var deliveryGeneration = 0
     private var pendingReply: MessageReplyAttempt? = null
     private val deletedMessages = mutableSetOf<Long>()
-    val actions = MailboxActions(repository, savedState, viewModelScope, ::showSent, ::finishDeletion)
+    val actions = MailboxActions(repository, savedState, viewModelScope, ::showSent, ::finishDeletion,
+        text(R.string.message_delete_unconfirmed))
 
     init {
         if (savedState.remove<Long>("pm-delete-attempt") != null)
-            mutableState.update { it.copy(notice = "Deletion was interrupted. Check your mailbox before trying again.") }
+            mutableState.update { it.copy(notice = text(R.string.message_delete_interrupted)) }
         loadMailbox()
         if (state.value.conversationId != null) {
             restoreDraft()
@@ -151,7 +154,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
                 val messages = repository.conversation(id).filterNot { it.messageId in deletedMessages }
                 ensureActive()
                 actions.conversationLoaded(messages)
-                if (messages.isEmpty()) throw ApiFailure(FailureKind.InvalidResponse, "This conversation is no longer available.")
+                if (messages.isEmpty()) throw ApiFailure(FailureKind.InvalidResponse, text(R.string.message_conversation_unavailable))
                 // Viewing a message clears its local badge even if the server read receipt fails.
                 val incomingIds = messages.filter { it.to.equals(username, ignoreCase = true) }.map { it.id }
                 readHistory.remember(incomingIds)
@@ -187,7 +190,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
                         readDelivery { repository.conversation(thread) }?.any { it.id == id && it.read }
                     } == true
                     if (!confirmed) throw ApiFailure(FailureKind.InvalidResponse,
-                        "Couldn't confirm this message was marked as read. Refresh to check again.")
+                        text(R.string.message_read_unconfirmed))
                 }
                 ensureActive()
                 confirmRead(id)
@@ -388,7 +391,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
                 ensureActive()
                 if (found) finishReply(attempt.targetId)
                 else mutableState.update { it.copy(sendFailure = accessFailure?.kind,
-                    sendError = accessFailure?.let(::sendFailureMessage) ?: if (readSucceeded) UNCONFIRMED_REPLY else DELIVERY_UNAVAILABLE) }
+                    sendError = accessFailure?.let(::sendFailureMessage) ?: if (readSucceeded) text(R.string.message_reply_unconfirmed) else text(R.string.message_delivery_unavailable)) }
             } finally {
                 if (generation == deliveryGeneration) mutableState.update { it.copy(checkingReply = false) }
             }
@@ -419,7 +422,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
         savedState.remove<String>("message-draft-$id")
         clearAttempt(id)
         mutableState.update { it.copy(sending = false, checkingReply = false, sendUnconfirmed = false,
-            replying = false, draft = "", sendError = null, sendFailure = null, notice = "Reply sent") }
+            replying = false, draft = "", sendError = null, sendFailure = null, notice = text(R.string.message_reply_sent)) }
         loadConversation()
         MessageFolder.entries.forEach { loadMailbox(refresh = true, folder = it) }
     }
@@ -451,7 +454,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
 
     private fun showSent(sent: Boolean) {
         savedState["message-folder"] = MessageFolder.Sent.name
-        mutableState.update { it.copy(folder = MessageFolder.Sent, notice = if (sent) "Message sent" else null) }
+        mutableState.update { it.copy(folder = MessageFolder.Sent, notice = if (sent) text(R.string.message_sent) else null) }
         loadMailbox(refresh = true, folder = MessageFolder.Sent)
     }
 
@@ -470,7 +473,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
                 restoreDraft()
             }
         }
-        mutableState.update { state -> state.copy(notice = "Message deleted", mailboxes = state.mailboxes.mapValues { (_, box) ->
+        mutableState.update { state -> state.copy(notice = text(R.string.message_deleted), mailboxes = state.mailboxes.mapValues { (_, box) ->
             box.copy(items = box.items.filterNot { it.messageId == id })
         }) }
         loadMailbox(refresh = true)
@@ -490,21 +493,16 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
                 savedState["$key-fresh"] ?: false, savedState.get<LongArray>("$key-sent")?.toSet()) else null
         mutableState.update { it.copy(draft = savedState["message-draft-$id"] ?: "",
             sendUnconfirmed = pending, checkingReply = false, sendFailure = null,
-            sendError = if (pending) UNCONFIRMED_REPLY else null) }
+            sendError = if (pending) text(R.string.message_reply_unconfirmed) else null) }
     }
 
     private fun sendFailureMessage(failure: Exception): String = when ((failure as? ApiFailure)?.kind) {
-        FailureKind.Challenge -> "Complete browser verification to reconnect to messages. Your reply is saved."
-        FailureKind.Session, FailureKind.Credentials -> "Sign in again to reconnect to messages."
+        FailureKind.Challenge -> text(R.string.message_verify_reconnect)
+        FailureKind.Session, FailureKind.Credentials -> text(R.string.message_sign_in_reconnect)
         else -> failure.forScreen().message
     }
 
     private fun updateMailbox(folder: MessageFolder, change: (MailboxState) -> MailboxState) {
         mutableState.update { it.copy(mailboxes = it.mailboxes + (folder to change(it.mailboxes.getValue(folder)))) }
-    }
-
-    private companion object {
-        const val UNCONFIRMED_REPLY = "Delivery isn't confirmed yet. You can check again or write another reply."
-        const val DELIVERY_UNAVAILABLE = "Can't check delivery while disconnected. You can write another reply."
     }
 }

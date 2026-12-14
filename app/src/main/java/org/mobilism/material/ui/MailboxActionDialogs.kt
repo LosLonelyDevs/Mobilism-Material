@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,13 +47,13 @@ internal fun MailboxActionDialogs(state: MailboxActionState, actions: MailboxAct
         onContinue = { verifying = false; verified = true })
     val recoverAccess: @Composable () -> Unit = {
         when (state.failure) {
-            FailureKind.Challenge -> if (!verified) AppTextButton("Verify access", { verifying = true })
-            FailureKind.Credentials, FailureKind.Session -> AppTextButton("Sign in again", signIn)
+            FailureKind.Challenge -> if (!verified) AppTextButton(stringResource(R.string.mailbox_verify_access), { verifying = true })
+            FailureKind.Credentials, FailureKind.Session -> AppTextButton(stringResource(R.string.premium_sign_in_again), signIn)
             else -> Unit
         }
     }
     state.deletion?.let { message ->
-        AlertDialog(onDismissRequest = actions::close, title = { Text("Delete this message?") },
+        AlertDialog(onDismissRequest = actions::close, title = { Text(stringResource(R.string.mailbox_delete_this_message)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(listOf(message.from, message.subject).filter(String::isNotBlank).joinToString(" · "),
@@ -60,28 +62,28 @@ internal fun MailboxActionDialogs(state: MailboxActionState, actions: MailboxAct
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     recoverAccess()
-                    if (state.busy) LoadingState("Deleting message…")
+                    if (state.busy) LoadingState(stringResource(R.string.mailbox_deleting_message))
                 }
             },
             confirmButton = {
-                if (state.uncertainDelete) AppTextButton("Refresh conversation", { actions.close(); refreshConversation() })
-                else AppTextButton("Delete", actions::confirmDelete, enabled = !state.busy)
+                if (state.uncertainDelete) AppTextButton(stringResource(R.string.mailbox_refresh_conversation), { actions.close(); refreshConversation() })
+                else AppTextButton(stringResource(R.string.forum_comment_delete), actions::confirmDelete, enabled = !state.busy)
             },
-            dismissButton = { AppTextButton("Cancel", actions::close, enabled = !state.busy) })
+            dismissButton = { AppTextButton(stringResource(R.string.forum_comment_cancel), actions::close, enabled = !state.busy) })
         return
     }
     var confirmResend by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     if (confirmResend || confirmDiscard) AlertDialog(
         onDismissRequest = { confirmResend = false; confirmDiscard = false },
-        title = { Text(if (confirmResend) "Send this message again?" else "Discard this draft?") },
-        text = { Text(if (confirmResend) "The recipient may already have a copy." else "Your draft will be removed.") },
-        confirmButton = { AppTextButton(if (confirmResend) "Send again" else "Discard", {
+        title = { Text(if (confirmResend) stringResource(R.string.mailbox_send_this_message_again) else stringResource(R.string.mailbox_discard_this_draft)) },
+        text = { Text(if (confirmResend) stringResource(R.string.mailbox_delete_warning) else stringResource(R.string.mailbox_your_draft_will_be_removed)) },
+        confirmButton = { AppTextButton(if (confirmResend) stringResource(R.string.mailbox_send_again) else stringResource(R.string.forum_comment_discard), {
             if (confirmResend) actions.send(confirmedResend = true) else actions.discard()
             confirmResend = false
             confirmDiscard = false
         }) },
-        dismissButton = { AppTextButton("Cancel", { confirmResend = false; confirmDiscard = false }) })
+        dismissButton = { AppTextButton(stringResource(R.string.forum_comment_cancel), { confirmResend = false; confirmDiscard = false }) })
     val draft = state.draft
     val locked = state.busy || state.uncertainSend
     ModalBottomSheet(onDismissRequest = actions::close,
@@ -92,32 +94,32 @@ internal fun MailboxActionDialogs(state: MailboxActionState, actions: MailboxAct
             shouldDismissOnClickOutside = !state.busy)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppHeading("New message", HeadingLevel.Page, style = MaterialTheme.typography.headlineSmall)
+            AppHeading(stringResource(R.string.notification_message_new), HeadingLevel.Page, style = MaterialTheme.typography.headlineSmall)
             OutlinedTextField(draft.recipient, { actions.edit(draft.copy(recipient = it)) },
                 Modifier.fillMaxWidth().testTag("new-message-to"), singleLine = true, readOnly = locked,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
-                label = { Text("Recipient username") }, shape = MaterialTheme.shapes.large)
+                label = { Text(stringResource(R.string.mailbox_recipient_username)) }, shape = MaterialTheme.shapes.large)
             OutlinedTextField(draft.subject, { actions.edit(draft.copy(subject = it)) },
                 Modifier.fillMaxWidth().testTag("new-message-subject"), singleLine = true, readOnly = locked,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                label = { Text("Subject") }, shape = MaterialTheme.shapes.large)
+                label = { Text(stringResource(R.string.mailbox_subject)) }, shape = MaterialTheme.shapes.large)
             OutlinedTextField(draft.body, { actions.edit(draft.copy(body = it)) },
                 Modifier.fillMaxWidth().testTag("new-message-body"), minLines = 3, maxLines = 8, readOnly = locked,
-                label = { Text("Message") }, shape = MaterialTheme.shapes.large,
-                supportingText = { Text("${draft.body.length} / ${PrivateMessages.MAX_LENGTH}") })
+                label = { Text(stringResource(R.string.message_body_label)) }, shape = MaterialTheme.shapes.large,
+                supportingText = { Text(stringResource(R.string.forum_comment_length, draft.body.length, PrivateMessages.MAX_LENGTH)) })
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (state.uncertainSend) Text("Delivery is unconfirmed. Check Sent before sending again.")
+            if (state.uncertainSend) Text(stringResource(R.string.mailbox_delivery_unconfirmed))
             recoverAccess()
-            if (state.busy) LoadingState("Sending message…")
+            if (state.busy) LoadingState(stringResource(R.string.mailbox_sending_message))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppTextButton("Close", actions::close, enabled = !state.busy)
+                AppTextButton(stringResource(R.string.forum_comment_close), actions::close, enabled = !state.busy)
                 if (state.uncertainSend) ExpressiveButton(actions::viewSent, Modifier.weight(1f),
-                    enabled = !state.busy) { Text("View Sent") }
+                    enabled = !state.busy) { Text(stringResource(R.string.mailbox_view_sent)) }
                 else ExpressiveButton({ actions.send() }, Modifier.weight(1f).testTag("new-message-send"),
-                    enabled = draft.ready && !state.busy) { Text("Send message") }
+                    enabled = draft.ready && !state.busy) { Text(stringResource(R.string.mailbox_send_message)) }
             }
-            if (state.uncertainSend) AppTextButton("Send again…", { confirmResend = true }, enabled = !state.busy)
-            if (draft != NewMessageDraft()) AppTextButton("Discard draft", { confirmDiscard = true }, enabled = !state.busy)
+            if (state.uncertainSend) AppTextButton(stringResource(R.string.message_send_again_prompt), { confirmResend = true }, enabled = !state.busy)
+            if (draft != NewMessageDraft()) AppTextButton(stringResource(R.string.mailbox_discard_draft), { confirmDiscard = true }, enabled = !state.busy)
         }
     }
 }

@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -154,7 +155,10 @@ fun HomeScreen(state: HomeState, onRetry: (HomeCollection) -> Unit, onRelease: (
             }
             if (apps != null && apps.featured.isNotEmpty() && apps.categoryNames.isNotEmpty()) item(key = "daily-category") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val names = apps.categoryNames
+                    val resources = LocalResources.current
+                    val names = apps.categoryNames.mapIndexed { index, name ->
+                        resources.forumCategoryName(apps.selection.categoryIds.getOrNull(index), name)
+                    }
                     HomeHeading(if (names.size == 2) stringResource(R.string.home_top_apps_two_categories, names[0], names[1])
                         else stringResource(R.string.home_top_apps_in_category, names.first()), null)
                     val row = rememberLazyListState()
@@ -173,7 +177,7 @@ fun HomeScreen(state: HomeState, onRetry: (HomeCollection) -> Unit, onRelease: (
             item(key = "categories") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     HomeHeading(stringResource(R.string.home_categories), onCategories)
-                    val choices = categoryChoices(state.categories.items, customCategories)
+                    val choices = categoryChoices(localizedCategories(state.categories.items), customCategories)
                     if (choices.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(choices, key = { _, item -> item.key }) { index, category ->
                             CategoryTile(category, index) {
@@ -311,7 +315,9 @@ private fun HomeHero(releases: List<Release>, section: ContentSection, onRelease
                     Spacer(Modifier.weight(1f))
                     Text(title.name, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis, color = tone.second)
                     if (section == ContentSection.Apps) {
-                        val detail = listOfNotNull(release.categoryName, title.version?.let { stringResource(R.string.follow_version, it) })
+                        val resources = LocalResources.current
+                        val detail = listOfNotNull(release.categoryName?.let { resources.forumCategoryName(release.categoryId, it) },
+                            title.version?.let { stringResource(R.string.follow_version, it) })
                             .joinToString(" · ")
                         if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.labelLarge, color = tone.second,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)

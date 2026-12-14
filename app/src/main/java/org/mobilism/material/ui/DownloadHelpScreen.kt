@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -47,14 +49,14 @@ internal fun DownloadHelpScreen(load: suspend () -> DiscussionTopic, onBack: () 
     }, onDismiss = { verify = false })
     gallery?.let { index -> topic?.let { ReleaseImageViewer(it.images, index, onDismiss = { gallery = null }) } }
     Scaffold(topBar = {
-        TopAppBar(title = { AppHeading("Download help", HeadingLevel.Page) },
-            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack) },
-            actions = { AppIconButton(Icons.Outlined.OpenInBrowser, "Open in browser", { openForumBrowser(context, DownloadHelp.URL) }) })
+        TopAppBar(title = { AppHeading(stringResource(R.string.download_help_title), HeadingLevel.Page) },
+            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) },
+            actions = { AppIconButton(Icons.Outlined.OpenInBrowser, stringResource(R.string.release_open_browser), { openForumBrowser(context, DownloadHelp.URL) }) })
     }) { insets ->
         LazyColumn(Modifier.padding(insets), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             error?.let { item { ErrorPanel(it, onRetry = { attempt++ },
                 onVerify = if (canVerify) ({ verify = true }) else null) } }
-            if (topic == null && error == null) item { LoadingState("Loading download help…") }
+            if (topic == null && error == null) item { LoadingState(stringResource(R.string.download_help_loading)) }
             topic?.let { article ->
                 item { androidx.compose.material3.Text(article.title,
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium,

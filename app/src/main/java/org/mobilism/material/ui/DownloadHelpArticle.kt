@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -44,12 +46,12 @@ internal fun DownloadHelpBlock(block: HelpBlock, id: String, baseUrl: String, on
     when (block) {
         is HelpBlock.Text -> ReleaseBody(block.html, baseUrl, onRelease,
             textStyle = MaterialTheme.typography.bodyMedium)
-        is HelpBlock.Image -> SubcomposeAsyncImage(block.url, contentDescription = "Download guide screenshot",
+        is HelpBlock.Image -> SubcomposeAsyncImage(block.url, contentDescription = stringResource(R.string.download_help_screenshot),
             modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClickLabel = "Enlarge screenshot") { onImage(block.url) },
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.download_help_enlarge_screenshot)) { onImage(block.url) },
             contentScale = ContentScale.FillWidth,
-            loading = { LoadingState("Loading screenshot…") },
-            error = { Text("Couldn't load screenshot. Tap to open it.", Modifier.padding(16.dp),
+            loading = { LoadingState(stringResource(R.string.download_help_loading_screenshot)) },
+            error = { Text(stringResource(R.string.download_help_screenshot_failed), Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) })
         is HelpBlock.Section -> HelpGuideSection(block, id, baseUrl, onRelease, onImage)
     }
@@ -62,12 +64,13 @@ private fun HelpGuideSection(section: HelpBlock.Section, id: String, baseUrl: St
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f,
         MaterialTheme.motionScheme.fastSpatialSpec(), label = "help chevron")
+    val expansionState = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     Column(Modifier.fillMaxWidth().testTag("help-section:$id")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
-            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+            .semantics { stateDescription = expansionState }
             .clickable(role = Role.Button) { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(section.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+            Text(section.title.ifBlank { stringResource(R.string.download_help_more) }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary)
             Icon(Icons.Outlined.ExpandMore, null, Modifier.rotate(rotation), tint = MaterialTheme.colorScheme.primary)
         }

@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,14 +51,14 @@ internal fun LinkedCommentScreen(model: LinkedCommentViewModel, postId: Long, on
     var gallery by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     gallery?.let { (urls, index) -> ReleaseImageViewer(urls, index, onDismiss = { gallery = null }) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text(page?.title?.ifBlank { "Comment" } ?: "Comment", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack) },
-            actions = { if (page != null) AppIconButton(Icons.AutoMirrored.Outlined.ArrowForward, "Open full topic", { onTopic(page.topicId) }) })
+        TopAppBar(title = { Text(page?.title?.ifBlank { stringResource(R.string.forum_comment_field) } ?: stringResource(R.string.forum_comment_field), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) },
+            actions = { if (page != null) AppIconButton(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.comment_open_full_topic), { onTopic(page.topicId) }) })
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val error = model.error
             if (error != null) ErrorPanel(error, Modifier.padding(16.dp), onRetry = model::load)
-            else if (page == null) LoadingState("Opening comment…", Modifier.align(Alignment.Center))
+            else if (page == null) LoadingState(stringResource(R.string.comment_opening_comment), Modifier.align(Alignment.Center))
             else {
                 val list = rememberLazyListState()
                 val reduced = LocalReducedMotion.current

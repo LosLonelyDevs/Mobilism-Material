@@ -66,6 +66,10 @@ val appLanguages = listOf("en") + listOf("hu").filter { tag ->
 }
 
 android {
+    lint {
+        // Partial translations use the English default for missing entries.
+        warning += "MissingTranslation"
+    }
     androidResources {
         generateLocaleConfig = true
         localeFilters.addAll(appLanguages)

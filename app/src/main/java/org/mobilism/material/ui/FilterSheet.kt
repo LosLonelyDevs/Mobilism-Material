@@ -135,8 +135,9 @@ fun CategoryFilterSheet(
     val sectionStyle = state.section.style()
     var search by remember { mutableStateOf("") }
     val deviceLabel = stringResource(R.string.category_device)
-    val visible = remember(state.items, local.categories, state.section, search, deviceLabel) {
-        categoryChoices(state.items, local.categories(state.section)).filter { it.name.contains(search.trim(), ignoreCase = true) ||
+    val categories = localizedCategories(state.items)
+    val visible = remember(categories, local.categories, state.section, search, deviceLabel) {
+        categoryChoices(categories, local.categories(state.section)).filter { it.name.contains(search.trim(), ignoreCase = true) ||
             it.group(deviceLabel).orEmpty().contains(search.trim(), ignoreCase = true) }
     }
     FilterSheet(

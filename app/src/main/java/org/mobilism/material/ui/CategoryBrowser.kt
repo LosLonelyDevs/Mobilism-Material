@@ -26,9 +26,10 @@ internal fun CategoryBrowser(state: CategoryState, store: CustomCategoryStore?, 
     var query by rememberSaveable(state.section) { mutableStateOf("") }
     val custom = store?.state?.collectAsStateWithLifecycle()?.value
     val device = stringResource(R.string.category_device)
-    val groups = remember(state.items, state.section, custom, query, device) {
+    val categories = localizedCategories(state.items)
+    val groups = remember(categories, state.section, custom, query, device) {
         val search = query.trim()
-        categoryChoices(state.items, custom?.categories(state.section).orEmpty())
+        categoryChoices(categories, custom?.categories(state.section).orEmpty())
             .filter { it.name.contains(search, true) || it.group(device).orEmpty().contains(search, true) }
             .groupBy { it.group(device)?.takeIf(String::isNotBlank) }
             .entries.sortedBy { it.key?.lowercase() }

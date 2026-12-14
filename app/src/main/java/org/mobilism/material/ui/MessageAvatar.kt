@@ -1,5 +1,8 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,11 +62,11 @@ internal fun MessageAvatar(name: String, url: String?, modifier: Modifier = Modi
     }
     ProfileTouchBounds {
         val target = if (onProfile != null) Modifier.clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "View $name profile", onClick = onProfile) else Modifier
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.profile_view_name, name), onClick = onProfile) else Modifier
         Surface(modifier.then(target), shape = CircleShape, color = color, contentColor = contentColor) {
             Box(contentAlignment = Alignment.Center) {
                 if (!loaded) Text(initial, style = initialStyle, maxLines = 1)
-                if (source != null) AsyncImage(source, "$name profile picture", Modifier.fillMaxSize().clip(CircleShape),
+                if (source != null) AsyncImage(source, stringResource(R.string.profile_picture_name, name), Modifier.fillMaxSize().clip(CircleShape),
                     contentScale = ContentScale.Crop, onSuccess = { loaded = true },
                     onError = { loaded = false; rejected = rejected + source })
             }

@@ -48,9 +48,10 @@ internal object ModInfoFields {
     }
     private val protectedTags = setOf("a", "pre", "tt", "code", "blockquote", "ol", "table")
 
-    fun parse(html: String, baseUrl: String, markdown: Boolean): List<ModInfoPart> {
+    fun parse(html: String, baseUrl: String, markdown: Boolean, imageLabel: String = ""): List<ModInfoPart> {
         if (html.length > 200_000 || !Regex("(?i)lang|locale|dpi|densit|cpu").containsMatchIn(html)) return emptyList()
-        val source = if (markdown) ForumFormatting.format(html, baseUrl, ForumFormattingOptions(markdown = true)) else html
+        val source = if (markdown) ForumFormatting.format(html, baseUrl,
+            ForumFormattingOptions(markdown = true, imageLabel = imageLabel)) else html
         val body = Jsoup.parseBodyFragment(source, baseUrl).body()
         val lines = ReleaseSections.lines(body)
         val groupByNode = mutableMapOf<TextNode, Int>()

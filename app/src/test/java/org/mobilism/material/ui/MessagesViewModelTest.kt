@@ -11,11 +11,23 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import org.mobilism.material.R
 import org.mobilism.material.data.*
 import org.mobilism.material.settings.MessageReadHistory
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessagesViewModelTest {
+    private fun testModel(repo: MessagesRepository, username: String, saved: SavedStateHandle,
+        now: () -> Long = System::currentTimeMillis, readHistory: MessageReadHistory = MessageReadHistory()
+    ) = MessagesViewModel(repo, username, saved, { id ->
+        when (id) {
+            R.string.message_reply_sent -> "Reply sent"
+            R.string.message_reply_unconfirmed -> "Delivery isn't confirmed yet. You can check again or write another reply."
+            R.string.message_delivery_unavailable -> "Can't check delivery while disconnected. You can write another reply."
+            else -> id.toString()
+        }
+    }, now, readHistory)
+
     private val dispatcher = StandardTestDispatcher()
     @Before fun setMain() = Dispatchers.setMain(dispatcher)
     @After fun resetMain() = Dispatchers.resetMain()
@@ -23,7 +35,7 @@ class MessagesViewModelTest {
     @Test fun newMessageRestoresDraftAndRequiresConfirmationAfterAnUncertainSend() = runTest(dispatcher) {
         val repo = Repository()
         val saved = SavedStateHandle()
-        val model = MessagesViewModel(repo, "Reader", saved)
+        val model = testModel(repo, "Reader", saved)
         val draft = NewMessageDraft("caseSensitiveUser", "Question", "Hello there")
         model.actions.compose()
         model.actions.edit(draft)
@@ -35,7 +47,7 @@ class MessagesViewModelTest {
         repo.sendResult.completeExceptionally(java.io.IOException("Disconnected"))
         advanceUntilIdle()
         assertEquals(1, repo.newMessages.size)
-        val restored = MessagesViewModel(repo, "Reader", saved)
+        val restored = testModel(repo, "Reader", saved)
         assertTrue(restored.actions.state.value.uncertainSend)
         restored.actions.send()
         restored.actions.viewSent()
@@ -55,7 +67,7 @@ class MessagesViewModelTest {
     @Test fun deletionUsesTheSelectedMessageAndNeedsAFreshReadAfterTimeout() = runTest(dispatcher) {
         val sibling = incoming.copy(messageId = 44)
         val repo = Repository().apply { inboxItems = listOf(incoming, sibling) }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()
@@ -93,7 +105,7 @@ class MessagesViewModelTest {
             inboxPages[2] = listOf(incoming, incoming.copy(messageId = 44, publishedAt = 200))
             inboxPages[3] = listOf(incoming.copy(id = 11, messageId = 50))
         }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.loadMailbox()
         advanceUntilIdle()
@@ -116,7 +128,7 @@ class MessagesViewModelTest {
 
     @Test fun threadStaysUnreadUntilEveryReadIsConfirmedAndCanRetryFailures() = runTest(dispatcher) {
         val repo = Repository().apply { inboxPages[1] = listOf(incoming, incoming.copy(messageId = 44)) }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.state.value.mailbox.threads.single().unreadIds.forEach(model::markRead)
         runCurrent()
@@ -138,7 +150,7 @@ class MessagesViewModelTest {
 
     @Test fun tabsKeepIndependentPagesAndStopRepeatedResults() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.selectFolder(MessageFolder.Sent)
         advanceUntilIdle()
@@ -155,7 +167,7 @@ class MessagesViewModelTest {
 
     @Test fun failedRefreshKeepsRowsAndRetriesPageOneEvenAfterPaginationEnds() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.loadMailbox()
         advanceUntilIdle()
@@ -175,7 +187,7 @@ class MessagesViewModelTest {
 
     @Test fun openingMarksIncomingMessagesLocallyAndSendsServerReceipt() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "reader", SavedStateHandle())
+        val model = testModel(repo, "reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         runCurrent()
@@ -196,7 +208,7 @@ class MessagesViewModelTest {
 
     @Test fun failedReadKeepsUnreadAndOffersRetry() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.markRead(42)
         repo.readResult.completeExceptionally(ApiFailure(FailureKind.Connection, "Offline"))
@@ -215,7 +227,7 @@ class MessagesViewModelTest {
         val repo = Repository().apply {
             readResult.completeExceptionally(ApiFailure(FailureKind.InvalidResponse, "Missing acknowledgement"))
         }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()
@@ -230,7 +242,7 @@ class MessagesViewModelTest {
 
     @Test fun missingReadAcknowledgementIsVerifiedWithoutRepeatingTheWrite() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         runCurrent()
@@ -249,7 +261,7 @@ class MessagesViewModelTest {
             conversationItems = conversationItems.map { if (it.id == 43L) it.copy(read = true) else it }
             readResult.completeExceptionally(ApiFailure(FailureKind.InvalidResponse, "Missing acknowledgement"))
         }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.markRead(42)
         advanceUntilIdle()
@@ -263,7 +275,7 @@ class MessagesViewModelTest {
         val repo = Repository().apply {
             readResult.completeExceptionally(ApiFailure(FailureKind.Connection, "Offline"))
         }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle(), readHistory = history())
+        val model = testModel(repo, "Reader", SavedStateHandle(), readHistory = history())
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()
@@ -274,7 +286,7 @@ class MessagesViewModelTest {
         model.loadMailbox(refresh = true)
         advanceUntilIdle()
         assertTrue(model.state.value.mailbox.items.single().read)
-        val restored = MessagesViewModel(repo, "Reader", SavedStateHandle(), readHistory = history())
+        val restored = testModel(repo, "Reader", SavedStateHandle(), readHistory = history())
         advanceUntilIdle()
         assertTrue(restored.state.value.mailbox.items.single().read)
         repo.readResult = CompletableDeferred(Unit)
@@ -287,7 +299,7 @@ class MessagesViewModelTest {
     @Test fun failedConversationDoesNotClearUnreadBadge() = runTest(dispatcher) {
         val history = MessageReadHistory()
         val repo = Repository().apply { conversationError = ApiFailure(FailureKind.Connection, "Offline") }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle(), readHistory = history)
+        val model = testModel(repo, "Reader", SavedStateHandle(), readHistory = history)
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()
@@ -299,7 +311,7 @@ class MessagesViewModelTest {
     @Test fun newReplyInReadConversationStillShowsUnread() = runTest(dispatcher) {
         val history = MessageReadHistory().apply { remember(listOf(42L)) }
         val repo = Repository().apply { inboxItems = listOf(incoming.copy(messageId = 44, publishedAt = 2)) }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle(), readHistory = history)
+        val model = testModel(repo, "Reader", SavedStateHandle(), readHistory = history)
         advanceUntilIdle()
         assertFalse(model.state.value.mailbox.items.single().read)
         assertEquals(44L, model.state.value.mailbox.items.single().messageId)
@@ -308,7 +320,7 @@ class MessagesViewModelTest {
     @Test fun incomingReadHistoryDoesNotChangeRecipientsReadStateInSentFolder() = runTest(dispatcher) {
         val history = MessageReadHistory().apply { remember(listOf(42L)) }
         val repo = Repository().apply { sentItems = listOf(outgoing.copy(messageId = 42)) }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle(), readHistory = history)
+        val model = testModel(repo, "Reader", SavedStateHandle(), readHistory = history)
         advanceUntilIdle()
         assertTrue(model.state.value.mailbox.items.single().read)
         model.selectFolder(MessageFolder.Sent)
@@ -318,7 +330,7 @@ class MessagesViewModelTest {
 
     @Test fun overlappingMailboxPageUsesUpdatedReadState() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         assertFalse(model.state.value.mailbox.items.single().read)
         repo.inboxItems = listOf(incoming.copy(read = true, preview = "Updated preview"))
@@ -331,7 +343,7 @@ class MessagesViewModelTest {
 
     @Test fun lateReadFailureCannotLeakIntoAnotherConversation() = runTest(dispatcher) {
         val repo = Repository().apply { otherConversations[20L] = listOf(outgoing.copy(id = 50)) }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         runCurrent()
@@ -345,7 +357,7 @@ class MessagesViewModelTest {
 
     @Test fun lateReadFailureCannotReturnAfterRefreshConfirmsRead() = runTest(dispatcher) {
         val repo = Repository()
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         runCurrent()
@@ -361,7 +373,7 @@ class MessagesViewModelTest {
     @Test fun replyUsesSelectedMessageAndCannotDoubleSendOrLoseDraftOnFailure() = runTest(dispatcher) {
         val repo = Repository().apply { readResult.complete(Unit) }
         val saved = SavedStateHandle()
-        val model = MessagesViewModel(repo, "Reader", saved)
+        val model = testModel(repo, "Reader", saved)
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()
@@ -386,7 +398,7 @@ class MessagesViewModelTest {
         model.openReply()
         advanceUntilIdle()
         assertEquals(1, repo.posts.size)
-        val restored = MessagesViewModel(repo, "Reader", saved)
+        val restored = testModel(repo, "Reader", saved)
         advanceUntilIdle()
         assertEquals(model.state.value.draft, restored.state.value.draft)
         assertNotNull(restored.state.value.sendError)
@@ -394,7 +406,7 @@ class MessagesViewModelTest {
 
     @Test fun confirmedSendClearsDraftEvenIfReloadFails() = runTest(dispatcher) {
         val repo = Repository().apply { readResult.complete(Unit) }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()
@@ -414,7 +426,7 @@ class MessagesViewModelTest {
 
     @Test fun cancelledConversationCannotReopenAfterBack() = runTest(dispatcher) {
         val repo = Repository().apply { pendingConversation = CompletableDeferred() }
-        val model = MessagesViewModel(repo, "Reader", SavedStateHandle())
+        val model = testModel(repo, "Reader", SavedStateHandle())
         advanceUntilIdle()
         model.openMessage(incoming)
         runCurrent()
@@ -548,7 +560,7 @@ class MessagesViewModelTest {
         val snapshot = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
         repo.sentItems = listOf(delivered.copy(id = 99, contentHtml = ""))
         repo.otherConversations[99] = listOf(delivered)
-        val restored = MessagesViewModel(repo, "Reader", snapshot)
+        val restored = testModel(repo, "Reader", snapshot)
         advanceUntilIdle()
         assertEquals("Reply sent", restored.state.value.notice)
         assertEquals("", restored.state.value.draft)
@@ -629,7 +641,7 @@ class MessagesViewModelTest {
         advanceUntilIdle()
         val snapshot = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
         repo.conversationItems += delivered
-        val restored = MessagesViewModel(repo, "Reader", snapshot)
+        val restored = testModel(repo, "Reader", snapshot)
         advanceUntilIdle()
         assertEquals("Reply sent", restored.state.value.notice)
         assertEquals("", restored.state.value.draft)
@@ -739,7 +751,7 @@ class MessagesViewModelTest {
         assertTrue(saved.keys().none { it.startsWith("message-pending-") || it.startsWith("message-draft-") })
         model.editReply("A different reply")
         assertEquals(1, repo.posts.size)
-        val restored = MessagesViewModel(repo, "Reader", saved)
+        val restored = testModel(repo, "Reader", saved)
         advanceUntilIdle()
         assertEquals("A different reply", restored.state.value.draft)
         assertFalse(restored.state.value.sendUnconfirmed)
@@ -877,7 +889,7 @@ class MessagesViewModelTest {
 
     private fun TestScope.ready(repo: Repository, saved: SavedStateHandle = SavedStateHandle()): MessagesViewModel {
         repo.readResult.complete(Unit)
-        val model = MessagesViewModel(repo, "Reader", saved, now = { 1_700_000_100_000 })
+        val model = testModel(repo, "Reader", saved, now = { 1_700_000_100_000 })
         advanceUntilIdle()
         model.openMessage(incoming)
         advanceUntilIdle()

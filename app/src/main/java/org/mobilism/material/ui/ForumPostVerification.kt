@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
@@ -35,7 +37,7 @@ internal fun ForumPostVerification(topicId: Long, onVerified: (Long) -> Unit, on
     val verified by rememberUpdatedState(onVerified)
     var browser by remember { mutableStateOf<WebView?>(null) }
     var completed by remember(topicId) { mutableStateOf(false) }
-    var message by remember { mutableStateOf("This page closes when the forum finishes checking.") }
+    var message by remember { mutableStateOf(R.string.verification_auto_close) }
     fun readPost(view: WebView, reportWaiting: Boolean = false) {
         val uri = view.url?.let(Uri::parse) ?: return
         if (completed || !isForumTopic(uri, topicId)) return
@@ -47,7 +49,7 @@ internal fun ForumPostVerification(topicId: Long, onVerified: (Long) -> Unit, on
                 CookieManager.getInstance().flush()
                 verified(postId)
             }
-            else if (reportWaiting) message = "Still checking. This page will close automatically."
+            else if (reportWaiting) message = R.string.verification_still_checking
         }
     }
     LaunchedEffect(browser, topicId) {
@@ -61,12 +63,12 @@ internal fun ForumPostVerification(topicId: Long, onVerified: (Long) -> Unit, on
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column {
-                Text("Verify forum connection", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-                Text(message, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.verification_verify_forum_connection), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(message), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.fillMaxWidth()) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    TextButton(onClick = { browser?.reload() }) { Text("Reload") }
-                    TextButton(onClick = { browser?.let { readPost(it, reportWaiting = true) } }) { Text("Continue") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.forum_comment_cancel)) }
+                    TextButton(onClick = { browser?.reload() }) { Text(stringResource(R.string.verification_reload)) }
+                    TextButton(onClick = { browser?.let { readPost(it, reportWaiting = true) } }) { Text(stringResource(R.string.verification_continue)) }
                 }
                 VerificationBrowserPane(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { context, onPageVisible ->
                     createBrowser(context).apply {

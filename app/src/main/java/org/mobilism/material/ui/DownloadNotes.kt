@@ -1,5 +1,8 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
+
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,14 +47,16 @@ internal fun DownloadHelpAction(onOpen: () -> Unit) {
     var held by remember { mutableStateOf(false) }
     if (held) ForumLinkActions(DownloadHelp.URL, onDismiss = { held = false })
     val style = MaterialTheme.typography.bodyLarge
+    val prompt = stringResource(R.string.download_help_prompt)
+    val link = stringResource(R.string.download_help_link)
     Text(buildAnnotatedString {
-        append("Trouble downloading? Read ")
+        append(prompt)
         withStyle(SpanStyle(fontWeight = FontWeight.Bold,
-            textDecoration = TextDecoration.Underline)) { append("This") }
+            textDecoration = TextDecoration.Underline)) { append(link) }
         append(".")
     }, modifier = Modifier.fillMaxWidth().testTag("download-help-action")
-        .combinedClickable(role = Role.Button, onClickLabel = "Open download help",
-            onLongClickLabel = "Show link options", onClick = onOpen, onLongClick = { held = true })
+        .combinedClickable(role = Role.Button, onClickLabel = stringResource(R.string.download_help_open),
+            onLongClickLabel = stringResource(R.string.link_show_options), onClick = onOpen, onLongClick = { held = true })
         .heightIn(min = 48.dp).padding(top = if (LocalForumFormatting.current.cleanUpReleaseText) 0.dp else 4.dp, bottom = 8.dp),
         style = style, fontSize = (style.fontSize.value - 1).sp, color = MaterialTheme.colorScheme.secondary)
 }

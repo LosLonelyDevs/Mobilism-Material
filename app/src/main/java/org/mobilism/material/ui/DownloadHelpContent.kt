@@ -28,7 +28,7 @@ internal object DownloadHelpContent {
             }
             val title = (previous as? Element)?.takeIf { it.normalName() in setOf("b", "strong", "span", "p") &&
                 it.text().length in 1..100 && it.selectFirst("img, .quotecontent") == null }
-            val label = title?.text()?.trim()?.trimEnd(':') ?: "More instructions"
+            val label = title?.text()?.trim()?.trimEnd(':').orEmpty()
             title?.remove()
             box.tagName("details").clearAttributes()
             header.remove()
@@ -60,7 +60,7 @@ internal object DownloadHelpContent {
                 node is Element && node.normalName() == "details" -> {
                     flush()
                     val copy = node.clone()
-                    val title = copy.selectFirst("summary")?.text().orEmpty().ifBlank { "More instructions" }
+                    val title = copy.selectFirst("summary")?.text().orEmpty()
                     copy.selectFirst("summary")?.remove()
                     result += HelpBlock.Section(title, blocks(copy))
                 }

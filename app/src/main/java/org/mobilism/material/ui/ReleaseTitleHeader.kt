@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,15 +25,15 @@ fun ReleaseTitleHeader(title: String, section: ContentSection? = null) {
     val theme = LocalAppTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppHeading(parsed.name, HeadingLevel.Page, style = MaterialTheme.typography.headlineSmall)
-        parsed.bookAuthor?.let { Text("by $it", style = MaterialTheme.typography.titleMedium,
+        parsed.bookAuthor?.let { Text(stringResource(R.string.release_author_by, it), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant) }
         parsed.series?.let { Text(it, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (parsed.version != null || parsed.tags.isNotEmpty()) FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            parsed.version?.let { MetadataBadge("v$it", MaterialTheme.colorScheme.tertiary) }
-            parsed.build?.let { MetadataBadge("Build $it", theme.reading) }
+            parsed.version?.let { MetadataBadge(stringResource(R.string.settings_version, it), MaterialTheme.colorScheme.tertiary) }
+            parsed.build?.let { MetadataBadge(stringResource(R.string.release_build_number, it), theme.reading) }
             parsed.tags.forEach { MetadataBadge(it, theme.featured) }
         }
     }

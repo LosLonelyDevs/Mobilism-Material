@@ -23,8 +23,10 @@ import org.mobilism.material.R
 @Composable
 internal fun ModInfoContent(html: String, baseUrl: String, onRelease: (Long) -> Unit, descriptionTitle: String? = null,
     modSection: Boolean = false) {
-    val markdown = LocalForumFormatting.current.markdown
-    val parts = remember(html, baseUrl, markdown) { ModInfoFields.parse(html, baseUrl, markdown) }
+    val formatting = LocalForumFormatting.current
+    val parts = remember(html, baseUrl, formatting) {
+        ModInfoFields.parse(html, baseUrl, formatting.markdown, formatting.imageLabel)
+    }
     if (parts.isEmpty()) {
         ReleaseBody(html, baseUrl, onRelease, cleanUp = true, descriptionTitle = descriptionTitle, modBullets = modSection)
         return

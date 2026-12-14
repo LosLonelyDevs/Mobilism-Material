@@ -11,17 +11,21 @@ class TranslationTest {
     private val modules = listOf("app", "core/data", "core/designsystem")
     private val placeholder = Regex("""%(?:[0-9]+\$)?[-#+ 0,(]*[0-9]*(?:\.[0-9]+)?[a-zA-Z]""")
 
-    @Test fun hungarianCoversAllModulesAndPreservesFormatArguments() {
-        // Start enforcing parity when the translation first lands in any module.
-        val folders = modules.map { root.resolve("$it/src/main/res") }
-        if (folders.none { it.resolve("values-hu/strings.xml").exists() }) return
+    @Test fun translationsHaveEnglishDefaultsAndPreserveFormatArguments() {
         val errors = mutableListOf<String>()
-        folders.forEach { folder ->
-            val target = folder.resolve("values-hu/strings.xml")
-            val translated = if (target.exists()) formats(target) else emptyMap()
-            formats(folder.resolve("values/strings.xml")).forEach { (key, expected) ->
-                val actual = translated[key]
-                if (actual != expected) errors += "${target.relativeTo(root)} $key expected $expected, got ${actual ?: "missing"}"
+        for (module in modules) {
+            val folder = root.resolve("$module/src/main/res")
+            val defaults = formats(folder.resolve("values/strings.xml"))
+            for (directory in folder.listFiles().orEmpty()) {
+                val target = directory.resolve("strings.xml")
+                if (!directory.name.startsWith("values-") || !target.isFile) continue
+                val translated = formats(target)
+                for ((key, actual) in translated) {
+                    val expected = defaults[key] ?: if (key.startsWith("plurals/")) {
+                        defaults[key.substringBeforeLast('/') + "/other"]
+                    } else null
+                    if (actual != expected) errors += "${target.relativeTo(root)} $key expected $expected, got $actual"
+                }
             }
         }
         assertTrue(errors.joinToString("\n"), errors.isEmpty())
@@ -39,6 +43,10 @@ class TranslationTest {
                 "string" -> put("string/$name", arguments(entry))
                 "plurals" -> {
                     val items = entry.getElementsByTagName("item")
+                    // Android falls back by resource, not by individual plural quantity.
+                    require((0 until items.length).any { (items.item(it) as Element).getAttribute("quantity") == "other" }) {
+                        "$file needs an other form for $name"
+                    }
                     for (j in 0 until items.length) {
                         val item = items.item(j) as Element
                         put("plurals/$name/${item.getAttribute("quantity")}", arguments(item))

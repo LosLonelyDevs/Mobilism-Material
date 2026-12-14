@@ -31,7 +31,7 @@ class DownloadHelpContentTest {
             "<ul><li>First item</li><li>Second item</li></ul>" + spoiler("<img src='javascript:bad'><p>More help</p>"), baseUrl)
         assertTrue((blocks.first() as HelpBlock.Text).html.contains("<li>Second item</li>"))
         assertTrue((blocks.first() as HelpBlock.Text).html.contains("https://example.org"))
-        assertEquals("More instructions", (blocks.last() as HelpBlock.Section).title)
+        assertEquals("", (blocks.last() as HelpBlock.Section).title)
         assertFalse(blocks.toString().contains("javascript:"))
     }
 }

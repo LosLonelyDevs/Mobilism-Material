@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import android.net.Uri
 import android.os.Message
 import android.webkit.CookieManager
@@ -24,13 +26,13 @@ internal fun MessageAccessVerification(onDismiss: () -> Unit, onContinue: () -> 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-                Text("Verify message access", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
-                Text("Complete the browser check, then tap Continue to return to messages.",
+                Text(stringResource(R.string.verification_verify_message_access), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.verification_return_messages),
                     Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 Row {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.forum_comment_cancel)) }
                     TextButton(onClick = { CookieManager.getInstance().flush(); onContinue() },
-                        modifier = Modifier.testTag("continue-message-verification")) { Text("Continue") }
+                        modifier = Modifier.testTag("continue-message-verification")) { Text(stringResource(R.string.verification_continue)) }
                 }
                 VerificationBrowserPane(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { context, onPageVisible -> org.mobilism.material.data.AppHttp.webView(context).apply {
                     settings.javaScriptEnabled = true

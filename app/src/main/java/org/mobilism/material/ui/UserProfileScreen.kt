@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -81,9 +83,9 @@ internal fun UserProfileScreen(reference: ProfileReference, load: suspend (Profi
         } ?: false
     }, onDismiss = { verify = false })
     Scaffold(topBar = {
-        TopAppBar(title = { AppHeading("Profile", HeadingLevel.Page, style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack) },
-            actions = { AppIconButton(Icons.Outlined.OpenInBrowser, "Open profile in browser", { openForumBrowser(context, reference.url) }) })
+        TopAppBar(title = { AppHeading(stringResource(R.string.profile_title), HeadingLevel.Page, style = MaterialTheme.typography.titleLarge) },
+            navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack) },
+            actions = { AppIconButton(Icons.Outlined.OpenInBrowser, stringResource(R.string.profile_open_profile_in_browser), { openForumBrowser(context, reference.url) }) })
     }) { insets ->
         Box(Modifier.padding(insets).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Crossfade(profile, Modifier.widthIn(max = 640.dp).fillMaxWidth(),
@@ -91,7 +93,7 @@ internal fun UserProfileScreen(reference: ProfileReference, load: suspend (Profi
                 if (member != null) UserProfileContent(member)
                 else Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     error?.let { ErrorPanel(it, onRetry = { attempt++ },
-                        onVerify = if (it.verificationSite == VerificationSite.Forum) ({ verify = true }) else null) } ?: LoadingState("Loading profile…")
+                        onVerify = if (it.verificationSite == VerificationSite.Forum) ({ verify = true }) else null) } ?: LoadingState(stringResource(R.string.profile_loading_profile))
                 }
             }
         }
@@ -120,12 +122,12 @@ internal fun UserProfileContent(profile: UserProfile, onOpenContact: ((String) -
                         textAlign = TextAlign.Center, maxLines = 2, badges = profile.memberBadges())
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         profile.roles.forEach { role -> ProfileRoleBadge(role,
-                            if (role == AccountRole.Member) profile.rank.ifBlank { "Member" } else role.label) }
+                            if (role == AccountRole.Member) profile.rank.ifBlank { role.label } else role.label) }
                     }
                     if (profile.posts != null || profile.balance != null) {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            profile.posts?.let { ProfileStatistic("Posts", it, Modifier.weight(1f)) }
-                            profile.balance?.let { ProfileStatistic("WRZ$", formatWrzBalance(it), Modifier.weight(1f)) }
+                            profile.posts?.let { ProfileStatistic(stringResource(R.string.profile_posts), it, Modifier.weight(1f)) }
+                            profile.balance?.let { ProfileStatistic(stringResource(R.string.profile_balance_unit), formatWrzBalance(it), Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -141,7 +143,7 @@ internal fun UserProfileContent(profile: UserProfile, onOpenContact: ((String) -
                             ProfileContactKind.WhatsApp -> Icons.Outlined.ChatBubbleOutline
                             ProfileContactKind.Website -> Icons.AutoMirrored.Outlined.OpenInNew
                         }, null, Modifier.size(18.dp))
-                        Text(if (contact.kind == ProfileContactKind.Website) "Website" else "Join ${contact.label}",
+                        Text(if (contact.kind == ProfileContactKind.Website) stringResource(R.string.profile_website) else stringResource(R.string.profile_join, contact.label),
                             Modifier.padding(start = 8.dp))
                     }
                 }
@@ -149,7 +151,7 @@ internal fun UserProfileContent(profile: UserProfile, onOpenContact: ((String) -
         }
         if (extraBadges.isNotEmpty()) item("badges") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppHeading("Badges", HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                AppHeading(stringResource(R.string.profile_badges), HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     extraBadges.forEach { ProfileRoleBadge(AccountRole.Member, it) }
                 }
@@ -157,19 +159,19 @@ internal fun UserProfileContent(profile: UserProfile, onOpenContact: ((String) -
         }
         if (profile.about.isNotBlank()) item("about") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppHeading("About", HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                AppHeading(stringResource(R.string.settings_about_title), HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
                 SelectionContainer { Text(profile.about, style = MaterialTheme.typography.bodyMedium) }
             }
         }
         if (profile.joined != null || profile.lastVisited != null) item("community") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppHeading("Community", HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
-                profile.joined?.let { ProfileDetail("Joined", it) }
-                profile.lastVisited?.let { ProfileDetail("Last active", it) }
+                AppHeading(stringResource(R.string.profile_community), HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                profile.joined?.let { ProfileDetail(stringResource(R.string.profile_joined), it) }
+                profile.lastVisited?.let { ProfileDetail(stringResource(R.string.profile_last_active), it) }
             }
         }
         if (profile.details.isNotEmpty()) item("details-title") {
-            AppHeading("Details", HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
+            AppHeading(stringResource(R.string.profile_details), HeadingLevel.Section, style = MaterialTheme.typography.titleMedium, color = colors.primary)
         }
         items(profile.details.entries.toList(), key = { it.key }) { ProfileDetail(it.key, it.value) }
     }
@@ -210,7 +212,13 @@ private fun ProfileRoleBadge(role: AccountRole, label: String) {
                 AccountRole.Developer -> Icons.Outlined.Code
                 AccountRole.Member -> if (label.endsWith("Releaser", true)) Icons.Outlined.WorkspacePremium else Icons.Outlined.Person
             }, null, Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            val display = when (role) {
+                AccountRole.Administrator -> stringResource(R.string.profile_administrator)
+                AccountRole.Moderator -> stringResource(R.string.profile_moderator)
+                AccountRole.Developer -> stringResource(R.string.profile_developer)
+                AccountRole.Member -> if (label.equals(role.label, true)) stringResource(R.string.profile_member) else label
+            }
+            Text(display, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

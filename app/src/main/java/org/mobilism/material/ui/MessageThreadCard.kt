@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,13 +38,13 @@ internal fun MessageThreadCard(thread: MessageThread, folder: MessageFolder, mar
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 MessageAvatar(person, thread.avatarFor(person), Modifier.size(32.dp))
-                UsernameLink(person, Modifier.weight(1f), prefix = if (incoming) "" else "To ",
+                UsernameLink(person, Modifier.weight(1f), prefix = if (incoming) "" else stringResource(R.string.message_to_prefix),
                     color = colors.primary, style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, showAvatar = false)
-                if (unread) PulsingNotificationDot("Unread messages", Modifier.padding(horizontal = 6.dp)
+                if (unread) PulsingNotificationDot(stringResource(R.string.message_unread_messages), Modifier.padding(horizontal = 6.dp)
                     .testTag("unread-thread-${thread.id}"))
             }
-            Text(message.subject.ifBlank { "No subject" }, color = colors.secondary,
+            Text(message.subject.ifBlank { stringResource(R.string.message_no_subject) }, color = colors.secondary,
                 style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold)
             if (message.preview.isNotBlank()) Text(message.preview, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -51,7 +53,7 @@ internal fun MessageThreadCard(thread: MessageThread, folder: MessageFolder, mar
                 if (message.publishedAt > 0) Icon(Icons.Outlined.Schedule, null, Modifier.size(14.dp), tint = colors.tertiary)
                 MessageTimestamp(message.publishedAt, Modifier.testTag("message-thread-time-${thread.id}"), color = colors.tertiary)
             }
-            if (unread) AppTextButton("Mark as read", { thread.unreadIds.forEach(onRead) },
+            if (unread) AppTextButton(stringResource(R.string.message_mark_as_read), { thread.unreadIds.forEach(onRead) },
                 enabled = thread.unreadIds.none { it in marking })
         }
     }

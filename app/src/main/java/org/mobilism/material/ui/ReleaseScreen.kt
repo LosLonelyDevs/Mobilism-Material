@@ -452,7 +452,7 @@ internal fun ReleaseBody(html: String, baseUrl: String, onRelease: ((Long) -> Un
     descriptionTitle: String? = null, modBullets: Boolean = false) {
     val context = LocalContext.current
     val options = LocalForumFormatting.current.let {
-        ForumFormattingOptions(cleanUp && it.cleanUpReleaseText, allowMarkdown && it.markdown, modBullets)
+        it.copy(cleanUpReleaseText = cleanUp && it.cleanUpReleaseText, markdown = allowMarkdown && it.markdown, modBullets = modBullets)
     }
     val currentCommentHandler = androidx.compose.runtime.rememberUpdatedState(LocalCommentLinkHandler.current)
     val commentHold = LocalCommentHold.current

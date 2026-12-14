@@ -27,6 +27,7 @@ data class MailboxActionState(
 class MailboxActions internal constructor(
     private val repository: MessagesRepository, private val saved: SavedStateHandle, private val scope: CoroutineScope,
     private val onSentFolder: (sent: Boolean) -> Unit, private val onDeleted: (Long) -> Unit,
+    private val deletionNotice: String,
 ) {
     private val mutable = MutableStateFlow(MailboxActionState(
         draft = NewMessageDraft(saved["pm-to"] ?: "", saved["pm-subject"] ?: "", saved["pm-body"] ?: ""),
@@ -136,8 +137,4 @@ class MailboxActions internal constructor(
         failure.blockedBeforeRequest || failure.kind in setOf(FailureKind.Credentials, FailureKind.Session, FailureKind.Permission, FailureKind.Dns, FailureKind.Challenge) ||
             failure.httpStatus in 400..499 && failure.httpStatus != 408 ||
             failure.kind == FailureKind.Server && failure.httpStatus in 200..299)
-
-    private companion object {
-        const val deletionNotice = "Deletion is unconfirmed. Refresh the conversation to check."
-    }
 }

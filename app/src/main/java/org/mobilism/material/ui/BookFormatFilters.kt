@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -21,7 +23,7 @@ import org.mobilism.material.data.BookFormat
 @Composable
 internal fun BookFormatFilters(selected: Set<BookFormat>, onChange: (Set<BookFormat>) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterSectionHeader("File types", "Match formats listed in release titles.")
+        FilterSectionHeader(stringResource(R.string.book_filter_file_types), stringResource(R.string.book_filter_formats_hint))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BookFormat.entries.forEach { format ->
                 val checked = format in selected

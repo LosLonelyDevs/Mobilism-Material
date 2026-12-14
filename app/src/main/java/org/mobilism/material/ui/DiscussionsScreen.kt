@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -62,6 +63,7 @@ private fun DiscussionsContent(model: DiscussionsViewModel, auth: AuthState, onB
     onSignIn: (DiscussionTopic, DiscussionCategory?) -> Unit, linkedUrl: String?) {
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val keyboard = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -97,23 +99,23 @@ private fun DiscussionsContent(model: DiscussionsViewModel, auth: AuthState, onB
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(title = { AppHeading(if (state.topic != null || linkedUrl != null) {
-                if (state.announcementsOnly) "Announcement" else "Discussion"
-            } else state.category?.name ?: if (state.announcementsOnly) "Announcements" else "Discussions",
+                if (state.announcementsOnly) stringResource(R.string.discussion_announcement) else stringResource(R.string.discussion_title)
+            } else state.category?.name ?: if (state.announcementsOnly) stringResource(R.string.drawer_announcements) else stringResource(R.string.drawer_discussions),
                 HeadingLevel.Page, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", back, enabled = !state.composer.posting) },
+                navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), back, enabled = !state.composer.posting) },
                 actions = {
                     val url = state.topic?.browserUrl ?: linkedUrl ?: state.category?.browserUrl ?: "https://forum.mobilism.org/"
                     Box {
-                        AppIconButton(Icons.Outlined.MoreVert, "Discussion options", { menu = true })
+                        AppIconButton(Icons.Outlined.MoreVert, stringResource(R.string.discussion_options), { menu = true })
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.extraLarge) {
-                            RoundedMenuItem("Copy URL", accent = LocalAppTheme.current.featured, icon = Icons.Outlined.ContentCopy, onClick = {
+                            RoundedMenuItem(stringResource(R.string.discussion_copy_url), accent = LocalAppTheme.current.featured, icon = Icons.Outlined.ContentCopy, onClick = {
                                 menu = false
                                 scope.launch {
-                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Discussion URL", url)))
-                                    snackbar.showSnackbar("URL copied")
+                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(resources.getString(R.string.discussion_url), url)))
+                                    snackbar.showSnackbar(resources.getString(R.string.discussion_url_copied))
                                 }
                             })
-                            RoundedMenuItem("Open in browser", accent = MaterialTheme.colorScheme.tertiary, icon = Icons.Outlined.OpenInBrowser,
+                            RoundedMenuItem(stringResource(R.string.release_open_browser), accent = MaterialTheme.colorScheme.tertiary, icon = Icons.Outlined.OpenInBrowser,
                                 onClick = { menu = false; openForumBrowser(context, url) })
                         }
                     }
@@ -127,8 +129,8 @@ private fun DiscussionsContent(model: DiscussionsViewModel, auth: AuthState, onB
                         ExpressiveButton({ if (auth is AuthState.SignedIn) model.openComposer() else onSignIn(topic, state.category) },
                             Modifier.widthIn(max = 680.dp).fillMaxWidth(), enabled = !state.composer.posting) {
                             Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(20.dp))
-                            Text(if (auth is AuthState.SignedIn) if (state.composer.draft.isNotEmpty()) "Continue draft" else "Comment"
-                                else "Sign in to comment", Modifier.padding(start = 8.dp))
+                            Text(if (auth is AuthState.SignedIn) if (state.composer.draft.isNotEmpty()) stringResource(R.string.discussion_continue_draft) else stringResource(R.string.forum_comment_field)
+                                else stringResource(R.string.release_sign_in_comment), Modifier.padding(start = 8.dp))
                         }
                     }
                 }
@@ -139,7 +141,7 @@ private fun DiscussionsContent(model: DiscussionsViewModel, auth: AuthState, onB
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             PullToRefreshBox(isRefreshing = busy, onRefresh = refresh, indicator = {},
                 modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().semantics {
-                    customActions = listOf(CustomAccessibilityAction("Refresh") {
+                    customActions = listOf(CustomAccessibilityAction(resources.getString(R.string.release_refresh)) {
                         if (state.composer.posting || busy) false else { refresh(); true }
                     })
                 }) {
@@ -151,10 +153,10 @@ private fun DiscussionsContent(model: DiscussionsViewModel, auth: AuthState, onB
                                 auth = auth, onManage = { comment, action -> commentAction = action.name; managedCommentId = comment.id },
                                 onImage = { urls, index -> gallery = urls to index })
                             linkedUrl != null -> Column(Modifier.padding(20.dp)) {
-                                if (screen.loading) LoadingState(if (screen.announcementsOnly) "Loading announcement…" else "Loading discussion…", Modifier.fillMaxWidth())
+                                if (screen.loading) LoadingState(if (screen.announcementsOnly) stringResource(R.string.discussion_loading_announcement) else stringResource(R.string.discussion_loading_discussion), Modifier.fillMaxWidth())
                                 screen.error?.let {
                                     ErrorPanel(it, onRetry = model::loadCategories)
-                                    AppTextButton("Open in browser", { openForumBrowser(context, linkedUrl) })
+                                    AppTextButton(stringResource(R.string.release_open_browser), { openForumBrowser(context, linkedUrl) })
                                 }
                             }
                             screen.category != null -> DiscussionTopics(screen, model::openTopic, model::loadTopics,
@@ -178,11 +180,18 @@ private fun DiscussionCategories(state: DiscussionsState, onArea: (DiscussionAre
         while (true) { delay(60_000); value = System.currentTimeMillis() }
     }
     Column(Modifier.fillMaxSize()) {
-        if (!state.announcementsOnly) AppChoiceTabs(DiscussionArea.entries.map { it.label }, state.area.ordinal) { onArea(DiscussionArea.entries[it]) }
+        if (!state.announcementsOnly) AppChoiceTabs(DiscussionArea.entries.map { area ->
+            stringResource(when (area) {
+                DiscussionArea.Apps -> R.string.category_section_apps
+                DiscussionArea.Games -> R.string.category_section_games
+                DiscussionArea.Books -> R.string.category_section_books
+                DiscussionArea.Community -> R.string.profile_community
+            })
+        }, state.area.ordinal) { onArea(DiscussionArea.entries[it]) }
         key(state.area) {
             LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize().testTag("discussion-categories")) {
-                if (state.loading) item { LoadingState("Loading forums…", Modifier.fillMaxWidth()) }
+                if (state.loading) item { LoadingState(stringResource(R.string.discussion_loading_forums), Modifier.fillMaxWidth()) }
                 state.error?.let { item { ErrorPanel(it, onRetry = onRetry) } }
                 state.categories.groupBy { it.section }.forEach { (section, categories) ->
                     if (section.isNotBlank()) item(key = "section:$section") {
@@ -206,7 +215,7 @@ private fun DiscussionCategories(state: DiscussionsState, onArea: (DiscussionAre
                                         verticalAlignment = Alignment.CenterVertically) {
                                         val topics = category.topics
                                         Text(if (topics != null) pluralStringResource(R.plurals.discussion_topics,
-                                            topics.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topics) else "Browse conversations",
+                                            topics.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), topics) else stringResource(R.string.discussion_browse_conversations),
                                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         state.categoryActivity[category.key]?.let { timestamp ->
@@ -223,7 +232,7 @@ private fun DiscussionCategories(state: DiscussionsState, onArea: (DiscussionAre
                     }
                 }
                 if (!state.loading && state.error == null && state.categories.isEmpty()) item {
-                    DiscussionEmpty("No forums available", "Refresh to check again.")
+                    DiscussionEmpty(stringResource(R.string.discussion_no_forums_available), stringResource(R.string.discussion_refresh_to_check_again))
                 }
             }
         }
@@ -237,8 +246,8 @@ private fun DiscussionTopics(state: DiscussionsState, onTopic: (DiscussionTopic)
     val cardPadding = if (announcements) PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp)
         else PaddingValues(20.dp)
     Column(Modifier.fillMaxSize()) {
-        AppSearchField(state.query, onQuery, "Search topics",
-            if (state.category?.id == 12L) "Search all discussions" else "Search this forum", onSearch,
+        AppSearchField(state.query, onQuery, stringResource(R.string.discussion_search_topics),
+            if (state.category?.id == 12L) stringResource(R.string.discussion_search_all_discussions) else stringResource(R.string.discussion_search_this_forum), onSearch,
             Icons.Outlined.Search, Icons.AutoMirrored.Outlined.ArrowForward,
             Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("discussion-search"))
         key(state.submittedQuery) {
@@ -246,9 +255,9 @@ private fun DiscussionTopics(state: DiscussionsState, onTopic: (DiscussionTopic)
                 contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (state.submittedQuery.isNotBlank()) item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Results for “${state.submittedQuery}”",
+                        Text(stringResource(R.string.discussion_results, state.submittedQuery),
                             Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AppTextButton("Clear", onClear)
+                        AppTextButton(stringResource(R.string.discussion_clear), onClear)
                     }
                 }
                 items(state.topics.items, key = { it.key }) { topic ->
@@ -305,13 +314,13 @@ private fun DiscussionTopics(state: DiscussionsState, onTopic: (DiscussionTopic)
                         }
                     }
                 }
-                if (state.topics.busy) item { LoadingState("Loading topics…", Modifier.fillMaxWidth()) }
+                if (state.topics.busy) item { LoadingState(stringResource(R.string.discussion_loading_topics), Modifier.fillMaxWidth()) }
                 state.topics.error?.let { item { ErrorPanel(it, onRetry = { onMore(false) }) } }
                 if (!state.topics.busy && state.topics.error == null) {
                     if (state.topics.items.isEmpty()) item {
-                        DiscussionEmpty(if (state.submittedQuery.isBlank()) "No topics yet" else "No matching topics",
-                            if (state.submittedQuery.isBlank()) "Check back later or open this forum in your browser." else "Try another search or clear the search.")
-                    } else if (state.topics.canLoadMore) item { AppTextButton("Load more topics", { onMore(false) }, Modifier.fillMaxWidth()) }
+                        DiscussionEmpty(if (state.submittedQuery.isBlank()) stringResource(R.string.discussion_no_topics_yet) else stringResource(R.string.discussion_no_matching_topics),
+                            if (state.submittedQuery.isBlank()) stringResource(R.string.discussion_empty_hint) else stringResource(R.string.discussion_no_matches_hint))
+                    } else if (state.topics.canLoadMore) item { AppTextButton(stringResource(R.string.discussion_load_more_topics), { onMore(false) }, Modifier.fillMaxWidth()) }
                 }
             }
         }
@@ -325,7 +334,7 @@ private fun PinnedBadge() {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.PushPin, null, Modifier.size(14.dp))
-            Text("Pinned", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(stringResource(R.string.discussion_pinned), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -366,7 +375,7 @@ private fun DiscussionReader(state: DiscussionsState, onMore: (Boolean) -> Unit,
         }
         item("comments-heading") {
             Column(pageInset) {
-                AppHeading("Comments", HeadingLevel.Section, style = MaterialTheme.typography.titleMedium)
+                AppHeading(stringResource(R.string.release_comments), HeadingLevel.Section, style = MaterialTheme.typography.titleMedium)
                 CommentSortMenu(sort, maxOf(topic.replies, state.comments.items.size.toLong())) { sort = sort.select(it) }
             }
         }
@@ -387,11 +396,11 @@ private fun DiscussionReader(state: DiscussionsState, onMore: (Boolean) -> Unit,
                     }, onImage = onImage)
             }
         }
-        if (state.comments.busy) item { LoadingState("Loading comments…", pageInset.fillMaxWidth()) }
+        if (state.comments.busy) item { LoadingState(stringResource(R.string.release_loading_comments), pageInset.fillMaxWidth()) }
         state.comments.error?.let { item { ErrorPanel(it, pageInset, onRetry = { onMore(false) }) } }
         if (!state.comments.busy && state.comments.error == null) {
-            if (state.comments.canLoadMore) item { AppTextButton("Load more comments", { onMore(false) }, pageInset.fillMaxWidth()) }
-            else if (state.comments.items.isEmpty()) item { DiscussionEmpty("Start the conversation", "Be the first to comment on this topic.", pageInset) }
+            if (state.comments.canLoadMore) item { AppTextButton(stringResource(R.string.release_load_more_comments), { onMore(false) }, pageInset.fillMaxWidth()) }
+            else if (state.comments.items.isEmpty()) item { DiscussionEmpty(stringResource(R.string.discussion_start_the_conversation), stringResource(R.string.discussion_first_comment), pageInset) }
         }
     }
 }

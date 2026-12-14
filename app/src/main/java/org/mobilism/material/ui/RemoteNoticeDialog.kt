@@ -1,5 +1,7 @@
 package org.mobilism.material.ui
 
+import androidx.compose.ui.res.stringResource
+import org.mobilism.material.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,19 +79,19 @@ internal fun RemoteNoticeDialog(notice: AppNotice, onDismiss: () -> Unit, onUpda
                     }
                 }
                 Text(message, style = MaterialTheme.typography.bodyMedium)
-                if (notice.required) Text("Update the app to continue.", style = MaterialTheme.typography.bodyMedium)
-                if (linkError) Text("No browser is available.", color = MaterialTheme.colorScheme.error)
+                if (notice.required) Text(stringResource(R.string.notice_update_the_app_to_continue), style = MaterialTheme.typography.bodyMedium)
+                if (linkError) Text(stringResource(R.string.forum_comment_no_browser), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = { if (notice.mode == "notice") dismiss() else if (gate.remainingSeconds == 0) onUpdate() }, enabled = unlocked) {
-                val label = if (notice.mode == "notice") "Got it" else "Open updates"
-                Text(if (unlocked) label else "$label ($remaining)")
+                val label = if (notice.mode == "notice") stringResource(R.string.changelog_got_it) else stringResource(R.string.updates_open)
+                Text(if (unlocked) label else stringResource(R.string.notice_action_countdown, label, remaining))
             }
         },
         dismissButton = {
-            if (notice.required) TextButton(onRefresh, enabled = unlocked) { Text("Refresh notice") }
-            else if (notice.mode != "notice") TextButton(dismiss, enabled = unlocked) { Text("Later") }
+            if (notice.required) TextButton(onRefresh, enabled = unlocked) { Text(stringResource(R.string.notice_refresh_notice)) }
+            else if (notice.mode != "notice") TextButton(dismiss, enabled = unlocked) { Text(stringResource(R.string.updates_later)) }
         },
     )
 }

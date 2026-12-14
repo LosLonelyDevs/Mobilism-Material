@@ -13,7 +13,7 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
 internal data class ForumFormattingOptions(val cleanUpReleaseText: Boolean = false, val markdown: Boolean = false,
-    val modBullets: Boolean = false)
+    val modBullets: Boolean = false, val imageLabel: String = "")
 internal val LocalForumFormatting = staticCompositionLocalOf { ForumFormattingOptions() }
 
 /** Display transforms only. Stored content and outgoing posts retain their original syntax. */
@@ -34,14 +34,14 @@ internal object ForumFormatting {
             if (depth > 32) return html
             element.children().forEach { pending.add(it to depth + 1) }
         }
-        if (options.markdown) markdown(document.body(), 0)
+        if (options.markdown) markdown(document.body(), 0, options.imageLabel)
         if (options.cleanUpReleaseText) cleanUp(document.body(), baseUrl, 0, options.modBullets)
         return document.body().html()
     }
 
-    private fun markdown(container: Element, depth: Int) {
+    private fun markdown(container: Element, depth: Int, imageLabel: String) {
         if (depth >= 32 || container.normalName() in protectedTags) return
-        container.children().toList().forEach { markdown(it, depth + 1) }
+        container.children().toList().forEach { markdown(it, depth + 1, imageLabel) }
         val output = Element("div")
         val run = mutableListOf<Node>()
         fun flush() {
@@ -64,7 +64,7 @@ internal object ForumFormatting {
                     // Markdown images become links. Enabling formatting must not fetch new images.
                     val link = Link(image.destination, image.title)
                     while (image.firstChild != null) link.appendChild(image.firstChild)
-                    if (link.firstChild == null) link.appendChild(Text("Image"))
+                    if (link.firstChild == null) link.appendChild(Text(imageLabel.ifBlank { image.destination }))
                     image.insertBefore(link)
                     image.unlink()
                 }

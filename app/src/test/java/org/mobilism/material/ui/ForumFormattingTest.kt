@@ -32,7 +32,7 @@ class ForumFormattingTest {
 
     private val base = "https://forum.mobilism.org/"
     private fun format(html: String, cleanup: Boolean = false, markdown: Boolean = false) =
-        Jsoup.parseBodyFragment(ForumFormatting.format(html, base, ForumFormattingOptions(cleanup, markdown)), base).body()
+        Jsoup.parseBodyFragment(ForumFormatting.format(html, base, ForumFormattingOptions(cleanup, markdown, imageLabel = "Image")), base).body()
 
     @Test fun plainFormattingPreservesHtmlAndDeveloperModeGatesMarkdown() {
         val html = "<b>Title</b><br>-One<br>**Literal**<br>https://example.org/file_name"

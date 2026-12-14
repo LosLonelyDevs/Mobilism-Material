@@ -171,7 +171,8 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
     val hideAdult by model.contentPreferences.hideAdult.collectAsStateWithLifecycle()
     var viewedArtwork by remember(auth, hideAdult) { mutableStateOf(emptyMap<Long, List<String>>()) }
     val catalog = catalogs[hideAdult]
-    val forumNames = remember(catalog) { catalog.orEmpty().values.flatten().associate { it.id to it.name } }
+    val forumCategories = localizedCategories(remember(catalog) { catalog.orEmpty().values.flatten() })
+    val forumNames = remember(forumCategories) { forumCategories.associate { it.id to it.name } }
     if (auth is AuthState.SignedIn) MessageNotificationPermissionPrompt(app)
     var homeForum by remember { mutableStateOf<Pair<DiscussionTopic?, DiscussionCategory>?>(null) }
     var openCategoryFeed by rememberSaveable { mutableStateOf(false) }
@@ -222,7 +223,8 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             openCategoryFeed = true
             if (nav.currentDestination?.route != "feed") nav.popBackStack("feed", false)
         },
-        LocalForumFormatting provides ForumFormattingOptions(appearance.releaseTextCleanup, developer.markdownSyntaxActive),
+        LocalForumFormatting provides ForumFormattingOptions(appearance.releaseTextCleanup, developer.markdownSyntaxActive,
+            imageLabel = stringResource(R.string.forum_image)),
         LocalDownloadHelpHandler provides { nav.navigate("download-help") { launchSingleTop = true } },
         LocalAnnouncementLinkHandler provides { id, forum -> nav.openAnnouncement(id, forum, app.repository) },
         LocalLinkedTopicHandler provides { topic ->
@@ -452,7 +454,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             if (auth is AuthState.SignedIn) {
                 val messages: MessagesViewModel = viewModel(key = "messages-${auth.username}", viewModelStoreOwner = entry, factory = viewModelFactory {
                     initializer { MessagesViewModel(app.repository, auth.username, createSavedStateHandle(),
-                        readHistory = app.messageReads.forAccount(auth.username)) }
+                        text = app::getString, readHistory = app.messageReads.forAccount(auth.username)) }
                 })
                 val state by messages.state.collectAsStateWithLifecycle()
                 val actionState by messages.actions.state.collectAsStateWithLifecycle()
