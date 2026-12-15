@@ -322,6 +322,15 @@ class CustomCategoriesTest {
             val title = compose.onNode(hasText("Aloha Browser", substring = true) and hasAnyAncestor(hasTestTag("release-1")),
                 useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertEquals(if (isCompact) 88f else 128f, (artwork.right - artwork.left).value, 1f)
+            val subtitle = compose.onNode(hasText("2.15.1", substring = true) and hasAnyAncestor(hasTestTag("release-1")),
+                useUnmergedTree = true).getUnclippedBoundsInRoot()
+            if (isCompact) {
+                assertEquals(artwork.left.value, title.left.value, 1f)
+                assertEquals(artwork.left.value, subtitle.left.value, 1f)
+                assertTrue(title.bottom <= subtitle.top && subtitle.bottom < artwork.top)
+            } else {
+                assertTrue(title.left >= artwork.right && subtitle.left >= artwork.right)
+            }
             assertTrue(uploader.left >= artwork.right && uploader.top >= title.bottom)
             assertTrue(uploader.top < artwork.bottom)
             val inset = if (isCompact) 12.dp else 16.dp

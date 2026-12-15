@@ -37,6 +37,14 @@ class ForumCategoryNamesTest {
         var selection = emptySet<Long>()
         try {
             compose.setContent { MobilismTheme { CategoryBrowser(state, null, {}) { selection = it.categoryIds } } }
+            compose.waitUntil(10_000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(false).isNotEmpty() }
+            val folder = compose.onNodeWithText("Fiction")
+            val single = compose.onNodeWithText("Comics")
+            assertEquals(single.fetchSemanticsNode().boundsInRoot.height, folder.fetchSemanticsNode().boundsInRoot.height, 1f)
+            folder.assertTextContains("2").performClick()
+            compose.onNodeWithText("Romance").assertIsDisplayed()
+            folder.performClick()
+            compose.onNodeWithText("Romance").assertDoesNotExist()
             compose.onNodeWithContentDescription("Show category posters").performClick()
             assertTrue(prefs.getBoolean("posters", false))
             val fiction = compose.onNodeWithText("Fiction")

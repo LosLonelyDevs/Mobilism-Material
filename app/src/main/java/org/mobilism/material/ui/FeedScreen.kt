@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -341,16 +343,27 @@ internal fun ReleaseCard(release: Release, accent: Color, compact: Boolean = fal
     val thumbnailSize = if (compact) 88.dp else 128.dp
     val categories = rememberReleaseCategories(release)
     val chipInset = if (categories.isEmpty()) 0.dp else categoryChipInset()
-    val titleLines = 2
-    val subtitleLines = if (compact) 1 else 2
-    val titleStyle = MaterialTheme.typography.titleMedium
     val subtitleStyle = MaterialTheme.typography.bodySmall
-    val subtitleGap = 2.dp
+    val heading: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            AppHeading(title.name, HeadingLevel.Subsection, Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (isNew) NewReleaseBadge(release.id)
+        }
+        if (title.subtitle.isNotBlank()) Text(title.subtitle, Modifier.padding(top = 2.dp), style = subtitleStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (compact) 1 else 2,
+            overflow = TextOverflow.Ellipsis)
+    }
     ExpressiveCard(onClick, Modifier.fillMaxWidth().testTag("release-${release.id}"), colors = CardDefaults.cardColors(
         containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, accent, 0.06f),
     )) {
         val inset = if (compact) 12.dp else 16.dp
         Column(Modifier.padding(start = inset, top = inset, end = inset, bottom = 4.dp)) {
+            if (compact) {
+                heading()
+                Spacer(Modifier.height(10.dp))
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = if (categories.isEmpty()) Alignment.Top else Alignment.Bottom) {
                 ReleaseArtwork(
@@ -362,13 +375,7 @@ internal fun ReleaseCard(release: Release, accent: Color, compact: Boolean = fal
                 )
                 Column(Modifier.weight(1f).heightIn(min = thumbnailSize), verticalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AppHeading(title.name, HeadingLevel.Subsection, Modifier.weight(1f), style = titleStyle,
-                                maxLines = titleLines, overflow = TextOverflow.Ellipsis)
-                            if (isNew) NewReleaseBadge(release.id)
-                        }
-                        if (title.subtitle.isNotBlank()) Text(title.subtitle, Modifier.padding(top = subtitleGap), style = subtitleStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
+                        if (!compact) heading()
                         UsernameLink(release.author, style = subtitleStyle,
                             showAvatar = !compact, lookupIdentity = !compact)
                     }

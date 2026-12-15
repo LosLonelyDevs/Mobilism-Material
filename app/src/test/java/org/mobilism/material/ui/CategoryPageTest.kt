@@ -6,8 +6,45 @@ import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.CustomCategory
 import org.mobilism.material.data.ReleaseCategory
 import org.mobilism.material.settings.AppearanceState
+import org.mobilism.material.designsystem.ThemeCatalog
+import androidx.compose.ui.graphics.luminance
 
 class CategoryPageTest {
+    @Test fun categoryColorsUseDistinctAccentsAndReadableLabelsAcrossThemes() {
+        for (theme in ThemeCatalog.builtIn) {
+            val palette = categoryPalette(theme)
+            assertTrue(theme.name, palette.map { it.top }.distinct().size >= 6)
+            for (tone in palette) {
+                val text = theme.colors.onSurface.luminance()
+                val base = tone.base.luminance()
+                assertTrue(theme.name, (maxOf(text, base) + 0.05f) / (minOf(text, base) + 0.05f) >= 4.5f)
+            }
+        }
+    }
+
+    @Test fun iconColorsAreBalancedAndIndependentOfNamesOrderAndSearch() {
+        val palette = categoryPalette(ThemeCatalog.default)
+        val custom = categoryIcons.distinctBy { it.key }.map {
+            CustomCategory(it.key, ContentSection.Apps, it.key, icon = it.key)
+        }
+        val choices = categoryChoices(emptyList(), custom)
+        val colors = categoryColors(choices, emptyList(), palette)
+        val counts = palette.map { tone -> colors.values.count { it == tone } }
+        assertEquals(8, counts.size)
+        assertTrue(counts.max() - counts.min() <= 1)
+        assertEquals(colors, categoryColors(choices.reversed(), emptyList(), palette))
+
+        val original = ReleaseCategory(424, "Business", "Fiction")
+        val renamed = custom.first { it.icon == "briefcase" }.copy(id = "new", name = "Work")
+        val subset = categoryChoices(listOf(original), listOf(renamed))
+        val filtered = categoryColors(subset, listOf(original), palette)
+        assertEquals(colors.getValue("custom-briefcase"), filtered.getValue("custom-new"))
+        assertEquals(filtered.getValue("custom-new"), filtered.getValue("forum-424"))
+        val translated = categoryChoices(listOf(original.copy(group = "Translated")), emptyList())
+        assertEquals(filtered.getValue("group-Fiction"),
+            categoryColors(translated, listOf(original), palette).getValue("group-Translated"))
+    }
+
     @Test fun personalCategoriesSortBetweenBuiltInsAndKeepTheirOwnIds() {
         val choices = categoryChoices(listOf(ReleaseCategory(2, "Weather"), ReleaseCategory(1, "Books")),
             listOf(CustomCategory("1", ContentSection.Apps, "Maps")))

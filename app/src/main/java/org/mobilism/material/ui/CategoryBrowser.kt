@@ -1,5 +1,6 @@
 package org.mobilism.material.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.platform.LocalContext
 import org.mobilism.material.designsystem.AppIconButton
 import androidx.compose.material.icons.Icons
@@ -23,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.mobilism.material.R
@@ -30,6 +34,7 @@ import org.mobilism.material.data.Alphabetical
 import org.mobilism.material.data.CustomCategoryStore
 import org.mobilism.material.data.FeedFilters
 import org.mobilism.material.designsystem.LoadingState
+import org.mobilism.material.designsystem.LocalAppTheme
 
 internal data class CategoryBrowserRow(val group: String?, val choices: List<CategoryChoice>) {
     val key: String get() = group?.let { "group-$it" } ?: choices.first().key
@@ -62,7 +67,14 @@ internal fun CategoryBrowser(state: CategoryState, store: CustomCategoryStore?, 
         categoryChoices(categories, custom?.categories(state.section).orEmpty())
     }
     val active = parent?.takeIf { name -> posters && choices.any { it.forum?.group == name } }
-    val groups = remember(choices, query) { categoryBrowserRows(choices, query) }
+    val groups = remember(choices, query) {
+        categoryBrowserRows(choices, query).flatMap { row ->
+            if (row.group != null) listOf(row) else row.choices.map { CategoryBrowserRow(null, listOf(it)) }
+        }
+    }
+    val theme = LocalAppTheme.current
+    val palette = remember(theme) { categoryPalette(theme) }
+    val colors = remember(choices, state.items, palette) { categoryColors(choices, state.items, palette) }
     val list = rememberLazyListState()
     val grid = rememberLazyGridState()
     val search = if (active == null) query else childQuery
@@ -91,42 +103,67 @@ internal fun CategoryBrowser(state: CategoryState, store: CustomCategoryStore?, 
                 Text(active, style = MaterialTheme.typography.titleLarge)
             }
             val tiles = remember(groups, choices, active, search) {
-                if (active == null) groups.flatMap { row ->
-                    if (row.group != null) listOf(row) else row.choices.map { CategoryBrowserRow(null, listOf(it)) }
-                } else choices.filter { it.forum?.group == active && it.name.contains(search.trim(), true) }
+                if (active == null) groups
+                else choices.filter { it.forum?.group == active && it.name.contains(search.trim(), true) }
                     .map { CategoryBrowserRow(null, listOf(it)) }
             }
             key(active) {
-                CategoryPosters(tiles, state, search, if (active == null) grid else rememberLazyGridState(),
+                CategoryPosters(tiles, colors, state, search, if (active == null) grid else rememberLazyGridState(),
                     viewport, retry, onGroup = { childQuery = ""; parent = it }, onCategory = selectChoice)
             }
             return@Column
         }
-        LazyColumn(viewport, state = list,
-            contentPadding = PaddingValues(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(viewport.background(MaterialTheme.colorScheme.surfaceContainer), state = list) {
             if (state.busy) item { LoadingState(stringResource(R.string.filter_loading_categories), Modifier.fillMaxWidth()) }
             state.error?.let { error -> item { ErrorPanel(error, onRetry = retry) } }
             if (groups.isEmpty() && !state.busy && state.error == null) item {
                 Text(stringResource(if (query.isBlank()) R.string.home_empty_categories else R.string.filter_no_categories))
             }
-            items(groups, key = { it.key }) { (group, choices) ->
+            items(groups, key = { it.key }) { row ->
                 var expanded by rememberSaveable(query) { mutableStateOf(query.isNotBlank()) }
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column {
-                        if (group != null) Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }
-                            .heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(group, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
-                        }
-                        if (group == null || expanded) choices.forEach { choice ->
-                            Text(choice.name, Modifier.fillMaxWidth().clickable { selectChoice(choice) }
-                                .heightIn(min = 48.dp).padding(start = if (group == null) 16.dp else 32.dp,
-                                top = 12.dp, bottom = 12.dp, end = 16.dp))
+                if (row.group != null) {
+                    CategoryLine(row.group, colors.getValue(row.key), count = row.choices.size,
+                        expanded = expanded) { expanded = !expanded }
+                }
+                if (row.group == null || expanded) {
+                    row.choices.forEach { choice ->
+                        CategoryLine(choice.name, colors.getValue(choice.key), choice, nested = row.group != null) {
+                            selectChoice(choice)
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun CategoryGlyph(choice: CategoryChoice?, tone: CategoryColors, modifier: Modifier) {
+    if (choice == null) Icon(Icons.Outlined.Folder, null, modifier, tint = tone.icon)
+    else Icon(painterResource(categoryIcon(choice.forum?.id, choice.custom?.icon).drawable), null,
+        modifier, tint = tone.icon)
+}
+
+@Composable
+private fun CategoryLine(name: String, tone: CategoryColors, choice: CategoryChoice? = null,
+    nested: Boolean = false, count: Int = 0, expanded: Boolean = false, onClick: () -> Unit) {
+    val inset = if (nested) 36.dp else 12.dp
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick)
+        .padding(start = inset, end = 16.dp, top = 9.dp, bottom = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).background(tone.badge, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+            CategoryGlyph(choice, tone, Modifier.size(23.dp))
+        }
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface)
+        if (choice == null) Text(count.toString(), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val arrow = when {
+            choice != null -> Icons.AutoMirrored.Outlined.KeyboardArrowRight
+            expanded -> Icons.Outlined.ExpandLess
+            else -> Icons.Outlined.ExpandMore
+        }
+        Icon(arrow, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    HorizontalDivider(Modifier.padding(start = inset + 50.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }

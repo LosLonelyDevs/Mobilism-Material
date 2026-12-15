@@ -85,8 +85,8 @@ android {
         minSdk = 26
         buildConfigField("String", "APP_LANGUAGES", appLanguages.joinToString(",").buildConfigString())
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.1.29"
+        versionCode = 31
+        versionName = "0.1.30"
         buildConfigField("String", "TORBOX_REFERRAL_LINK", referralLink("TORBOX_REFERRAL_LINK", "torbox.app").buildConfigString())
         buildConfigField("String", "REAL_DEBRID_REFERRAL_LINK", referralLink("REAL_DEBRID_REFERRAL_LINK", "real-debrid.com").buildConfigString())
         buildConfigField("String", "DEBRID_LINK_REFERRAL_LINK",
