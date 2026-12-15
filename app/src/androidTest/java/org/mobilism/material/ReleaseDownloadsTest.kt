@@ -57,6 +57,91 @@ class ReleaseDownloadsTest {
         compose.onNodeWithTag("open-downloads").assertDoesNotExist()
     }
 
+    @Test fun overviewMovesInsideDescriptionAndToolbarOpensResizableDownloads() {
+        var expanded by mutableStateOf(false)
+        val sample = release.copy(section = org.mobilism.material.data.ContentSection.Apps)
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            Page(sample, expanded, { expanded = it }, overviewFirst = true)
+        } }
+        val subtitle = "A description that stays on the release page."
+        val header = compose.onNodeWithText("Description")
+        header.assertIsDisplayed().assert(hasText(subtitle))
+        compose.onAllNodesWithText("Downloads").assertCountEquals(1)
+        header.performClick()
+        header.assert(!hasText(subtitle))
+        compose.runOnIdle { org.junit.Assert.assertTrue(expanded) }
+        header.performClick()
+        header.assert(hasText(subtitle))
+        compose.onNodeWithContentDescription("Release options").performClick()
+        compose.onNodeWithText("Mark as downloaded").assertIsDisplayed().performClick()
+        val open = compose.onNodeWithTag("open-downloads")
+        open.assertContentDescriptionEquals("Downloads").performClick()
+        val sheet = compose.onNodeWithTag("release-downloads-sheet").assertIsDisplayed()
+        val start = sheet.fetchSemanticsNode().boundsInRoot.height
+        fun resize(distance: Float): Float {
+            compose.onNodeWithTag("download-resize").performTouchInput {
+                down(center)
+                advanceEventTime(800)
+                moveBy(androidx.compose.ui.geometry.Offset.Zero)
+                repeat(6) { moveBy(androidx.compose.ui.geometry.Offset(0f, distance / 6)) }
+                up()
+            }
+            compose.waitForIdle()
+            return sheet.fetchSemanticsNode().boundsInRoot.height
+        }
+        val larger = resize(-start * 0.25f)
+        org.junit.Assert.assertTrue("Height $start to $larger", larger > start + 20)
+        val smaller = resize(start * 0.4f)
+        org.junit.Assert.assertTrue("Height $larger to $smaller", smaller < start - 20)
+        compose.onNode(hasTestTag("download:$link") and hasAnyAncestor(hasTestTag("release-downloads-sheet")))
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close downloads").performClick()
+        open.performClick()
+        org.junit.Assert.assertEquals(smaller, sheet.fetchSemanticsNode().boundsInRoot.height, 2f)
+    }
+
+    @Test fun gotItDismissesTheTourAcrossAppRestarts() {
+        val name = "downloads-tour-test-${System.nanoTime()}"
+        val context = object : android.content.ContextWrapper(compose.activity) {
+            override fun getSharedPreferences(file: String, mode: Int) = super.getSharedPreferences(name, mode)
+        }
+        try {
+            val display = ReleaseDisplayStore(context)
+            compose.setContent { MobilismTheme(reduceMotion = true) {
+                val seen by display.downloadsTourSeen.collectAsState()
+                Page(release, overviewFirst = true, dismissTour = if (seen) null else display::dismissDownloadsTour)
+            } }
+            compose.onNodeWithText("Got it").performClick()
+            compose.onNodeWithText("Downloads moved here").assertDoesNotExist()
+            compose.onNodeWithTag("release-downloads-sheet").assertDoesNotExist()
+            org.junit.Assert.assertTrue(ReleaseDisplayStore(context).downloadsTourSeen.value)
+        } finally {
+            compose.activity.deleteSharedPreferences(name)
+        }
+    }
+
+    @Test fun tourWaitsForDownloadsAndOnlyAppearsOnce() {
+        val display = ReleaseDisplayStore(false) {}
+        var current by mutableStateOf(release.copy(contentHtml = "<p>Description only.</p>"))
+        var enabled by mutableStateOf(true)
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            val seen by display.downloadsTourSeen.collectAsState()
+            Page(current, overviewFirst = enabled, dismissTour = if (seen) null else display::dismissDownloadsTour)
+        } }
+        val tour = compose.onNodeWithText("Downloads moved here")
+        tour.assertDoesNotExist()
+        compose.runOnIdle { enabled = false; current = release }
+        tour.assertDoesNotExist()
+        compose.runOnIdle { enabled = true }
+        tour.assertIsDisplayed()
+        compose.onNodeWithTag("tour-downloads").performClick()
+        compose.onNodeWithTag("release-downloads-sheet").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close downloads").performClick()
+        compose.runOnIdle { current = release.copy(id = 99) }
+        tour.assertDoesNotExist()
+        compose.onNodeWithTag("open-downloads").assertIsDisplayed()
+    }
+
     @Test fun styledReleaseUsesARegularChangelogNoteAndHeavierDownloadGroupTitle() {
         var styled by mutableStateOf(true)
         val sample = release.copy(contentHtml = "<p>What's new:</p><strong>No changelog</strong><br>" +
@@ -101,10 +186,12 @@ class ReleaseDownloadsTest {
         compose.onNodeWithText("Description").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
     }
 
-    @Composable private fun Page(item: Release, expanded: Boolean? = null, onExpanded: ((Boolean) -> Unit)? = null) {
+    @Composable private fun Page(item: Release, expanded: Boolean? = null, onExpanded: ((Boolean) -> Unit)? = null,
+        overviewFirst: Boolean = false, dismissTour: (() -> Unit)? = null) {
         ReleaseScreen(ReleaseState(item, busy = false), DebridState(), DownloadPreferences(),
             onBack = {}, onRetry = {}, onMoreComments = {}, watched = false, downloaded = false,
             onWatch = {}, onDownloaded = {}, onLike = {}, onActionMessageShown = {},
-            descriptionExpanded = expanded, onDescriptionExpanded = onExpanded)
+            descriptionExpanded = expanded, onDescriptionExpanded = onExpanded, overviewFirst = overviewFirst,
+            onDismissDownloadsTour = dismissTour)
     }
 }

@@ -36,6 +36,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
     private val inbox = RecentPages<String, MessagePage>(AppCache.Inbox, diagnostics, capacity = 1)
     private val commentPages = RecentPages<Pair<String?, Long>, CommentPage>(AppCache.ReleaseComments, diagnostics, capacity = 12)
     val commentGateway = api.commentGateway({ session }, ::invalidateComments)
+    suspend fun thanks(id: Long, cookies: android.webkit.CookieManager) = api.thanks(id, cookies)
 
     private val linkedPages = RecentPages<Pair<String?, Long>, LinkedCommentPage>(AppCache.ReleaseComments, diagnostics, capacity = 6)
 

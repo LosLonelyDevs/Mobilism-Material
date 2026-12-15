@@ -49,6 +49,7 @@ fun CollapsibleSection(
     headingColor: Color = Color.Unspecified,
     expanded: Boolean? = null, onExpandedChange: ((Boolean) -> Unit)? = null,
     compactHeaderBottom: Boolean = false,
+    collapsedSubtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var localExpanded by rememberSaveable(id, initiallyExpanded) { mutableStateOf(initiallyExpanded) }
@@ -62,17 +63,24 @@ fun CollapsibleSection(
         color = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, accent, 0.08f),
     ) {
         Column {
-            Row(
+            Column(
                 Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 64.dp)
                     .semantics { stateDescription = expansionDescription }
                     .clickable(role = Role.Button, onClick = {
                         if (onExpandedChange != null) onExpandedChange(!isExpanded) else localExpanded = !isExpanded
                     }).padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = if (compact) 8.dp else 20.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(icon, null, Modifier.size(24.dp), tint = accent)
-                AppHeading(title, headingLevel, Modifier.weight(1f), style = headingStyle, color = headingColor)
-                Icon(Icons.Outlined.ExpandMore, null, Modifier.rotate(rotation), tint = accent)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(icon, null, Modifier.size(24.dp), tint = accent)
+                    AppHeading(title, headingLevel, Modifier.weight(1f), style = headingStyle, color = headingColor)
+                    Icon(Icons.Outlined.ExpandMore, null, Modifier.rotate(rotation), tint = accent)
+                }
+                if (!isExpanded && !collapsedSubtitle.isNullOrBlank()) {
+                    Text(collapsedSubtitle, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
             AnimatedVisibility(
                 visible = isExpanded,

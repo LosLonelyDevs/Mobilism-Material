@@ -7,6 +7,21 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,13 +77,43 @@ internal fun ReleaseDownloadsSheet(releaseId: Long, title: String, groups: List<
     baseUrl: String, debrid: DebridState, requests: DownloadRequestTracker,
     onResolve: suspend (String) -> String, onOpened: () -> Unit,
     onRelease: (Long) -> Unit, onDismiss: () -> Unit,
-    downloadFile: (suspend (String, suspend () -> String) -> Unit)? = null) {
+    downloadFile: (suspend (String, suspend () -> String) -> Unit)? = null,
+    resizable: Boolean = false) {
     val snackbar = remember { SnackbarHostState() }
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden)
+    val sheetState = if (resizable) rememberBottomSheetState(SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)) else rememberBottomSheetState(SheetValue.Hidden)
+    var fraction by rememberSaveable(releaseId) { mutableFloatStateOf(0.65f) }
+    val height = LocalWindowInfo.current.containerSize.height.coerceAtLeast(1)
+    val minimum = (with(LocalDensity.current) { 264.dp.toPx() } / height).coerceIn(0.32f, 0.9f)
+    val range = minimum..0.96f
+    val size = fraction.coerceIn(range)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState,
+        dragHandle = if (resizable) null else ({ BottomSheetDefaults.DragHandle() }),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().testTag("release-downloads-sheet")) {
+        Column(Modifier.fillMaxWidth().then(if (resizable) Modifier.fillMaxHeight(size) else Modifier)
+            .testTag("release-downloads-sheet")) {
+            if (resizable) {
+                val label = stringResource(R.string.download_resize)
+                val haptics = LocalHapticFeedback.current
+                Box(Modifier.fillMaxWidth().height(48.dp).testTag("download-resize")
+                    .semantics {
+                        contentDescription = label
+                        progressBarRangeInfo = ProgressBarRangeInfo(size, range)
+                        setProgress { fraction = it.coerceIn(range); true }
+                    }
+                    .pointerInput(height, minimum) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                        ) { change, drag ->
+                            change.consume()
+                            fraction = (fraction.coerceIn(range) - drag.y / height).coerceIn(range)
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp, 5.dp).background(MaterialTheme.colorScheme.outline,
+                        androidx.compose.foundation.shape.CircleShape))
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -4,11 +4,10 @@
 
 - Added Debrid-Link Premium downloads by @djdigy in [#19](https://github.com/LosLonelyDevs/Mobilism-Material/pull/19#top).
 - Hungarian translation by @Zityi in [#17](https://github.com/LosLonelyDevs/Mobilism-Material/pull/17#top).
-- Choose the app language.
-- Reorder tabs and pick a default.
-- Show recent comments in minutes.
-- Shorter view counts. Undo hiding releases.
-- Improved mod note detection.
+- Choose language, tab order and default tab.
+- Recent comments show minutes. Shorter view counts.
+- Undo hiding releases. Improved mod notes.
+- Members-only topics and thanks counts.
 
 ## 0.1.29
 

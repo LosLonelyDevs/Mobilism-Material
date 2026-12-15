@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="topic_forum_login">A téma olvasásához jelentkezzen be a fórumba.</string>
+    <string name="thanks_login">A köszönetek megtekintéséhez jelentkezzen be a fórumba.</string>
+    <string name="thanks_login_return">A munkamenet során a kiadások oldalán megjelenik a köszönetek száma.</string>
+    <string name="thanks_show">Köszönetek megjelenítése</string>
+    <string name="download_resize">A letöltési panel átméretezése</string>
+    <string name="downloads_tour_title">A letöltések ide kerültek</string>
+    <string name="downloads_tour_body">A letöltési hivatkozásokhoz koppintson a nyílra, vagy görgessen le a Letöltések kártyához.</string>
+    <string name="thanks_total">%1$,d köszönet</string>
+    <string name="topic_forum_return">Bejelentkezés után itt nyílik meg a téma.</string>
     <string-array name="view_count_units">
         <item>\u00a0E</item>
         <item>\u00a0M</item>

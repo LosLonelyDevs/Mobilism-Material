@@ -864,6 +864,15 @@
     <string name="download_help_title">Download help</string>
     <string name="download_help_loading">Loading download help…</string>
     <string name="verification_verify_forum_access">Verify forum access</string>
+    <string name="topic_forum_login">Sign in to the forum to read this topic.</string>
+    <string name="thanks_login">Sign in to the forum to see thanks.</string>
+    <string name="thanks_login_return">Thanks will appear on release pages for this session.</string>
+    <string name="thanks_show">Show thanks</string>
+    <string name="download_resize">Resize downloads panel</string>
+    <string name="downloads_tour_title">Downloads moved here</string>
+    <string name="downloads_tour_body">Tap the arrow for download links, or scroll down to the Downloads card.</string>
+    <string name="thanks_total">%1$,d thanks</string>
+    <string name="topic_forum_return">The topic opens here after sign-in.</string>
     <string name="verification_auto_close">This page closes when the forum finishes checking.</string>
     <string name="link_options">Link options</string>
     <string name="link_copy_to_clipboard">Copy to clipboard</string>

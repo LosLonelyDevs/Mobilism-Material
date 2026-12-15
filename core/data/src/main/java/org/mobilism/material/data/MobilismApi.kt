@@ -61,6 +61,18 @@ internal class MobilismApi(private val context: Context, private val diagnostics
     private val reads = ReadRequestPolicy(limits = requestLimits, diagnostics = diagnostics,
         busyMessage = { context.getString(R.string.read_paused) })
     private val forumReads = ReadRequestPolicy(limits = requestLimits, busyMessage = { context.getString(R.string.read_paused) })
+    suspend fun thanks(id: Long, cookies: android.webkit.CookieManager): Long? {
+        require(id > 0)
+        val url = "https://forum.mobilism.org/viewtopic.php?t=$id".toHttpUrl()
+        val reader = readClient.newBuilder().apply {
+            val index = interceptors().indexOfFirst { it is BrowserCookiesInterceptor }
+            interceptors()[index] = BrowserCookiesInterceptor(cookies)
+        }.build()
+        return forumReads.pacedRead {
+            val html = readForumPage(url, reader)
+            withContext(Dispatchers.Default) { ReleaseThanks.count(html, id) }
+        }
+    }
     fun commentGateway(account: () -> Session?, changed: (Long) -> Unit): ForumCommentGateway =
         NativeForumComments(context, this.client, forumReads, account, changed)
     private val likePostIds = context.getSharedPreferences("release-post-ids", Context.MODE_PRIVATE)
@@ -155,7 +167,12 @@ internal class MobilismApi(private val context: Context, private val diagnostics
                 if (failure.httpStatus != 400 || failure.message != "No records found.") throw failure
             }
         }
-        val content = ForumReleaseParser.linkedTopic(forumTopic(id, forumId = directForum?.takeIf { it > 0 }), id)
+        val html = forumTopic(id, forumId = directForum?.takeIf { it > 0 })
+        val content = try {
+            ForumReleaseParser.linkedTopic(html, id)
+        } catch (failure: ApiFailure) {
+            throw ForumTopicLogin.fromPage(html, id) ?: failure
+        }
         if (content is TopicContent.Catalog) {
             forumPostIds[id] = requireNotNull(content.release.likeId)
             if (content.release.section == ContentSection.Apps) onObservedApps(listOf(content.release), false)

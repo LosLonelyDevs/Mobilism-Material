@@ -6,13 +6,13 @@ import okhttp3.Interceptor
 import okhttp3.Response
 
 /** Keep native responses and verification browsers on the same first-party cookie store. */
-internal class BrowserCookiesInterceptor : Interceptor {
+internal class BrowserCookiesInterceptor(private val profile: CookieManager? = null) : Interceptor {
     private fun accepts(url: HttpUrl): Boolean = url.isHttps && url.host in setOf("app.mobilism.org", "forum.mobilism.org")
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (!accepts(request.url)) return chain.proceed(request)
-        val manager = runCatching { CookieManager.getInstance() }.getOrNull()
+        val manager = profile ?: runCatching { CookieManager.getInstance() }.getOrNull()
         val cookies = runCatching { manager?.getCookie(request.url.toString()) }.getOrNull()
         val outgoing = request.newBuilder().apply {
             removeHeader("Cookie")

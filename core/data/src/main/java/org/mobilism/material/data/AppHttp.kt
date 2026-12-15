@@ -50,7 +50,10 @@ object AppHttp {
         setRequestProperty(USER_AGENT_HEADER, currentUserAgent())
     }
 
-    fun webView(context: Context): WebView = WebView(context).also(::applyBrowserIdentity)
+    fun webView(context: Context): WebView = webView(context) {}
+
+    fun webView(context: Context, initializeProfile: (WebView) -> Unit): WebView =
+        WebView(context).also(initializeProfile).also(::applyBrowserIdentity)
 
     fun applyBrowserIdentity(view: WebView) {
         view.settings.userAgentString = currentUserAgent()

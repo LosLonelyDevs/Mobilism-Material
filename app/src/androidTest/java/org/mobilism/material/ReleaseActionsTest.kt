@@ -92,8 +92,10 @@ class ReleaseActionsTest {
             compose.onNodeWithContentDescription("Remove thumbs up").assertIsOn()
             assertEquals(true, repository.release(6437968).liked)
             val watch = compose.onNodeWithContentDescription("Unwatch app").fetchSemanticsNode().boundsInRoot
-            val download = compose.onNodeWithContentDescription("Clear downloaded mark").fetchSemanticsNode().boundsInRoot
-            assertTrue("Selected action circles need a visible gap", download.left > watch.right)
+            val like = compose.onNodeWithContentDescription("Remove thumbs up").fetchSemanticsNode().boundsInRoot
+            assertTrue("Selected action circles need a visible gap", watch.left > like.right)
+            compose.onNodeWithContentDescription("Release options").performClick()
+            compose.onNodeWithText("Clear downloaded mark").assertIsDisplayed().performClick()
             val directory = File(compose.activity.getExternalFilesDir(null), "download-polish")
             check(directory.mkdirs() || directory.isDirectory)
             File(directory, "release-actions.png").outputStream().use {

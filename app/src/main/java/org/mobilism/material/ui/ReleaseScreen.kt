@@ -114,6 +114,7 @@ fun ReleaseScreen(
     onLikePostVerified: (Long) -> Unit = {}, onDismissLikeVerification: () -> Unit = {},
     descriptionExpanded: Boolean? = null, onDescriptionExpanded: ((Boolean) -> Unit)? = null,
     overviewFirst: Boolean = false,
+    onDismissDownloadsTour: (() -> Unit)? = null,
 ) {
     val theme = LocalAppTheme.current
     val cleanUpHeadings = LocalForumFormatting.current.cleanUpReleaseText
@@ -169,6 +170,12 @@ fun ReleaseScreen(
         if (overviewFirst) ReleaseSections.overview(sections, release?.title.orEmpty()) else null
     }
     val groups = remember(content, preferences, debrid) { DownloadGroups.group(content?.downloads.orEmpty(), preferences, debrid) }
+    val hasDownloads = groups.isNotEmpty() || !content?.downloadNotesHtml.isNullOrBlank()
+    val markDownloaded: (Boolean) -> Unit = { enabled ->
+        onDownloaded(enabled)
+        scope.launch { snackbar.showSnackbar(resources.getString(
+            if (enabled) R.string.release_marked_downloaded else R.string.release_mark_cleared)) }
+    }
     val downloadOpened = { if (release?.section == ContentSection.Apps) onDownloaded(true) }
     val downloadSheetState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val requestDownloadNotifications = rememberDownloadNotificationRequest()
@@ -186,7 +193,8 @@ fun ReleaseScreen(
         ReleaseDownloadsSheet(release.id, ReleaseTitles.parse(release.title, release.section).name,
             groups, content?.downloadNotesHtml.orEmpty(), release.browserUrl ?: "https://forum.mobilism.org/",
             debrid, downloadRequests, onResolveDownload, downloadOpened,
-            onRelease = onRelease, onDismiss = { downloadsOpen = false }, downloadFile = downloadFile)
+            onRelease = onRelease, onDismiss = { downloadsOpen = false }, downloadFile = downloadFile,
+            resizable = overviewFirst)
     }
     val canRefresh = !state.busy && !state.likeBusy && !state.composer.posting
     val refresh = { if (canRefresh) onRefresh() }
@@ -219,19 +227,20 @@ fun ReleaseScreen(
                                 scope.launch { snackbar.showSnackbar(if (enabled) resources.getString(R.string.release_watching) else resources.getString(R.string.release_unwatched)) }
                             },
                         )
-                        AppIconToggleButton(
-                            if (downloaded) Icons.Filled.DownloadDone else Icons.Outlined.Download,
-                            if (downloaded) resources.getString(R.string.release_clear_mark) else resources.getString(R.string.release_mark_downloaded), downloaded, theme.success,
-                            onCheckedChange = { enabled ->
-                                onDownloaded(enabled)
-                                scope.launch { snackbar.showSnackbar(if (enabled) resources.getString(R.string.release_marked_downloaded) else resources.getString(R.string.release_mark_cleared)) }
-                            },
-                        )
                     }
+                    if (overviewFirst && hasDownloads) DownloadsShortcut(
+                        onOpen = { downloadsOpen = true },
+                        onDismissTour = onDismissDownloadsTour.takeUnless { state.busy || downloadsOpen || state.composer.open },
+                    )
                     val url = it.browserUrl ?: "https://forum.mobilism.org/viewtopic.php?t=${it.id}"
                     Box {
                         AppIconButton(Icons.Outlined.MoreVert, resources.getString(R.string.release_options), { menu = true })
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.extraLarge) {
+                            if (it.section == ContentSection.Apps) RoundedMenuItem(
+                                label = resources.getString(if (downloaded) R.string.release_clear_mark else R.string.release_mark_downloaded),
+                                accent = theme.success, icon = Icons.Filled.DownloadDone,
+                                onClick = { menu = false; markDownloaded(!downloaded) },
+                            )
                             if (onCategories != null) RoundedMenuItem(
                                 label = resources.getString(R.string.release_categories), accent = theme.featured, icon = Icons.Outlined.Category,
                                 onClick = { menu = false; onCategories() },
@@ -299,24 +308,18 @@ fun ReleaseScreen(
                                 Text(resources.getQuantityString(R.plurals.release_replies, release.replies.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), release.replies), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 ReleaseViewCount(release.views, textStyle = MaterialTheme.typography.bodySmall)
-                            }
-                            overview?.let {
-                                Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                ReleaseThanksLabel(release.id, release.liked)
                             }
                         }
                     }
-                    if (groups.isNotEmpty()) releaseDetailItem("quick-downloads") {
+                    if (!overviewFirst && groups.isNotEmpty()) releaseDetailItem("quick-downloads") {
                         ExpressiveButton({ downloadsOpen = true }, Modifier.fillMaxWidth().testTag("open-downloads"),
                             colors = ButtonDefaults.filledTonalButtonColors()) {
                             Icon(Icons.Outlined.Download, null)
                             Text(resources.getString(R.string.settings_downloads), Modifier.padding(start = 8.dp))
                         }
                     }
-                    if (images.isNotEmpty()) releaseDetailItem("images-${release.id}") {
-                        ReleaseImageCarousel(images) { index -> gallery = images to index }
-                    }
-                    items(sections, key = { it.kind }) { section ->
+                    fun sectionItem(section: ReleaseTextSection) = item(key = section.kind) {
                         val accent = when (section.kind) {
                             ReleaseSection.Description -> MaterialTheme.colorScheme.primary
                             ReleaseSection.Changes -> theme.featured
@@ -329,6 +332,7 @@ fun ReleaseScreen(
                         }
                         Box(Modifier.padding(bottom = 12.dp)) {
                             CollapsibleSection("${release.id}-${section.kind}", section.kind.title, icon, accent,
+                                collapsedSubtitle = overview.takeIf { section.kind == ReleaseSection.Description },
                                 compactHeaderBottom = cleanUpHeadings && (section.kind == ReleaseSection.Changes || section.startsWithAdvertisingNotice),
                                 expanded = descriptionExpanded.takeIf { section.kind == ReleaseSection.Description },
                                 onExpandedChange = onDescriptionExpanded.takeIf { section.kind == ReleaseSection.Description },
@@ -347,7 +351,13 @@ fun ReleaseScreen(
                             }
                         }
                     }
-                    if (groups.isNotEmpty() || !content?.downloadNotesHtml.isNullOrBlank()) releaseDetailItem("downloads") {
+                    val first = if (overviewFirst) sections.firstOrNull { it.kind == ReleaseSection.Description } else null
+                    first?.let(::sectionItem)
+                    if (images.isNotEmpty()) releaseDetailItem("images-${release.id}") {
+                        ReleaseImageCarousel(images) { index -> gallery = images to index }
+                    }
+                    sections.forEach { if (it !== first) sectionItem(it) }
+                    if (hasDownloads) releaseDetailItem("downloads") {
                         CollapsibleSection("${release.id}-downloads", resources.getString(R.string.settings_downloads), Icons.Outlined.Download, theme.success,
                             compactHeaderBottom = cleanUpHeadings,
                             headingStyle = MaterialTheme.typography.titleMedium.let { style ->

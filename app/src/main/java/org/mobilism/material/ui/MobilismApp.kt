@@ -213,6 +213,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(
+        LocalThanksSession provides rememberThanksSession(auth, app.repository),
         LocalCommentGateway provides app.repository.commentGateway,
         LocalMemberIdentities provides app.memberIdentities,
         LocalForumCategoryNames provides forumNames,
@@ -560,9 +561,13 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val args = requireNotNull(entry.arguments)
             val id = args.getLong("id")
             val forum = args.getLong("forum").takeIf { it >= 0 }
+            val access: TopicAccess = viewModel(viewModelStoreOwner = entry)
             val detail: ReleaseViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
-                initializer { ReleaseViewModel(id, model.repository, createSavedStateHandle()) { app.repository.openTopic(it, forum) } }
+                initializer { ReleaseViewModel(id, model.repository, createSavedStateHandle()) { topicId ->
+                    access.open(app) { app.repository.openTopic(topicId, forum) }
+                } }
             })
+            access.Prompt()
             val loaded by detail.state.collectAsStateWithLifecycle()
             val state = remember(loaded, catalog, feed.items) {
                 val release = loaded.release
@@ -590,6 +595,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 return@composable
             }
             val descriptionExpanded by app.releaseDisplay.descriptionExpanded.collectAsStateWithLifecycle()
+            val downloadsTourSeen by app.releaseDisplay.downloadsTourSeen.collectAsStateWithLifecycle()
             LaunchedEffect(state.release?.categoryId, hideAdult) {
                 if (forum == null && state.release?.categoryId != null && catalog == null) model.loadCategories()
             }
@@ -610,6 +616,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                     if (!alreadyHidden) recentlyHidden = item
                 },
                 overviewFirst = developer.enabled && developer.releaseOverview,
+                onDismissDownloadsTour = if (downloadsTourSeen) null else app.releaseDisplay::dismissDownloadsTour,
                 onCategories = if (categoryStore != null && state.release?.section != null) ({ assigningCategories = true }) else null,
                 onLike = detail::toggleLike, onActionMessageShown = detail::actionMessageShown,
                 onLikePostVerified = detail::likePostVerified, onDismissLikeVerification = detail::dismissLikeVerification,
