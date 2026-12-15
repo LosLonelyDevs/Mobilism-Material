@@ -297,7 +297,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
                             DebridProvider.MegaDebrid -> "https://www.mega-debrid.eu/"
                             DebridProvider.RealDebrid -> BuildConfig.REAL_DEBRID_REFERRAL_LINK
                             DebridProvider.TorBox -> BuildConfig.TORBOX_REFERRAL_LINK
-                            DebridProvider.DebridLink -> "https://debrid-link.com/premium/start"
+                            DebridProvider.DebridLink -> BuildConfig.DEBRID_LINK_REFERRAL_LINK
                         }
                         if (!openForumBrowser(context, url)) error = ScreenError(resources.getString(R.string.updates_no_browser))
                     }, actionModifier.semantics { contentDescription = purchaseLabel }, compact = true,

@@ -39,8 +39,8 @@ fun buildSetting(name: String): String = providers.environmentVariable(name).orE
 }).get().trim()
 val dailyUsageEndpoint = buildSetting("DAILY_USAGE_ENDPOINT")
 
-fun referralLink(name: String, host: String): String {
-    val value = buildSetting(name).ifBlank { "https://$host/" }
+fun referralLink(name: String, host: String, fallbackPath: String = "/"): String {
+    val value = buildSetting(name).ifBlank { "https://$host$fallbackPath" }
     val uri = runCatching { URI(value) }.getOrNull()
     require(uri != null && uri.scheme?.lowercase() in setOf("http", "https") &&
         uri.host?.lowercase() in setOf(host, "www.$host") && uri.userInfo == null && uri.port == -1) {
@@ -89,6 +89,8 @@ android {
         versionName = "0.1.29"
         buildConfigField("String", "TORBOX_REFERRAL_LINK", referralLink("TORBOX_REFERRAL_LINK", "torbox.app").buildConfigString())
         buildConfigField("String", "REAL_DEBRID_REFERRAL_LINK", referralLink("REAL_DEBRID_REFERRAL_LINK", "real-debrid.com").buildConfigString())
+        buildConfigField("String", "DEBRID_LINK_REFERRAL_LINK",
+            referralLink("DEBRID_LINK_REFERRAL_LINK", "debrid-link.com", "/premium/start").buildConfigString())
         val encodedEndpoint = Base64.getEncoder().encodeToString(dailyUsageEndpoint.toByteArray(Charsets.UTF_8))
         buildConfigField("String", "DAILY_USAGE_ENDPOINT",
             "new String(java.util.Base64.getDecoder().decode(${encodedEndpoint.buildConfigString()}), java.nio.charset.StandardCharsets.UTF_8)")

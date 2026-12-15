@@ -108,6 +108,7 @@ class TorBoxDownloadsTest {
                 DebridProvider.Mobilism to "https://mblservices.org/amember/signup",
                 DebridProvider.MegaDebrid to "https://www.mega-debrid.eu/",
                 DebridProvider.RealDebrid to BuildConfig.REAL_DEBRID_REFERRAL_LINK,
+                DebridProvider.DebridLink to BuildConfig.DEBRID_LINK_REFERRAL_LINK,
                 DebridProvider.TorBox to BuildConfig.TORBOX_REFERRAL_LINK,
             )) {
                 val add = hasContentDescription((if (service.usesApiKey) "Add API key" else "Log in") + " (${service.label})")
