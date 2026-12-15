@@ -30,8 +30,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.HorizontalAlignmentLine
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -51,24 +49,22 @@ internal val LocalForumCategoryNames = compositionLocalOf { emptyMap<Long, Strin
 internal val LocalReleaseAssignments = compositionLocalOf<CustomCategoryState?> { null }
 internal val LocalOpenReleaseCategory = compositionLocalOf<((ContentSection, FeedFilters) -> Unit)?> { null }
 
-private data class NamedCategory(val name: String, val filters: FeedFilters, val customIcon: String? = null)
+internal data class NamedCategory(val name: String, val filters: FeedFilters, val customIcon: String? = null)
 private val chipVerticalPadding = 6.dp
-internal val CategoryChipBottom = HorizontalAlignmentLine(::maxOf)
 
-// The clickable Surface extends beyond the painted pill on both sides.
-private fun Modifier.reportChipBottom() = layout { measurable, constraints ->
-    val chip = measurable.measure(constraints)
-    layout(chip.width, chip.height, mapOf(CategoryChipBottom to chip.height)) { chip.placeRelative(0, 0) }
+@Composable
+internal fun categoryChipInset(): Dp {
+    // Keep the full touch target without querying a nested alignment line during lazy prefetch.
+    val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+    val target = androidx.compose.material3.LocalMinimumInteractiveComponentSize.current
+    return ((target - lineHeight) / 2 - chipVerticalPadding).coerceAtLeast(0.dp)
 }
 
 @Composable
-internal fun ReleaseMetadataFooter(release: Release, expanded: Boolean = false, spacing: Dp = 8.dp,
-    singleRow: Boolean = false, showEmptyRow: Boolean = true, listCard: Boolean = false,
-    categoryIconsOnly: Boolean = false, inlineIcons: Boolean = false, categoriesOnly: Boolean = false,
-    metadata: @Composable () -> Unit) {
+internal fun rememberReleaseCategories(release: Release): List<NamedCategory> {
     val forum = LocalForumCategoryNames.current[release.categoryId]
     val assignments = LocalReleaseAssignments.current
-    val categories = remember(release, forum, assignments) {
+    return remember(release, forum, assignments) {
         val names = mutableMapOf<String, NamedCategory>()
         if (forum != null && release.categoryId != null) {
             names[forum.lowercase(Locale.ROOT)] = NamedCategory(forum, FeedFilters(categoryIds = setOfNotNull(release.categoryId)))
@@ -84,6 +80,14 @@ internal fun ReleaseMetadataFooter(release: Release, expanded: Boolean = false, 
         }
         Alphabetical.sorted(names.values) { it.name }
     }
+}
+
+@Composable
+internal fun ReleaseMetadataFooter(release: Release, expanded: Boolean = false, spacing: Dp = 8.dp,
+    singleRow: Boolean = false, showEmptyRow: Boolean = true, listCard: Boolean = false,
+    categoryIconsOnly: Boolean = false, inlineIcons: Boolean = false, categoriesOnly: Boolean = false,
+    categories: List<NamedCategory> = rememberReleaseCategories(release),
+    metadata: @Composable () -> Unit) {
     if (!showEmptyRow && categories.isEmpty() && !(inlineIcons && release.publishedAt > 0)) return
     val open = LocalOpenReleaseCategory.current
     if (inlineIcons) {
@@ -127,8 +131,8 @@ internal fun ReleaseMetadataFooter(release: Release, expanded: Boolean = false, 
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Icon(painterResource(icon.drawable), category.name, Modifier.size(22.dp))
                     }
-                } else Box((if (categoriesOnly) Modifier.reportChipBottom() else Modifier)
-                    .padding(horizontal = 14.dp, vertical = chipVerticalPadding), contentAlignment = Alignment.Center) {
+                } else Box(Modifier.padding(horizontal = 14.dp, vertical = chipVerticalPadding),
+                    contentAlignment = Alignment.Center) {
                     val style = MaterialTheme.typography.labelSmall
                     Text(category.name, style = style, fontSize = (style.fontSize.value - 1).sp,
                         maxLines = if (singleRow) 1 else if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)

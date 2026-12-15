@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -246,6 +248,37 @@ class CustomCategoriesTest {
         compose.onNodeWithText("Travel").assertDoesNotExist()
         compose.onNodeWithText("Utilities").assertIsDisplayed()
         assertEquals(allCategories, compose.onNodeWithTag("release-1").getUnclippedBoundsInRoot())
+    }
+
+    @Test fun scrollingReusesCardsWithAndWithoutCategoriesInBothDensities() {
+        val releases = List(120) { index ->
+            release().copy(id = index.toLong() + 1, categoryId = if (index % 3 == 0) null else 20L,
+                title = if (index % 2 == 0) "Example v1.0" else "Long title for an example release v2.0 [Premium]",
+                views = 143, replies = 2)
+        }
+        var compact by mutableStateOf(false)
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            CompositionLocalProvider(LocalForumCategoryNames provides mapOf(20L to "Photography")) {
+                NavHost(rememberNavController(), startDestination = "feed") {
+                    composable("feed") {
+                        LazyColumn(Modifier.requiredWidth(360.dp).testTag("scrolling-releases")) {
+                            items(releases, key = { it.id }, contentType = { "release" }) {
+                                ReleaseCard(it, androidx.compose.ui.graphics.Color.Blue, compact = compact) {}
+                            }
+                        }
+                    }
+                }
+            }
+        } }
+        val list = compose.onNodeWithTag("scrolling-releases")
+        for (density in listOf(false, true)) {
+            compose.runOnIdle { compact = density }
+            repeat(4) { list.performTouchInput { swipeUp(durationMillis = 450) } }
+            for (index in listOf(15, 35, 59, 82, 110, 119, 65, 30, 0)) {
+                list.performScrollToIndex(index)
+                compose.onNodeWithTag("release-${index + 1}").assertIsDisplayed()
+            }
+        }
     }
 
     @Test fun cardsAlignCategoriesWithArtworkAboveUnclippedDateAndCounts() {

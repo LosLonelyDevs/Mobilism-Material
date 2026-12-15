@@ -37,7 +37,8 @@ private fun selectedLanguage() = AppCompatDelegate.getApplicationLocales()[0]?.t
 internal fun LanguageSetting() {
     var expanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var current by remember { mutableStateOf(selectedLanguage()) }
+    val locales = LocalConfiguration.current.locales
+    var current by remember(locales) { mutableStateOf(selectedLanguage()) }
     // Switching between the system language and the same explicit language can keep this activity alive.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { current = selectedLanguage() }
     val languages = remember {
@@ -47,7 +48,7 @@ internal fun LanguageSetting() {
         }
     }
     val system = stringResource(R.string.settings_system_default)
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = locales[0]
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val menuWidth = maxWidth
         SettingsRow(

@@ -68,8 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -341,7 +339,8 @@ fun FeedScreen(
 internal fun ReleaseCard(release: Release, accent: Color, compact: Boolean = false, isNew: Boolean = false, onClick: () -> Unit) {
     val title = remember(release.title, release.section) { ReleaseTitles.parse(release.title, release.section) }
     val thumbnailSize = if (compact) 88.dp else 128.dp
-    val thumbnailPixels = with(LocalDensity.current) { thumbnailSize.roundToPx() }
+    val categories = rememberReleaseCategories(release)
+    val chipInset = if (categories.isEmpty()) 0.dp else categoryChipInset()
     val titleLines = 2
     val subtitleLines = if (compact) 1 else 2
     val titleStyle = MaterialTheme.typography.titleMedium
@@ -352,17 +351,16 @@ internal fun ReleaseCard(release: Release, accent: Color, compact: Boolean = fal
     )) {
         val inset = if (compact) 12.dp else 16.dp
         Column(Modifier.padding(start = inset, top = inset, end = inset, bottom = 4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = if (categories.isEmpty()) Alignment.Top else Alignment.Bottom) {
                 ReleaseArtwork(
                     model = release.thumbnail, contentDescription = null,
                     error = painterResource(R.drawable.ic_mobilism),
-                    modifier = Modifier.size(thumbnailSize).alignBy { it.measuredHeight }
+                    modifier = Modifier.padding(bottom = chipInset).size(thumbnailSize)
                         .clip(MaterialTheme.shapes.medium).testTag("release-artwork-${release.id}"),
                     contentScale = ContentScale.Crop,
                 )
-                Column(Modifier.weight(1f).heightIn(min = thumbnailSize).alignBy {
-                    it[CategoryChipBottom].takeUnless { edge -> edge == AlignmentLine.Unspecified } ?: thumbnailPixels
-                }, verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f).heightIn(min = thumbnailSize), verticalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             AppHeading(title.name, HeadingLevel.Subsection, Modifier.weight(1f), style = titleStyle,
@@ -374,7 +372,7 @@ internal fun ReleaseCard(release: Release, accent: Color, compact: Boolean = fal
                         UsernameLink(release.author, style = subtitleStyle,
                             showAvatar = !compact, lookupIdentity = !compact)
                     }
-                    ReleaseMetadataFooter(release, singleRow = true, categoriesOnly = true) {}
+                    ReleaseMetadataFooter(release, singleRow = true, categoriesOnly = true, categories = categories) {}
                 }
             }
             FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp),
