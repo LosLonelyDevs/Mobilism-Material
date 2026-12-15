@@ -2,13 +2,13 @@
 
 ## Unreleased
 
-- Added Debrid-Link Premium downloads.
-- Choose language or follow your device.
-- Added Hungarian category names.
-- Reorder tabs and choose a default in Appearance.
-- See recent comment times in minutes.
-- Shortened view counts. Undo hiding releases.
-- Improved detection of mod notes.
+- Added Debrid-Link Premium downloads by @djdigy in [#19](https://github.com/LosLonelyDevs/Mobilism-Material/pull/19#top).
+- Hungarian translation by @Zityi in [#17](https://github.com/LosLonelyDevs/Mobilism-Material/pull/17#top).
+- Choose the app language.
+- Reorder tabs and pick a default.
+- Show recent comments in minutes.
+- Shorter view counts. Undo hiding releases.
+- Improved mod note detection.
 
 ## 0.1.29
 

@@ -85,4 +85,5 @@
     <string name="debrid_link_unresolved">A Debrid-Link nem tudta feloldani ezt a hivatkozást. Próbáljon meg egy másik fájlmegosztót, vagy nyissa meg az eredeti hivatkozást.</string>
     <string name="debrid_link_multiple_files">Ez a hivatkozás több fájlt tartalmaz. Nyissa meg a böngészőben.</string>
     <string name="debrid_link_processing">A Debrid-Link még készíti elő ezt a fájlt. Próbálja újra később.</string>
+    <string name="debrid_provider_disabled">%1$s jelenleg nem érhető el.</string>
 </resources>

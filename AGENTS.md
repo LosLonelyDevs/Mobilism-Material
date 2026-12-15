@@ -14,6 +14,9 @@ Lead with the change or result. Keep evidence beside the claim.
 Code comments should explain a non-obvious reason, not repeat the code.
 Do not use em dashes, en dashes, corporate filler, or invented slang.
 Maintain release notes in `CHANGELOG.md`; the release workflow publishes that text.
+When another contributor's PR merges, credit them in Unreleased unless the owner
+asks otherwise. Include their GitHub handle and link the PR next to the change.
+Example: Added Debrid-Link Premium downloads by @djdigy in [#19](https://github.com/LosLonelyDevs/Mobilism-Material/pull/19#top).
 Keep sensitive details out of release notes.
 Keep new changelog entries within 40 words, including Unreleased. Version headings
 and bullet markers do not count. `:app:testDebugUnitTest` enforces the limit.
