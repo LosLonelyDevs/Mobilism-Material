@@ -1,4 +1,19 @@
 <resources>
+    <string name="forum_manage_comment">A hozzászólás kezeléséhez jelentkezzen be.</string>
+    <string name="forum_login_failed">Nem sikerült bejelentkezni a fórumba. Ellenőrizze a jelszavát, majd próbálja újra.</string>
+    <string name="forum_login_rejected">A fórum nem fogadta el a bejelentkezést.</string>
+    <string name="forum_login_expired">A fórumbejelentkezés lejárt. A bejelentkezéshez nyissa meg újra a szerkesztőt.</string>
+    <string name="forum_check_needed">A fórum kéri a kapcsolat ellenőrzését. Az ellenőrzés után próbálja újra.</string>
+    <string name="forum_change_denied">A fórum nem engedélyezte a hozzászólás módosítását.</string>
+    <string name="forum_other_account">A fórumba egy másik fiókkal jelentkezett be.</string>
+    <string name="forum_missing_form">A fórum nem küldte el a hozzászólás űrlapját. Lehet, hogy a hozzászólás már nem szerkeszthető.</string>
+    <string name="forum_is_discussion">Ez a fórumtéma egy beszélgetés.</string>
+    <string name="forum_comment_mismatch">Ez a hozzászólás másik témához tartozik.</string>
+    <string name="forum_like_sign_in">A kiadás megköszönéséhez jelentkezzen be.</string>
+    <string name="forum_post_sign_in">Hozzászóláshoz jelentkezzen be.</string>
+    <string name="forum_discussion_sign_in">A beszélgetéshez jelentkezzen be.</string>
+    <string name="forum_messages_update">Az üzenetek betöltéséhez jelentkezzen be újra. A mentett bejelentkezést frissíteni kell.</string>
+    <string name="forum_messages_sign_in">Az üzenetek olvasásához és megválaszolásához jelentkezzen be.</string>
     <string name="category_name_required">Adja meg a kategória nevét.</string>
     <string name="category_name_duplicate">Már létezik ilyen nevű kategória.</string>
     <string name="debrid_host_list_http">A Real-Debrid hosztlista HTTP %1$d hibát adott vissza. Próbálja újra később.</string>

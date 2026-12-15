@@ -214,6 +214,8 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="filter_search_categories">Search categories</string>
+    <string name="category_view_posters">Show category posters</string>
+    <string name="category_view_list">Show category list</string>
     <string name="filter_loading_categories">Loading categories…</string>
     <string name="filter_no_categories">No matching categories.</string>
     <string name="category_section_apps">Apps</string>
@@ -865,9 +867,6 @@
     <string name="download_help_loading">Loading download help…</string>
     <string name="verification_verify_forum_access">Verify forum access</string>
     <string name="topic_forum_login">Sign in to the forum to read this topic.</string>
-    <string name="thanks_login">Sign in to the forum to see thanks.</string>
-    <string name="thanks_login_return">Thanks will appear on release pages for this session.</string>
-    <string name="thanks_show">Show thanks</string>
     <string name="download_resize">Resize downloads panel</string>
     <string name="downloads_tour_title">Downloads moved here</string>
     <string name="downloads_tour_body">Tap the arrow for download links, or scroll down to the Downloads card.</string>

@@ -15,8 +15,10 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
     requestTraffic: RequestTrafficSink = RequestTrafficSink.None,
     onLatestApps: (LatestAppsPage) -> Unit = {},
     onObservedApps: (List<Release>, Boolean) -> Unit = { _, _ -> },
+    private val connectForumOnSignIn: Boolean = false,
 ) : MobilismRepository, MessagesRepository, DiscussionsRepository, HomeRepository {
     private val api = MobilismApi(context.applicationContext, diagnostics, client, challengeRecovery, requestLimits, requestTraffic, onLatestApps, onObservedApps)
+    private val resources = context.applicationContext.resources
     private val store = SessionStore(context.applicationContext)
     private val reactions = context.getSharedPreferences("release-reactions", Context.MODE_PRIVATE)
     private val authMutex = Mutex()
@@ -33,10 +35,21 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
     private val mutableAuth = MutableStateFlow<AuthState>(AuthState.Restoring)
     override val auth = mutableAuth.asStateFlow()
     @Volatile private var session: Session? = null
+        set(value) {
+            field = value
+            api.forum = value?.forum
+        }
     private val inbox = RecentPages<String, MessagePage>(AppCache.Inbox, diagnostics, capacity = 1)
     private val commentPages = RecentPages<Pair<String?, Long>, CommentPage>(AppCache.ReleaseComments, diagnostics, capacity = 12)
     val commentGateway = api.commentGateway({ session }, ::invalidateComments)
-    suspend fun thanks(id: Long, cookies: android.webkit.CookieManager) = api.thanks(id, cookies)
+    val forumConnected get() = session?.forum?.connected?.asStateFlow()
+    suspend fun thanks(id: Long) = api.thanks(id)
+
+    suspend fun connectBrowser(owner: AuthState, cookies: String): Boolean = authMutex.withLock {
+        val current = session ?: return@withLock false
+        if (owner !== mutableAuth.value) return@withLock false
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { current.forum.adopt(cookies) }
+    }
 
     private val linkedPages = RecentPages<Pair<String?, Long>, LinkedCommentPage>(AppCache.ReleaseComments, diagnostics, capacity = 6)
 
@@ -57,6 +70,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
             mutableAuth.value = session?.let { AuthState.SignedIn(it.username) }
                 ?: AuthState.SignedOut
         } catch (error: Exception) {
+            session = null
             mutableAuth.value = AuthState.SignedOut
             throw error
         }
@@ -65,6 +79,17 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
     override suspend fun signIn(username: String, password: String) = authMutex.withLock {
         require(username.isNotBlank() && password.isNotEmpty())
         val result = api.signIn(username.trim(), password)
+        if (connectForumOnSignIn) {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.connectForum(result, password) }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: ApiFailure) {
+                // The forum can require browser verification even after a successful API login.
+            }
+        }
         store.write(result)
         session = result
         clearPrivatePages()
@@ -167,7 +192,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
         }
 
     override suspend fun release(id: Long): Release = (openTopic(id) as? TopicContent.Catalog)?.release
-        ?: throw ApiFailure(FailureKind.InvalidResponse, "This forum topic is a discussion.")
+        ?: throw ApiFailure(FailureKind.InvalidResponse, resources.getString(R.string.forum_is_discussion))
 
     suspend fun openTopic(id: Long, directForum: Long? = null): TopicContent = withSession { token ->
         val account = session
@@ -191,7 +216,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
             return LinkedCommentPage(key.second, "", page.items.sortedBy { it.publishedAt })
         }
         val result = linkedPages.get(token to postId, fresh = false) { api.linkedComment(postId, topicId) }
-        if (topicId != null && result.topicId != topicId) throw ApiFailure(FailureKind.InvalidResponse, "This comment belongs to another topic.")
+        if (topicId != null && result.topicId != topicId) throw ApiFailure(FailureKind.InvalidResponse, resources.getString(R.string.forum_comment_mismatch))
         return result
     }
     suspend fun downloadHelp(): DiscussionTopic = api.downloadHelp()
@@ -199,7 +224,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
 
     override suspend fun toggleLike(release: Release): Boolean = withSession { token ->
         val account = session?.takeIf { it.accessToken == token }
-            ?: throw ApiFailure(FailureKind.Credentials, "Sign in to give this release a thumbs up.")
+            ?: throw ApiFailure(FailureKind.Credentials, resources.getString(R.string.forum_like_sign_in))
         api.toggleLike(release, account.accessToken).also {
             reactions.edit().putBoolean(reactionKey(account.username, release.id), it).apply()
         }
@@ -216,7 +241,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
 
     override suspend fun postComment(id: Long, text: String, replyTo: Long?): Long = withSession { token ->
         val account = session?.takeIf { it.accessToken == token }
-            ?: throw ApiFailure(FailureKind.Credentials, "Sign in to post a comment.")
+            ?: throw ApiFailure(FailureKind.Credentials, resources.getString(R.string.forum_post_sign_in))
         api.postComment(id, text, account.accessToken, replyTo).also { invalidateComments(id) }
     }
 
@@ -284,13 +309,13 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
 
     override suspend fun postDiscussionComment(topic: DiscussionTopic, text: String, replyTo: Long?) = withSession { token ->
         val account = session?.takeIf { it.accessToken == token }
-            ?: throw ApiFailure(FailureKind.Credentials, "Sign in to join this discussion.")
+            ?: throw ApiFailure(FailureKind.Credentials, resources.getString(R.string.forum_discussion_sign_in))
         api.postDiscussionComment(topic, text, replyTo, account.accessToken).also { invalidateComments(topic.id) }
     }
 
     override suspend fun messages(folder: MessageFolder, page: Int, fresh: Boolean): MessagePage = withMessageSession { account ->
         val userId = account.userId ?: throw ApiFailure(FailureKind.Credentials,
-            "Sign in again to load your messages. Your saved login needs to be updated.")
+            resources.getString(R.string.forum_messages_update))
         if (folder == MessageFolder.Inbox && page == 1)
             inbox.get(account.accessToken, fresh) { api.messages(folder, userId, page, account.accessToken) }
         else api.messages(folder, userId, page, account.accessToken)
@@ -312,7 +337,7 @@ class DefaultMobilismRepository(context: Context, private val contentPreferences
 
     private suspend fun <T> withMessageSession(block: suspend (Session) -> T): T = withSession { token ->
         val account = session?.takeIf { it.accessToken == token }
-            ?: throw ApiFailure(FailureKind.Credentials, "Sign in to read and reply to messages.")
+            ?: throw ApiFailure(FailureKind.Credentials, resources.getString(R.string.forum_messages_sign_in))
         block(account)
     }
 

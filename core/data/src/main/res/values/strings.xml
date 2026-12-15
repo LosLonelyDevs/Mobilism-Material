@@ -1,4 +1,19 @@
 <resources>
+    <string name="forum_manage_comment">Sign in to manage this comment.</string>
+    <string name="forum_login_failed">Forum sign-in failed. Check your password and try again.</string>
+    <string name="forum_login_rejected">The forum did not accept this sign-in.</string>
+    <string name="forum_login_expired">Your forum sign-in expired. Reopen the editor to sign in.</string>
+    <string name="forum_check_needed">The forum requires connection verification. Try again after verifying your connection.</string>
+    <string name="forum_change_denied">The forum denied permission to change this comment.</string>
+    <string name="forum_other_account">The forum is signed in as another account.</string>
+    <string name="forum_missing_form">The forum did not return the requested comment form. The comment may no longer be editable.</string>
+    <string name="forum_is_discussion">This forum topic is a discussion.</string>
+    <string name="forum_comment_mismatch">This comment belongs to another topic.</string>
+    <string name="forum_like_sign_in">Sign in to give this release a thumbs up.</string>
+    <string name="forum_post_sign_in">Sign in to post a comment.</string>
+    <string name="forum_discussion_sign_in">Sign in to join this discussion.</string>
+    <string name="forum_messages_update">Sign in again to load your messages. Your saved login needs to be updated.</string>
+    <string name="forum_messages_sign_in">Sign in to read and reply to messages.</string>
     <string name="category_name_required">Enter a category name.</string>
     <string name="category_name_duplicate">A category with this name already exists.</string>
     <string name="debrid_host_list_http">Real-Debrid host list returned HTTP %1$d. Try again later.</string>

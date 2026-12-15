@@ -30,8 +30,7 @@ internal val LocalForumVerificationBrowser = staticCompositionLocalOf<(Context) 
 
 @Composable
 internal fun ForumAccessVerification(url: String, onRead: (String) -> Boolean, onDismiss: () -> Unit,
-    topicLogin: Boolean = false, thanksLogin: Boolean = false,
-    keepSession: ((androidx.webkit.Profile) -> Unit)? = null,
+    topicLogin: Boolean = false, keepSession: ((String) -> Unit)? = null,
     load: (WebView, String) -> Unit = { view, target -> view.loadUrl(target) }) {
     val read by rememberUpdatedState(onRead)
     val dismiss by rememberUpdatedState(onDismiss)
@@ -63,7 +62,7 @@ internal fun ForumAccessVerification(url: String, onRead: (String) -> Boolean, o
             if (html != null && read(html)) {
                 complete = true
                 if (profile != null && keepSession != null && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-                    keepSession(WebViewCompat.getProfile(view))
+                    WebViewCompat.getProfile(view).cookieManager.getCookie(url)?.let(keepSession)
                 }
                 if (!topicLogin) CookieManager.getInstance().flush()
                 dismiss()
@@ -78,13 +77,11 @@ internal fun ForumAccessVerification(url: String, onRead: (String) -> Boolean, o
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
                 Text(stringResource(when {
-                    thanksLogin -> R.string.thanks_login
                     topicLogin -> R.string.topic_forum_login
                     else -> R.string.verification_verify_forum_access
                 }), Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary)
                 Text(stringResource(when {
-                    thanksLogin -> R.string.thanks_login_return
                     topicLogin -> R.string.topic_forum_return
                     else -> R.string.verification_auto_close
                 }), Modifier.padding(horizontal = 16.dp),
@@ -107,14 +104,11 @@ internal fun ForumAccessVerification(url: String, onRead: (String) -> Boolean, o
                                     request.url.getQueryParameter("mode") == "login")
                     }
                     browser = this
-                    val start = if (thanksLogin) Uri.parse("https://forum.mobilism.org/ucp.php?mode=login")
-                        .buildUpon().appendQueryParameter("redirect", "viewtopic.php?t=" + target.getQueryParameter("t"))
-                        .build().toString() else url
-                    load(this, start)
+                    load(this, url)
                 } }, onRelease = { view ->
                     browser = null
                     view.stopLoading()
-                    if (profile != null && (!complete || keepSession == null) &&
+                    if (profile != null &&
                         WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                         val session = WebViewCompat.getProfile(view)
                         session.cookieManager.removeAllCookies(null)

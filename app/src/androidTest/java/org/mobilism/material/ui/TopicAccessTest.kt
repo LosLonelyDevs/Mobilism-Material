@@ -4,15 +4,11 @@ import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.webkit.ProfileStore
-import okhttp3.OkHttpClient
-import okhttp3.Response
-import okhttp3.Protocol
-import okhttp3.ResponseBody.Companion.toResponseBody
-import org.mobilism.material.data.DefaultMobilismRepository
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.mobilism.material.R
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import android.webkit.CookieManager
@@ -27,34 +23,19 @@ import org.mobilism.material.designsystem.MobilismTheme
 class TopicAccessTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun thanksUseTheIsolatedForumSessionAndUpdateAfterConfirmedReactions() {
-        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+    @Test fun thanksStayHiddenUntilConnectedAndUpdateAfterConfirmedReactions() {
+        val connected = MutableStateFlow(false)
         val requests = java.util.concurrent.atomic.AtomicInteger()
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            assertEquals("https://forum.mobilism.org/viewtopic.php?t=42", request.url.toString())
-            assertNull(request.header("X-Auth-Token"))
-            assertTrue(request.header("Cookie").orEmpty().contains("fixture=active"))
-            requests.incrementAndGet()
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body("""
-                <h2 class="topic-title"><a href="viewtopic.php?t=42">Test</a></h2>
-                <div class="post" id="p99"><div class="postbody">
-                <span id="thanks_creators_list"><a id="thanks_creator_link">Member</a></span>
-                <span id="thanks_describe">and 35 others thanked the author</span>
-                </div></div>
-            """.toResponseBody()).build()
-        }.build()
-        val session = ThanksSession(DefaultMobilismRepository(compose.activity, client = client))
+        val session = ThanksSession(connected) { requests.incrementAndGet(); 36L }
         val liked = mutableStateOf(false)
         compose.setContent { MobilismTheme {
             CompositionLocalProvider(LocalThanksSession provides session) { ReleaseThanksLabel(42, liked.value) }
         } }
-        compose.onNodeWithText(compose.activity.getString(R.string.thanks_show)).assertIsDisplayed()
+        compose.onAllNodesWithText("Show thanks").assertCountEquals(0)
+        compose.onAllNodesWithText("thanks", substring = true).assertCountEquals(0)
         compose.runOnIdle {
             assertEquals(0, requests.get())
-            val profile = ProfileStore.getInstance().getOrCreateProfile("topic-" + java.util.UUID.randomUUID())
-            profile.cookieManager.setCookie("https://forum.mobilism.org/", "fixture=active; Secure")
-            session.connect(profile)
+            connected.value = true
         }
         fun expect(total: Int) {
             val label = compose.activity.getString(R.string.thanks_total, total)
@@ -66,7 +47,8 @@ class TopicAccessTest {
         expect(37)
         compose.runOnIdle { liked.value = false }
         expect(36)
-        compose.runOnIdle { assertEquals(1, requests.get()); session.clear() }
+        compose.runOnIdle { assertEquals(1, requests.get()); connected.value = false }
+        compose.onAllNodesWithText("thanks", substring = true).assertCountEquals(0)
     }
 
     @Test fun loginStaysPrivateAndTheTopicClosesTheDialog() {

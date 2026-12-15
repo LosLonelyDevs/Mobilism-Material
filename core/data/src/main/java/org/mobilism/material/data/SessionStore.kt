@@ -28,7 +28,10 @@ internal class SessionStore(context: Context) {
             val token = json.getString("accessToken")
             require(token.isNotBlank())
             Session(json.getString("username"), token, json.optString("refreshToken").ifBlank { null },
-                json.optLong("userId").takeIf { it > 0 })
+                json.optLong("userId").takeIf { it > 0 }).also {
+                it.forum.restore(json.optJSONArray("forum"))
+                bind(it, stored)
+            }
         } catch (_: java.security.GeneralSecurityException) {
             preferences.edit().remove("encrypted-session").commit()
             null
@@ -41,23 +44,45 @@ internal class SessionStore(context: Context) {
         }
     }
 
-    suspend fun write(session: Session) = withContext(Dispatchers.IO) {
+    private fun encrypt(session: Session, cookies: org.json.JSONArray): String {
         val json = JSONObject().put("username", session.username).put("accessToken", session.accessToken)
+        if (cookies.length() > 0) json.put("forum", cookies)
         session.refreshToken?.let { json.put("refreshToken", it) }
         session.userId?.let { json.put("userId", it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val encrypted = encode(cipher.iv) + ":" + encode(cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8)))
-        check(preferences.edit().putString("encrypted-session", encrypted).putBoolean("guest", false).commit()) {
-            "Unable to save the session."
+        return encode(cipher.iv) + ":" + encode(cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8)))
+    }
+
+    private fun bind(session: Session, stored: String) {
+        var expected = stored
+        session.forum.persist = { cookies ->
+            synchronized(LOCK) {
+                // A late response must never restore an account after sign-out or replacement.
+                if (preferences.getString("encrypted-session", null) == expected) {
+                    val next = runCatching { encrypt(session, cookies) }.getOrNull()
+                    if (next != null) {
+                        preferences.edit().putString("encrypted-session", next).apply()
+                        expected = next
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun write(session: Session) = withContext(Dispatchers.IO) {
+        val encrypted = encrypt(session, session.forum.snapshot())
+        synchronized(LOCK) {
+            check(preferences.edit().putString("encrypted-session", encrypted).putBoolean("guest", false).commit())
+            bind(session, encrypted)
         }
     }
 
     suspend fun isGuest(): Boolean = withContext(Dispatchers.IO) { preferences.getBoolean("guest", false) }
 
     suspend fun clear(guest: Boolean = false) = withContext(Dispatchers.IO) {
-        check(preferences.edit().remove("encrypted-session").putBoolean("guest", guest).commit()) {
-            "Unable to clear the session."
+        synchronized(LOCK) {
+            check(preferences.edit().remove("encrypted-session").putBoolean("guest", guest).commit())
         }
     }
 
@@ -75,5 +100,8 @@ internal class SessionStore(context: Context) {
     private fun encode(value: ByteArray): String = Base64.encodeToString(value, Base64.NO_WRAP)
     private fun decode(value: String): ByteArray = Base64.decode(value, Base64.NO_WRAP)
 
-    private companion object { const val ALIAS = "mobilism-material-session-v1" }
+    private companion object {
+        const val ALIAS = "mobilism-material-session-v1"
+        val LOCK = Any()
+    }
 }

@@ -33,14 +33,14 @@ internal class TopicAccess : ViewModel() {
     }
 
     @Composable
-    fun Prompt() {
+    fun Prompt(keepSession: (String) -> Unit) {
         val request = pending ?: return
         val url = request.login.url
         val cancel = { request.answer.complete(null); Unit }
         if (remember { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }) {
             ForumAccessVerification(url, onRead = { html ->
                 request.login.read(html)?.let { request.answer.complete(it) } ?: false
-            }, onDismiss = cancel, topicLogin = true, keepSession = LocalThanksSession.current?.let { it::connect })
+            }, onDismiss = cancel, topicLogin = true, keepSession = keepSession)
         } else {
             val context = LocalContext.current
             AlertDialog(onDismissRequest = cancel, text = { Text(stringResource(R.string.topic_forum_login)) },

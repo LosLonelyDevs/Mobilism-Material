@@ -5,8 +5,6 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
-import okhttp3.Cookie
-import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -28,7 +26,7 @@ class CommentForm internal constructor(
     internal val fields: List<Pair<String, String>>, val source: String?, val needsLogin: Boolean,
 )
 
-class UnconfirmedCommentChange : Exception("The forum did not confirm the change. Check the comment before trying again.")
+class UnconfirmedCommentChange : Exception()
 
 internal class NativeForumComments(private val context: Context, private val client: OkHttpClient,
     private val policy: ReadRequestPolicy, private val account: () -> Session?, private val changed: (Long) -> Unit) : ForumCommentGateway {
@@ -38,10 +36,9 @@ internal class NativeForumComments(private val context: Context, private val cli
 
     @Synchronized private fun transport(username: String): OkHttpClient {
         val active = account()?.takeIf { username.isNotBlank() && username.equals(it.username, true) }
-            ?: throw ApiFailure(FailureKind.Credentials, "Sign in to manage this comment.")
+            ?: throw ApiFailure(FailureKind.Credentials, context.getString(R.string.forum_manage_comment))
         if (active !== forumSession) {
-            forumClient = client.newBuilder().apply { interceptors().removeAll { it is BrowserCookiesInterceptor } }
-                .cookieJar(ForumSessionCookies()).build()
+            forumClient = active.forum.client(client)
             forumSession = active
         }
         return checkNotNull(forumClient)
@@ -84,13 +81,13 @@ internal class NativeForumComments(private val context: Context, private val cli
 
     override suspend fun login(form: CommentForm, password: String): CommentForm {
         require(form.needsLogin && password.isNotEmpty())
-        val fields = form.fields.filterNot { it.first in setOf("username", "password", "redirect") } +
-            listOf("username" to form.username, "password" to password, "redirect" to form.target.url)
+        val fields = form.fields.filterNot { it.first in setOf("username", "password", "redirect", "autologin") } +
+            listOf("username" to form.username, "password" to password, "redirect" to form.target.url, "autologin" to "on")
         val page = request(form.target, form.username, form.url, fields)
         if (page.document.selectFirst("input[type=password]") != null)
-            throw ApiFailure(FailureKind.Credentials, "Forum sign-in failed. Check your password and try again.")
+            throw ApiFailure(FailureKind.Credentials, context.getString(R.string.forum_login_failed))
         return load(form.target, form.username).also {
-            if (it.needsLogin) throw ApiFailure(FailureKind.Credentials, "The forum did not accept this sign-in.")
+            if (it.needsLogin) throw ApiFailure(FailureKind.Credentials, context.getString(R.string.forum_login_rejected))
         }
     }
 
@@ -116,7 +113,7 @@ internal class NativeForumComments(private val context: Context, private val cli
         val rejection = doc.selectFirst(".error, .errorbox, #error, .rules .error")?.text()?.take(240)
         if (!rejection.isNullOrBlank()) throw ApiFailure(FailureKind.Server, rejection)
         if (page.redirect?.encodedPath == "/ucp.php" || doc.selectFirst("input[type=password]") != null)
-            throw ApiFailure(FailureKind.Credentials, "Your forum sign-in expired. Reopen the editor to sign in.")
+            throw ApiFailure(FailureKind.Credentials, context.getString(R.string.forum_login_expired))
         val notice = doc.select("#message, #messagebox, .messagebox, .successbox").eachText()
         val acknowledgements = if (edit) listOf("post has been edited", "message has been edited", "message has been submitted successfully")
             else listOf("post has been deleted", "message has been deleted")
@@ -148,13 +145,13 @@ internal class NativeForumComments(private val context: Context, private val cli
             val failure = NetworkFailures.response(response.code, response.header("cf-mitigated") == "challenge", html, VerificationSite.Forum)
             val challenged = failure?.kind == FailureKind.Challenge
             policy.response(response.code, response.header("Retry-After"), challenged)
-            if (challenged) throw ApiFailure(FailureKind.Challenge, "The forum requires connection verification. Try again after verifying your connection.", response.code)
+            if (challenged) throw ApiFailure(FailureKind.Challenge, context.getString(R.string.forum_check_needed), response.code)
             val location = response.header("Location")
             val next = if (response.code in 300..399) location?.let(url::resolve)?.takeIf { target.accepts(it.toString()) }
                 ?: unavailable() else null
             if (next == null && !response.isSuccessful) throw if (response.code == 403)
-                ApiFailure(FailureKind.Permission, "The forum denied permission to change this comment.", 403)
-                else failure ?: ApiFailure(FailureKind.Server, "The forum returned HTTP ${response.code}.", response.code)
+                ApiFailure(FailureKind.Permission, context.getString(R.string.forum_change_denied), 403)
+                else failure ?: ApiFailure(FailureKind.Server, context.getString(R.string.forum_http_status, response.code), response.code)
             Page(Jsoup.parse(html, url.toString()), next)
         }
     }
@@ -173,7 +170,7 @@ internal class NativeForumComments(private val context: Context, private val cli
             url.encodedPath != (if (login != null) "/ucp.php" else "/posting.php")) unavailable()
         val identity = doc.selectFirst("#username_logged_in .username, #username_logged_in .username-coloured")?.text()
         if (login == null && !identity.isNullOrBlank() && !identity.equals(username, true))
-            throw ApiFailure(FailureKind.Credentials, "The forum is signed in as another account.")
+            throw ApiFailure(FailureKind.Credentials, context.getString(R.string.forum_other_account))
         val button = form.selectFirst("input[type=submit][name=$control], button[name=$control]") ?: unavailable()
         // Keep hidden tokens, subject, formatting options and attachment metadata from this exact form.
         val submitNames = form.select("button, input[type=submit], input[type=image], input[type=file], [disabled]")
@@ -186,30 +183,5 @@ internal class NativeForumComments(private val context: Context, private val cli
     }
 
     private fun unavailable(): Nothing = throw ApiFailure(FailureKind.InvalidResponse,
-        "The forum did not return the requested comment form. The comment may no longer be editable.")
-}
-
-// Forum login cookies belong to this app sign-in. Only connection clearance is shared with the browser.
-private class ForumSessionCookies : CookieJar {
-    private val cookies = mutableListOf<Cookie>()
-
-    @Synchronized override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (url.host != "forum.mobilism.org") return
-        for (cookie in cookies) {
-            this.cookies.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
-            if (cookie.expiresAt > System.currentTimeMillis()) this.cookies += cookie
-        }
-    }
-
-    @Synchronized override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        if (!url.isHttps || url.host != "forum.mobilism.org") return emptyList()
-        cookies.removeAll { it.expiresAt <= System.currentTimeMillis() }
-        val current = cookies.filter { it.matches(url) }.sortedByDescending { it.path.length }
-        if (current.any { it.name == "cf_clearance" }) return current
-        val sharedCookies = runCatching { android.webkit.CookieManager.getInstance().getCookie(url.toString()) }.getOrNull()
-        val clearance = sharedCookies.orEmpty()
-            .split(';').map(String::trim).firstOrNull { it.startsWith("cf_clearance=") }
-            ?.let { Cookie.parse(url, "$it; Secure; Path=/") }
-        return if (clearance == null) current else current + clearance
-    }
+        context.getString(R.string.forum_missing_form))
 }

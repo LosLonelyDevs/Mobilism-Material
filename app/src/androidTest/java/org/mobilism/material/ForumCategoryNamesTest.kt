@@ -2,6 +2,12 @@ package org.mobilism.material
 
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +23,58 @@ import org.mobilism.material.ui.*
 
 class ForumCategoryNamesTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun posterGroupsOpenOneLevelAndBackRestoresTheParentSearch() {
+        val prefs = compose.activity.getSharedPreferences("category-browser", android.content.Context.MODE_PRIVATE)
+        val original = prefs.getBoolean("posters", false)
+        prefs.edit().putBoolean("posters", false).apply()
+        val state = CategoryState(ContentSection.Books, listOf(
+            ReleaseCategory(90001, "History", "Non-Fiction"),
+            ReleaseCategory(90002, "Romance", "Fiction"),
+            ReleaseCategory(90003, "Mystery", "Fiction"),
+            ReleaseCategory(90004, "Comics"),
+        ))
+        var selection = emptySet<Long>()
+        try {
+            compose.setContent { MobilismTheme { CategoryBrowser(state, null, {}) { selection = it.categoryIds } } }
+            compose.onNodeWithContentDescription("Show category posters").performClick()
+            assertTrue(prefs.getBoolean("posters", false))
+            val fiction = compose.onNodeWithText("Fiction")
+            val bounds = fiction.fetchSemanticsNode().boundsInRoot
+            val comics = compose.onNodeWithText("Comics").fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.height > bounds.width && comics.right < bounds.left)
+            val search = compose.onNode(hasSetTextAction())
+            search.performTextReplacement("Fict")
+            fiction.performClick()
+            compose.onNodeWithText("Romance").assertIsDisplayed()
+            compose.onNodeWithText("History").assertDoesNotExist()
+            search.performTextReplacement("myst")
+            compose.onNodeWithText("Romance").assertDoesNotExist()
+            compose.onNodeWithText("Mystery").performClick()
+            compose.runOnIdle { assertEquals(setOf(90003L), selection) }
+            compose.onNodeWithContentDescription("Back").performClick()
+            search.assertTextContains("Fict")
+            compose.onNodeWithText("Non-Fiction").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Show category list").performClick()
+            compose.onNodeWithText("Romance").assertIsDisplayed()
+        } finally { prefs.edit().putBoolean("posters", original).apply() }
+    }
+
+    @Test fun scrollingClipsBothTopCornersOfTheList() {
+        val state = CategoryState(ContentSection.Apps, List(60) { ReleaseCategory(90000L + it, "Item $it") })
+        compose.setContent {
+            MobilismTheme {
+                Box(Modifier.fillMaxSize().background(Color.Magenta)) { CategoryBrowser(state, null, {}) {} }
+            }
+        }
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val pixels = list.captureToImage().toPixelMap()
+        assertEquals(Color.Magenta, pixels[1, 1])
+        assertEquals(Color.Magenta, pixels[pixels.width - 2, 1])
+        assertNotEquals(Color.Magenta, pixels[pixels.width / 2, 1])
+    }
 
     private fun localized(tag: String) = compose.activity.createConfigurationContext(
         Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }

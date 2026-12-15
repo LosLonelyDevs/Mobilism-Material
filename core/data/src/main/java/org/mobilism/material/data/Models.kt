@@ -90,6 +90,7 @@ sealed interface AuthState {
 }
 
 internal data class Session(val username: String, val accessToken: String, val refreshToken: String?, val userId: Long? = null) {
+    val forum = ForumSession(userId)
     override fun toString(): String = "Session([redacted])"
 }
 

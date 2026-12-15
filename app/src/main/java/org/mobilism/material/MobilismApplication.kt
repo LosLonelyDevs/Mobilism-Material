@@ -86,6 +86,7 @@ class MobilismApplication : Application(), org.mobilism.material.data.UserAgentP
     private val latestPages = kotlinx.coroutines.channels.Channel<org.mobilism.material.data.LatestAppsPage>(
         capacity = 4, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     val repository by lazy { DefaultMobilismRepository(this, contentPreferences, appLogger,
+        connectForumOnSignIn = true,
         customCategories = customCategories,
         challengeRecovery = connectionRecovery, requestLimits = { remoteControl.limits }, requestTraffic = requestTraffic,
         onLatestApps = { page ->

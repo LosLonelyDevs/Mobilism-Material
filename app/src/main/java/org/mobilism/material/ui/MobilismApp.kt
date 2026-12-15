@@ -567,7 +567,8 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                     access.open(app) { app.repository.openTopic(topicId, forum) }
                 } }
             })
-            access.Prompt()
+            val loginScope = rememberCoroutineScope()
+            access.Prompt { cookies -> loginScope.launch { app.repository.connectBrowser(auth, cookies) } }
             val loaded by detail.state.collectAsStateWithLifecycle()
             val state = remember(loaded, catalog, feed.items) {
                 val release = loaded.release

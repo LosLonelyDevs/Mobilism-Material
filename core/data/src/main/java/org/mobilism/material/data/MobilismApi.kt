@@ -61,15 +61,23 @@ internal class MobilismApi(private val context: Context, private val diagnostics
     private val reads = ReadRequestPolicy(limits = requestLimits, diagnostics = diagnostics,
         busyMessage = { context.getString(R.string.read_paused) })
     private val forumReads = ReadRequestPolicy(limits = requestLimits, busyMessage = { context.getString(R.string.read_paused) })
-    suspend fun thanks(id: Long, cookies: android.webkit.CookieManager): Long? {
+    @Volatile var forum: ForumSession? = null
+    private fun forumKey(url: okhttp3.HttpUrl) = (forum?.requestScope ?: "guest") + ":" + url
+
+    suspend fun connectForum(account: Session, password: String) {
+        val url = "https://forum.mobilism.org/ucp.php?mode=login".toHttpUrl()
+        val transport = account.forum.client(client)
+        val page = forumReads.pacedRead { readForumPage(url, transport, scoped = false) }
+        val body = ForumSignIn.body(page, account.username, password) ?: return
+        forumReads.pacedRead { readForumPage(url, transport, scoped = false, login = body) }
+    }
+
+    suspend fun thanks(id: Long): Long? {
         require(id > 0)
+        if (forum?.connected?.value != true) return null
         val url = "https://forum.mobilism.org/viewtopic.php?t=$id".toHttpUrl()
-        val reader = readClient.newBuilder().apply {
-            val index = interceptors().indexOfFirst { it is BrowserCookiesInterceptor }
-            interceptors()[index] = BrowserCookiesInterceptor(cookies)
-        }.build()
         return forumReads.pacedRead {
-            val html = readForumPage(url, reader)
+            val html = readForumPage(url)
             withContext(Dispatchers.Default) { ReleaseThanks.count(html, id) }
         }
     }
@@ -185,7 +193,7 @@ internal class MobilismApi(private val context: Context, private val diagnostics
         val url = "https://forum.mobilism.org/viewtopic.php".toHttpUrl().newBuilder()
             .apply { topicId?.let { addQueryParameter("t", it.toString()) } }
             .addQueryParameter("p", postId.toString()).build()
-        val html = forumReads.request(url.toString()) { readForumPage(url, client = client) }
+        val html = forumReads.request(forumKey(url)) { readForumPage(url, client = client) }
         return ForumReleaseParser.linkedComment(html, postId, topicId)
     }
 
@@ -335,7 +343,7 @@ internal class MobilismApi(private val context: Context, private val diagnostics
 
     // These screens can display the requested page directly when the forum requires verification.
     private suspend fun directForumPage(url: okhttp3.HttpUrl): String =
-        forumReads.request(url.toString()) { readForumPage(url) }
+        forumReads.request(forumKey(url)) { readForumPage(url) }
 
     private suspend fun forumTopic(id: Long, commentsStart: Int? = null, forumId: Long? = null): String {
         val url = "https://forum.mobilism.org/viewtopic.php".toHttpUrl().newBuilder()
@@ -349,7 +357,7 @@ internal class MobilismApi(private val context: Context, private val diagnostics
         return forumPage(url)
     }
 
-    private suspend fun forumPage(url: okhttp3.HttpUrl): String = forumReads.request(url.toString()) {
+    private suspend fun forumPage(url: okhttp3.HttpUrl): String = forumReads.request(forumKey(url)) {
         readForumPage(url) { challenge ->
             if (!challengeRecovery.recover(VerificationSite.Forum)) throw challenge
             forumReads.checkAllowed()
@@ -358,12 +366,18 @@ internal class MobilismApi(private val context: Context, private val diagnostics
     }
 
     private suspend fun readForumPage(url: okhttp3.HttpUrl, client: OkHttpClient = readClient,
+        scoped: Boolean = true, login: RequestBody? = null,
         onChallenge: suspend (ApiFailure) -> String = { throw it }): String = withContext(Dispatchers.IO) {
         var userAgentChanged = false
         try {
             // Forum reads never receive the API session token.
             val request = Request.Builder().url(url)
-            client.newCall(request.build()).await().use { response ->
+            if (login != null) request.post(login).header("Origin", "https://forum.mobilism.org")
+                .header("Referer", url.toString()).header("Cache-Control", "no-store")
+            val owner = if (scoped) forum else null
+            val transport = owner?.client(client) ?: client
+            transport.newCall(request.build()).await().use { response ->
+                if (scoped && forum !== owner) throw CancellationException()
                 userAgentChanged = AppUserAgent.response(context, response.code)
                 val source = response.body?.source() ?: throw ApiFailure(FailureKind.InvalidResponse, context.getString(R.string.forum_empty))
                 source.request(MAX_RESPONSE_BYTES + 1)
@@ -372,6 +386,7 @@ internal class MobilismApi(private val context: Context, private val diagnostics
                 val challenged = NetworkFailures.response(response.code, response.header("cf-mitigated") == "challenge", html,
                     VerificationSite.Forum)?.kind == FailureKind.Challenge
                 forumReads.response(response.code, response.header("Retry-After"), challenged)
+                if (login != null && response.code in 300..399 && !challenged) return@withContext ""
                 if (!response.isSuccessful || challenged) {
                     NetworkFailures.response(response.code, response.header("cf-mitigated") == "challenge", html,
                         VerificationSite.Forum)?.let { throw it }
