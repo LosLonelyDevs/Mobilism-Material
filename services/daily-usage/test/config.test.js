@@ -84,9 +84,9 @@ test('cache resets are admin-only, targeted and preserved by an older editor', a
   assert.equal((await publish(true, { cacheResets: { Unknown: 1 } })).statusCode, 400);
   assert.equal((await publish(true, { cacheResets: { Top: 2 } })).statusCode, 400);
   assert.equal((await publish(true, { cacheResets: { Top: 1 } })).statusCode, 200);
-  assert.equal((await publish(true, { revision: 1, cacheResets: { MegaDebrid: 2 } })).statusCode, 200);
+  assert.equal((await publish(true, { revision: 1, cacheResets: { MegaDebrid: 2, DebridLink: 2 } })).statusCode, 200);
   assert.equal((await publish(false, { revision: 2 })).statusCode, 200);
-  assert.deepEqual((await call(publicHandler(query))).body.cacheResets, { Top: 1, MegaDebrid: 2 });
+  assert.deepEqual((await call(publicHandler(query))).body.cacheResets, { Top: 1, MegaDebrid: 2, DebridLink: 2 });
 });
 
 test('User-Agent rules round-trip publicly without changing notices or limits', async () => {

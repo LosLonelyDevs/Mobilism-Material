@@ -78,4 +78,11 @@
     <string name="torbox_host_unavailable">Ez a TorBox fájlmegosztó átmenetileg nem érhető el.</string>
     <string name="torbox_failed">A TorBox átvitel sikertelen volt vagy lejárt. Próbálja újra, vagy nyissa meg az eredeti fájlmegosztót.</string>
     <string name="torbox_pending">A TorBox még készíti elő ezt a letöltést. Próbálja újra ugyanannak az átvitelnek a folytatásához.</string>
+    <string name="debrid_link_subscription_required">Aktív Debrid-Link Prémium előfizetés szükséges.</string>
+    <string name="debrid_link_unsupported_host">A Debrid-Link nem támogatja ezt a fájlmegosztót.</string>
+    <string name="debrid_link_host_unavailable">Ez a fájlmegosztó átmenetileg nem érhető el a Debrid-Linken.</string>
+    <string name="debrid_link_file_unavailable">Ez a fájl nem érhető el. Próbáljon meg egy másik tükrözést.</string>
+    <string name="debrid_link_unresolved">A Debrid-Link nem tudta feloldani ezt a hivatkozást. Próbáljon meg egy másik fájlmegosztót, vagy nyissa meg az eredeti hivatkozást.</string>
+    <string name="debrid_link_multiple_files">Ez a hivatkozás több fájlt tartalmaz. Nyissa meg a böngészőben.</string>
+    <string name="debrid_link_processing">A Debrid-Link még készíti elő ezt a fájlt. Próbálja újra később.</string>
 </resources>

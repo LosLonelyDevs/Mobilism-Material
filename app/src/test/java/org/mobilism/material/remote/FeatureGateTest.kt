@@ -22,6 +22,15 @@ class FeatureGateTest {
         assertFalse(read("false") == true)
         assertFalse(read("1") == true)
     }
+
+    @Test fun debridLinkPremiumRequiresExplicitPass() {
+        val gate = FeatureGate.DebridLinkPremiumEnabled
+        assertEquals("debrid_link_premium_enabled", gate.wireKey)
+        assertFalse(org.mobilism.material.data.FeatureGateValues.Defaults[gate])
+        val enabled = RemoteAppConfig.parse(
+            """{"schema":2,"gateValues":{"debrid_link_premium_enabled":true}}""", true).gateValues
+        assertTrue(enabled?.get(gate) == true)
+    }
     private val day = 86_400_000L
 
     @Test fun cachedSamplingCountsEachReadAtFullRateAndDefaultsToOff() {

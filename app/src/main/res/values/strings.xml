@@ -148,6 +148,7 @@
     <string name="browse_tab_latest">Latest</string>
     <string name="browse_tab_top">Top</string>
     <string name="download_copy_host_link">Copy %1$s link</string>
+    <string name="download_host_fallback">Download</string>
     <string name="download_resolving_host">Resolving %1$s</string>
     <string name="download_through_providers">Download through %1$s</string>
     <string name="download_cancel_action">Cancel</string>
@@ -464,6 +465,7 @@
     <string name="download_http_retry">File host returned HTTP %1$d. Try again later.</string>
     <string name="download_file_unavailable">File unavailable. Try another download link.</string>
     <string name="download_premium_fallback">Premium download unavailable. Opening original host.</string>
+    <string name="download_premium_failed">Premium download failed. Try again or open the original link.</string>
     <string name="download_close_sheet">Close downloads</string>
     <string name="download_empty_links">No download links available.</string>
     <string name="download_direct_unavailable">This download link expired or was removed. Reopen the release to choose another link.</string>
@@ -496,6 +498,7 @@
     <string name="premium_megadebrid_description">Unlocks file hosts with your MegaDebrid login.</string>
     <string name="premium_realdebrid_description">Turns supported links into direct downloads.</string>
     <string name="premium_torbox_description">Prepares cloud downloads you can resume later.</string>
+    <string name="premium_debrid_link_description">Resolves supported file hosts with Debrid-Link.</string>
     <string name="premium_add_key">Add API key</string>
     <string name="premium_get">Get Premium</string>
     <string name="premium_provider_action">%1$s (%2$s)</string>

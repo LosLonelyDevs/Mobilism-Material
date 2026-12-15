@@ -1,4 +1,5 @@
 {
   "f1": { "name": "SnowBackground", "fallback": false },
-  "infinite_scroll": { "name": "InfiniteScroll", "fallback": false }
+  "infinite_scroll": { "name": "InfiniteScroll", "fallback": false },
+  "debrid_link_premium_enabled": { "name": "DebridLinkPremiumEnabled", "fallback": false }
 }

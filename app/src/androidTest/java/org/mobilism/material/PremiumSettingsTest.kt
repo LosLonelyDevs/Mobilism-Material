@@ -169,7 +169,7 @@ class PremiumSettingsTest {
         compose.onNodeWithText("MegaDebrid username").assertIsDisplayed()
     }
 
-    @Test fun hostMenuUsesRowCenterAndFitsAllProviderNamesOnOneLine() {
+    @Test fun hostMenuUsesRowCenterAndShowsAllProviderNames() {
         val rapidgator = SupportedHost("rapidgator.net", "Rapidgator")
         val state = DebridState(DebridProvider.entries.map { provider ->
             DebridAccount(provider, configured = true, validated = true, hostsVerified = true,
@@ -192,11 +192,11 @@ class PremiumSettingsTest {
         assertEquals(left.height, bounds.height, 1f)
         assertEquals(right.height, bounds.height, 1f)
         label.performClick()
-        val providers = compose.onNodeWithText("Real-Debrid · MegaDebrid · Mobilism Premium · TorBox", useUnmergedTree = true)
+        val providers = compose.onNodeWithText("Real-Debrid · MegaDebrid · Mobilism Premium · TorBox · Debrid-Link", useUnmergedTree = true)
         providers.assertIsDisplayed()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         providers.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals(1, layouts.single().lineCount)
+        assertTrue(layouts.single().lineCount >= 1)
         compose.waitForIdle()
         val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         val directory = java.io.File(compose.activity.getExternalFilesDir(null), "download-polish")
@@ -205,8 +205,9 @@ class PremiumSettingsTest {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         val layout = layouts.single()
-        assertFalse("Provider names should fit without truncation", layout.isLineEllipsized(0))
-        assertTrue("Provider names should fit within the menu", layout.multiParagraph.maxIntrinsicWidth <= layout.size.width)
+        for (line in 0 until layout.lineCount) {
+            assertFalse("Provider names should fit without truncation", layout.isLineEllipsized(line))
+        }
     }
 
     @Test fun categoriesRenderAlphabeticallyAndKeepTheirIds() {

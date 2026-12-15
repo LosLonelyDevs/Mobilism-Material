@@ -134,12 +134,29 @@ class DebridDownloadsTest {
         compose.runOnIdle { assertEquals(listOf(original), opened) }
     }
 
-    @Test fun failedResolutionOpensOriginalHostOnce() {
+    @Test fun providerFailureShowsReasonAndOpensOriginalOnlyByChoice() {
         val opened = mutableListOf<String>()
         var downloads = 0
         compose.setContent { MobilismTheme(reduceMotion = true) {
-            DownloadLinkRow(DownloadLink(original), verified, onOpened = { downloads++ },
-                resolveLink = { throw DebridException("The host is temporarily unavailable.") },
+            Column {
+                DownloadLinkRow(DownloadLink(original), verified, onOpened = { downloads++ },
+                    resolveLink = { throw DebridException("The host is temporarily unavailable.") },
+                    openLink = { opened += it; true }, snackbar = snackbar)
+                SnackbarHost(snackbar)
+            }
+        } }
+        compose.onNodeWithText("Example host").performClick()
+        compose.onNodeWithText("The host is temporarily unavailable.").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(opened.isEmpty()); assertEquals(0, downloads) }
+        compose.onNodeWithText(compose.activity.getString(R.string.download_open_original)).performClick()
+        compose.runOnIdle { assertEquals(listOf(original), opened); assertEquals(1, downloads) }
+    }
+
+    @Test fun unexpectedFailureStillOpensOriginalHostOnce() {
+        val opened = mutableListOf<String>()
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            DownloadLinkRow(DownloadLink(original), verified, onOpened = {},
+                resolveLink = { throw IllegalStateException("Unexpected") },
                 openLink = { opened += it; true }, snackbar = snackbar)
         } }
         val message = compose.activity.getString(R.string.download_premium_fallback)
@@ -148,7 +165,7 @@ class DebridDownloadsTest {
             { event -> event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && event.text.any { it.toString() == message } },
             5_000,
         )
-        compose.runOnIdle { assertEquals(listOf(original), opened); assertEquals(1, downloads) }
+        compose.runOnIdle { assertEquals(listOf(original), opened) }
     }
 
     @Test fun unsupportedApkOpensOriginalEvenWithDownloaderEnabled() {

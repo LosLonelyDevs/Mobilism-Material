@@ -275,6 +275,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
                     DebridProvider.MegaDebrid -> R.string.premium_megadebrid_description
                     DebridProvider.RealDebrid -> R.string.premium_realdebrid_description
                     DebridProvider.TorBox -> R.string.premium_torbox_description
+                    DebridProvider.DebridLink -> R.string.premium_debrid_link_description
                 }))
                 val connect = stringResource(if (account.provider.usesApiKey) R.string.premium_add_key else R.string.premium_login)
                 val purchase = stringResource(R.string.premium_get)
@@ -296,6 +297,7 @@ private fun DebridAccountCard(account: DebridAccount, repository: DebridReposito
                             DebridProvider.MegaDebrid -> "https://www.mega-debrid.eu/"
                             DebridProvider.RealDebrid -> BuildConfig.REAL_DEBRID_REFERRAL_LINK
                             DebridProvider.TorBox -> BuildConfig.TORBOX_REFERRAL_LINK
+                            DebridProvider.DebridLink -> "https://debrid-link.com/premium/start"
                         }
                         if (!openForumBrowser(context, url)) error = ScreenError(resources.getString(R.string.updates_no_browser))
                     }, actionModifier.semantics { contentDescription = purchaseLabel }, compact = true,
@@ -474,7 +476,7 @@ private fun HostCatalogDialog(account: DebridAccount, debrid: DebridState, prefe
                     items(matches, key = { it.first().domain }) { aliases ->
                         val providers = providerHosts.filterValues { aliases.first().name in it }.keys
                         RoundedMenuItem(label = aliases.first().name, onClick = onDismiss, accent = MaterialTheme.colorScheme.primary,
-                            supportLabel = providers.takeIf { it.isNotEmpty() }?.joinToString(" · "), singleLine = true)
+                            supportLabel = providers.takeIf { it.isNotEmpty() }?.joinToString(" · "))
                     }
                 }
             }

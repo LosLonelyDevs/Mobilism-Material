@@ -8,6 +8,7 @@
     <string name="debrid_hosts_unavailable">Host support could not be loaded. Try again.</string>
     <string name="debrid_connect_account">Sign in to %1$s to connect your Premium account.</string>
     <string name="debrid_disabled">Experimental premium services are disabled.</string>
+    <string name="debrid_provider_disabled">%1$s is currently unavailable.</string>
     <string name="debrid_saved_key_unreadable">The saved key could not be read. Enter it again.</string>
     <string name="premium_matching_forum_login">Sign in to the forum to use your connected Premium services.</string>
     <string name="login_response_missing">The server did not return a login session. Please try again.</string>
@@ -78,4 +79,11 @@
     <string name="torbox_host_unavailable">This TorBox host is temporarily unavailable.</string>
     <string name="torbox_failed">The TorBox transfer failed or expired. Retry or open the original host.</string>
     <string name="torbox_pending">TorBox is still preparing this download. Try again to resume the same transfer.</string>
+    <string name="debrid_link_subscription_required">An active Debrid-Link Premium subscription is required.</string>
+    <string name="debrid_link_unsupported_host">Debrid-Link does not support this file host.</string>
+    <string name="debrid_link_host_unavailable">This file host is temporarily unavailable on Debrid-Link.</string>
+    <string name="debrid_link_file_unavailable">This file is unavailable. Try another mirror.</string>
+    <string name="debrid_link_unresolved">Debrid-Link could not resolve this link. Try another host or open the original link.</string>
+    <string name="debrid_link_multiple_files">This link contains multiple files. Open it in your browser.</string>
+    <string name="debrid_link_processing">Debrid-Link is still preparing this file. Try again later.</string>
 </resources>

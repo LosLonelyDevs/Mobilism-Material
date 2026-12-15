@@ -49,8 +49,9 @@ class LandingPageSettingsTest {
         assertEquals(LandingPage(), store.state.value)
         compose.setContent {
             val page by store.state.collectAsState()
+            val appearanceState by appearance.state.collectAsState()
             MobilismTheme(reduceMotion = true) {
-                TabsScreen(appearance.state.value, appearance, false, page, store::select) {}
+                TabsScreen(appearanceState, appearance, false, page, store::select) {}
             }
         }
         compose.onNodeWithText("Apps · Home").assertIsDisplayed()
@@ -76,8 +77,9 @@ class LandingPageSettingsTest {
         val appearance = AppearanceStore(context)
         val categories = androidx.compose.runtime.mutableStateOf(false)
         compose.setContent {
+            val appearanceState by appearance.state.collectAsState()
             MobilismTheme(reduceMotion = true) {
-                TabsScreen(appearance.state.value, appearance, categories.value, LandingPage(), {}) {}
+                TabsScreen(appearanceState, appearance, categories.value, LandingPage(), {}) {}
             }
         }
         compose.onNodeWithText("Default Tab").performClick()

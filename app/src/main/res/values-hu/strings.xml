@@ -148,6 +148,7 @@
     <string name="browse_tab_latest">Legújabb</string>
     <string name="browse_tab_top">Népszerű</string>
     <string name="download_copy_host_link">%1$s hivatkozás másolása</string>
+    <string name="download_host_fallback">Letöltés</string>
     <string name="download_resolving_host">%1$s feloldása</string>
     <string name="download_through_providers">Letöltés ezen keresztül: %1$s</string>
     <string name="download_cancel_action">Mégse</string>
@@ -464,6 +465,7 @@
     <string name="download_http_retry">A fájltárhely HTTP %1$d hibát adott vissza. Próbálja újra később.</string>
     <string name="download_file_unavailable">A fájl nem érhető el. Próbáljon meg egy másik letöltési hivatkozást.</string>
     <string name="download_premium_fallback">A prémium letöltés nem érhető el. Eredeti hoszt megnyitása.</string>
+    <string name="download_premium_failed">A prémium letöltés sikertelen. Próbálja újra, vagy nyissa meg az eredeti hivatkozást.</string>
     <string name="download_close_sheet">Letöltések bezárása</string>
     <string name="download_empty_links">Nincsenek elérhető letöltési hivatkozások.</string>
     <string name="download_direct_unavailable">Ez a letöltési hivatkozás lejárt vagy eltávolították. Nyissa meg újra a kiadást egy másik hivatkozás kiválasztásához.</string>
@@ -496,6 +498,7 @@
     <string name="premium_megadebrid_description">Feloldja a fájlmegosztókat a MegaDebrid bejelentkezésével.</string>
     <string name="premium_realdebrid_description">A támogatott hivatkozásokat közvetlen letöltésekké alakítja.</string>
     <string name="premium_torbox_description">Felhőalapú letöltéseket készít elő, amelyeket később folytathat.</string>
+    <string name="premium_debrid_link_description">Feloldja a támogatott fájlmegosztók hivatkozásait.</string>
     <string name="premium_add_key">API-kulcs hozzáadása</string>
     <string name="premium_get">Prémium beszerzése</string>
     <string name="premium_provider_action">%1$s (%2$s)</string>
