@@ -18,8 +18,9 @@ When another contributor's PR merges, credit them in Unreleased unless the owner
 asks otherwise. Include their GitHub handle and link the PR next to the change.
 Example: Added Debrid-Link Premium downloads by @djdigy in [#19](https://github.com/LosLonelyDevs/Mobilism-Material/pull/19#top).
 Keep sensitive details out of release notes.
-Keep new changelog entries within 40 words, including Unreleased. Version headings
-and bullet markers do not count. `:app:testDebugUnitTest` enforces the limit.
+Keep new changelog entries within 40 words, including Unreleased. Exclude version
+headings, bullet markers and linked contributor credits from the count.
+`:app:testDebugUnitTest` enforces the limit.
 Published entries through 0.1.16 keep their existing text.
 Omit settings descriptions when the label is clear. This applies to settings
 controls anywhere in the app, including Following. Never write a paragraph or

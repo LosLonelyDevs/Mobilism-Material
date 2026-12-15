@@ -36,10 +36,10 @@ import org.mobilism.material.settings.LandingPage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TabsScreen(state: AppearanceState, store: AppearanceStore, categoryPage: Boolean,
+internal fun TabsScreen(state: AppearanceState, store: AppearanceStore,
     page: LandingPage, onSelect: (LandingPage) -> Unit, onBack: () -> Unit) {
-    val tabs = state.tabOrder.filter { categoryPage || it != BrowseTab.Categories }
-    val visible = state.visibleBrowseTabs(categoryPage)
+    val tabs = state.tabOrder
+    val visible = state.visibleBrowseTabs()
     val current = if (page.tab in visible) page else page.copy(tab = visible.first())
     var choosing by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = {
@@ -55,9 +55,9 @@ internal fun TabsScreen(state: AppearanceState, store: AppearanceStore, category
             item { SettingsSectionLabel(stringResource(R.string.appearance_browse_tabs)) }
             item {
                 TabOrder(tabs, visible, store::reorderTabs) { tab, checked ->
-                    store.browseTab(tab, checked, categoryPage)
+                    store.browseTab(tab, checked)
                     if (!checked && current.tab == tab) {
-                        onSelect(current.copy(tab = store.state.value.visibleBrowseTabs(categoryPage).first()))
+                        onSelect(current.copy(tab = store.state.value.visibleBrowseTabs().first()))
                     }
                 }
             }

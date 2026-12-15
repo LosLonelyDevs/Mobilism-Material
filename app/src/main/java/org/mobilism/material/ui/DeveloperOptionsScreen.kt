@@ -27,7 +27,7 @@ fun DeveloperOptionsScreen(state: DeveloperPreferences, onVerboseLogging: (Boole
     onDisable: () -> Unit, onBack: () -> Unit,
     onMarkdownSyntax: (Boolean) -> Unit = {}, onManualNoticeChecks: (Boolean) -> Unit = {},
     onCheckNotices: suspend () -> Int? = { null }, onBatchDownloads: (Boolean) -> Unit = {},
-    onReleaseOverview: (Boolean) -> Unit = {}, onCategoryPage: (Boolean) -> Unit = {}) {
+    onReleaseOverview: (Boolean) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var noticeStatus by remember(state.manualNoticeChecks) { mutableStateOf<Int?>(null) }
     Scaffold(topBar = {
@@ -58,10 +58,6 @@ fun DeveloperOptionsScreen(state: DeveloperPreferences, onVerboseLogging: (Boole
                     })
             }
             item { SettingsSectionLabel(stringResource(R.string.settings_experiments)) }
-            item {
-                SettingsToggleRow(stringResource(R.string.dev_category_page), null,
-                    null, state.categoryPageActive, onCheckedChange = onCategoryPage)
-            }
             item {
                 SettingsToggleRow(stringResource(R.string.dev_release_overview), null,
                     null, state.releaseOverview, onCheckedChange = onReleaseOverview)

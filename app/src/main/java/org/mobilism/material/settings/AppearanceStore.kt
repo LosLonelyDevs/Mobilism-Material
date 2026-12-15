@@ -44,8 +44,8 @@ data class AppearanceState(
     val tabOrder: List<BrowseTab> = BrowseTab.entries,
 ) {
     val themes: List<ThemeDefinition> get() = ThemeCatalog.builtIn + customThemes
-    fun visibleBrowseTabs(categoryPage: Boolean): List<BrowseTab> =
-        tabOrder.filter { it in browseTabs && (categoryPage || it != BrowseTab.Categories) }
+    fun visibleBrowseTabs(): List<BrowseTab> =
+        tabOrder.filter { it in browseTabs }
             .ifEmpty { listOf(BrowseTab.Home) }
     val theme: ThemeDefinition get() = ThemeCatalog.resolve(themeId, customThemes)
 }
@@ -151,11 +151,10 @@ class AppearanceStore(private val context: Context) {
         mutableState.update { it.copy(tabOrder = updated) }
     }
 
-    fun browseTab(tab: BrowseTab, visible: Boolean, categoryPage: Boolean) {
-        val state = mutableState.value
-        val current = state.browseTabs + state.visibleBrowseTabs(categoryPage)
+    fun browseTab(tab: BrowseTab, visible: Boolean) {
+        val current = mutableState.value.visibleBrowseTabs()
         val tabs = BrowseTab.entries.filter { if (it == tab) visible else it in current }
-        if (tabs.none { categoryPage || it != BrowseTab.Categories }) return
+        if (tabs.isEmpty()) return
         preferences.edit().putStringSet("browse-tabs", tabs.map { it.name }.toSet()).apply()
         mutableState.update { it.copy(browseTabs = tabs) }
     }

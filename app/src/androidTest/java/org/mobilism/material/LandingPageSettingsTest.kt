@@ -51,7 +51,7 @@ class LandingPageSettingsTest {
             val page by store.state.collectAsState()
             val appearanceState by appearance.state.collectAsState()
             MobilismTheme(reduceMotion = true) {
-                TabsScreen(appearanceState, appearance, false, page, store::select) {}
+                TabsScreen(appearanceState, appearance, page, store::select) {}
             }
         }
         compose.onNodeWithText("Apps · Home").assertIsDisplayed()
@@ -75,18 +75,18 @@ class LandingPageSettingsTest {
 
     @Test fun defaultTabDialogKeepsItsSizeWhenCategoriesAreEnabled() {
         val appearance = AppearanceStore(context)
-        val categories = androidx.compose.runtime.mutableStateOf(false)
+        appearance.browseTab(BrowseTab.Categories, false)
         compose.setContent {
             val appearanceState by appearance.state.collectAsState()
             MobilismTheme(reduceMotion = true) {
-                TabsScreen(appearanceState, appearance, categories.value, LandingPage(), {}) {}
+                TabsScreen(appearanceState, appearance, LandingPage(), {}) {}
             }
         }
         compose.onNodeWithText("Default Tab").performClick()
         val dialog = compose.onNodeWithTag("default-tab-dialog")
         val original = dialog.getUnclippedBoundsInRoot()
         compose.onNodeWithText("Books").performClick()
-        categories.value = true
+        compose.runOnIdle { appearance.browseTab(BrowseTab.Categories, true) }
         compose.onNode(hasText("Categories") and hasAnyAncestor(isDialog())).performScrollTo().assertIsDisplayed()
         assertEquals(original, dialog.getUnclippedBoundsInRoot())
         compose.onNodeWithText("Save").assertIsDisplayed()
@@ -99,14 +99,14 @@ class LandingPageSettingsTest {
             val page by store.state.collectAsState()
             val state by appearance.state.collectAsState()
             MobilismTheme(reduceMotion = true) {
-                TabsScreen(state, appearance, true, page, store::select) {}
+                TabsScreen(state, appearance, page, store::select) {}
             }
         }
         compose.onNodeWithTag("drag-Top").performTouchInput {
             swipe(center, center.copy(y = center.y - height * 2.3f))
         }
         val order = listOf(BrowseTab.Top, BrowseTab.Home, BrowseTab.Latest, BrowseTab.Categories)
-        compose.runOnIdle { assertEquals(order, AppearanceStore(context).state.value.visibleBrowseTabs(true)) }
+        compose.runOnIdle { assertEquals(order, AppearanceStore(context).state.value.visibleBrowseTabs()) }
         compose.onNodeWithText("Home").performClick()
         compose.onNodeWithText("Apps · Top").assertIsDisplayed()
         compose.onNodeWithText("Latest").performClick()
@@ -115,7 +115,7 @@ class LandingPageSettingsTest {
         compose.onNodeWithText("Apps · Categories").assertIsDisplayed()
         compose.onNodeWithText("Top").performClick()
         compose.runOnIdle {
-            assertEquals(listOf(BrowseTab.Top, BrowseTab.Categories), AppearanceStore(context).state.value.visibleBrowseTabs(true))
+            assertEquals(listOf(BrowseTab.Top, BrowseTab.Categories), AppearanceStore(context).state.value.visibleBrowseTabs())
             assertEquals(BrowseTab.Categories, LandingPageStore(context).state.value.tab)
         }
     }

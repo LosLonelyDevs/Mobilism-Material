@@ -256,7 +256,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             }
             val gates by app.remoteControl.featureGates.collectAsStateWithLifecycle()
             val infiniteScroll = remember(gates) { gates[org.mobilism.material.data.FeatureGate.InfiniteScroll] }
-            val visibleTabs = appearance.visibleBrowseTabs(developer.categoryPageActive)
+            val visibleTabs = appearance.visibleBrowseTabs()
             var tab by rememberSaveable(feed.section) {
                 mutableStateOf(openingTab?.takeIf { it in visibleTabs } ?: visibleTabs.first())
             }
@@ -506,7 +506,6 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 onManualNoticeChecks = model.developer::setManualNoticeChecks,
                 onBatchDownloads = model.developer::setBatchDownloads,
                 onReleaseOverview = model.developer::setReleaseOverview,
-                onCategoryPage = model.developer::setCategoryPage,
                 onCheckNotices = {
                     app.remoteControl.refresh(force = true)
                     when {
@@ -538,7 +537,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
         }
         composable("appearance/tabs") {
             val page by model.landingPage.state.collectAsStateWithLifecycle()
-            TabsScreen(appearance, model.appearance, developer.categoryPageActive, page, model.landingPage::select) {
+            TabsScreen(appearance, model.appearance, page, model.landingPage::select) {
                 nav.popBackStack()
             }
         }

@@ -14,6 +14,7 @@ class ChangelogTest {
         val budget = 40
         entries.filterNot { it.first in publishedVersions }.forEach { (version, notes) ->
             val words = notes.replace(Regex("(?m)^-\\s+"), "")
+                .replace(contributorCredit, "")
                 .split(Regex("\\s+")).count { it.isNotBlank() }
             assertTrue("Changelog $version: $words words, budget is $budget. Trim.", words <= budget)
         }
@@ -28,6 +29,10 @@ class ChangelogTest {
     }
 
     private companion object {
+        val contributorCredit = Regex(
+            """(?m) by @[\w-]+ in \[#(\d+)]\(https://github\.com/LosLonelyDevs/Mobilism-Material/pull/\1(?:#top)?\)\.?$"""
+        )
+
         // Published notes predate the word budget.
         val publishedVersions = setOf(
             "0.1.16", "0.1.14", "0.1.13", "0.1.12", "0.1.11", "0.1.10", "0.1.9", "0.1.8",

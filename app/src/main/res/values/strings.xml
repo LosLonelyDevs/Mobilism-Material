@@ -116,7 +116,6 @@
         <item quantity="other">%1$dd</item>
     </plurals>
     <string name="dev_release_overview">Show release overview first</string>
-    <string name="dev_category_page">Categories tab</string>
     <string name="hidden_app_message">App hidden</string>
     <string name="hidden_release_message">Release hidden</string>
     <string name="follow_have_version">I have this version</string>

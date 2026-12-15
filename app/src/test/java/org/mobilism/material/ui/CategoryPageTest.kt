@@ -6,7 +6,6 @@ import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.CustomCategory
 import org.mobilism.material.data.ReleaseCategory
 import org.mobilism.material.settings.AppearanceState
-import org.mobilism.material.settings.DeveloperPreferences
 
 class CategoryPageTest {
     @Test fun personalCategoriesSortBetweenBuiltInsAndKeepTheirOwnIds() {
@@ -27,16 +26,14 @@ class CategoryPageTest {
         assertEquals(3L, categoryBrowserRows(choices, "fiction").single().choices.single().forum?.id)
     }
 
-    @Test fun categoryPageRequiresBothSwitches() {
-        assertFalse(DeveloperPreferences().categoryPageActive)
-        assertFalse(DeveloperPreferences(enabled = true).categoryPageActive)
-        assertFalse(DeveloperPreferences(categoryPage = true).categoryPageActive)
-        assertTrue(DeveloperPreferences(enabled = true, categoryPage = true).categoryPageActive)
+    @Test fun categoriesAreVisibleByDefaultAndCanBeHidden() {
+        assertTrue(BrowseTab.Categories in AppearanceState().visibleBrowseTabs())
+        val appearance = AppearanceState(browseTabs = listOf(BrowseTab.Home))
+        assertEquals(listOf(BrowseTab.Home), appearance.visibleBrowseTabs())
     }
 
-    @Test fun disablingTheOnlySelectedTabFallsBackWithoutChangingTheSelection() {
+    @Test fun categoriesCanBeTheOnlyTab() {
         val appearance = AppearanceState(browseTabs = listOf(BrowseTab.Categories))
-        assertEquals(listOf(BrowseTab.Home), appearance.visibleBrowseTabs(false))
-        assertEquals(listOf(BrowseTab.Categories), appearance.visibleBrowseTabs(true))
+        assertEquals(listOf(BrowseTab.Categories), appearance.visibleBrowseTabs())
     }
 }

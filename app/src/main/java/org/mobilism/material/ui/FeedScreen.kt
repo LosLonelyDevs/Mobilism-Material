@@ -126,7 +126,7 @@ fun FeedScreen(
     onReleasesViewed: (ContentSection, List<Release>) -> Unit = { _, _ -> },
     homeRefreshing: Boolean = false,
     homeBusy: Boolean = homeRefreshing,
-    visibleTabs: List<BrowseTab> = listOf(BrowseTab.Home, BrowseTab.Latest, BrowseTab.Top),
+    visibleTabs: List<BrowseTab> = BrowseTab.entries,
     infiniteScroll: Boolean = false,
 ) {
     val theme = LocalAppTheme.current

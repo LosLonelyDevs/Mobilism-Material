@@ -124,7 +124,6 @@
         <item quantity="other">%1$d nap</item>
     </plurals>
     <string name="dev_release_overview">Kiadási áttekintés megjelenítése először</string>
-    <string name="dev_category_page">Kategóriák lap</string>
     <string name="hidden_app_message">Alkalmazás elrejtve</string>
     <string name="hidden_release_message">Kiadás elrejtve</string>
     <string name="follow_have_version">Nekem ez a verzió van</string>
