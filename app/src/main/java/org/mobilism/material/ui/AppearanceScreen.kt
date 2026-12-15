@@ -48,7 +48,8 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () -> Unit, onBack: () -> Unit) {
+fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () -> Unit,
+    overviewAvailable: Boolean = false, onBack: () -> Unit) {
     var showThemes by remember { mutableStateOf(false) }
     val holidaySnowAvailable = LocalHolidaySnowAvailable.current
     if (showThemes) {
@@ -75,6 +76,11 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () 
             item {
                 AppearanceToggle(stringResource(R.string.appearance_format_release_text), stringResource(R.string.appearance_format_release_text_summary),
                     state.releaseTextCleanup, store::setReleaseTextCleanup)
+            }
+            if (overviewAvailable) item {
+                AppearanceToggle(stringResource(R.string.appearance_release_overview),
+                    stringResource(R.string.appearance_release_overview_summary),
+                    state.releaseOverviewFirst, store::setReleaseOverviewFirst, subtitleLines = 1)
             }
             item { SettingsSectionLabel(stringResource(R.string.appearance_font)) }
             item { Box(Modifier.padding(horizontal = 16.dp)) { FontPicker(state, store) } }
@@ -120,8 +126,10 @@ private fun SnowSlider(label: String, value: Int, range: IntProgression, onChang
 }
 
 @Composable
-private fun AppearanceToggle(title: String, description: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    SettingsToggleRow(title, description, null, checked, Modifier.semantics { contentDescription = title }, onCheckedChange)
+private fun AppearanceToggle(title: String, description: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit,
+    subtitleLines: Int = 2) {
+    SettingsToggleRow(title, description, null, checked, Modifier.semantics { contentDescription = title },
+        subtitleLines, onCheckedChange)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

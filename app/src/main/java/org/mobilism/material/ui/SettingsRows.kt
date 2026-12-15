@@ -87,8 +87,9 @@ internal fun SettingsNavigationRow(title: String, description: String?, icon: Im
 
 @Composable
 internal fun SettingsToggleRow(title: String, description: String?, icon: ImageVector?,
-    checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) {
-    SettingsRow(title, description, icon, modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)) {
+    checked: Boolean, modifier: Modifier = Modifier, subtitleLines: Int = 2, onCheckedChange: (Boolean) -> Unit) {
+    SettingsRow(title, description, icon, modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
+        subtitleLines = subtitleLines) {
         Switch(checked, onCheckedChange = null, thumbContent = if (checked) {
             { Icon(Icons.Outlined.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
         } else null)
@@ -100,14 +101,14 @@ internal fun SettingsRow(title: String, description: String?, icon: ImageVector?
     leading: @Composable () -> Unit = {
         if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
     },
-    trailing: @Composable () -> Unit = { Icon(Icons.Outlined.ChevronRight, null) }) {
+    subtitleLines: Int = 2, trailing: @Composable () -> Unit = { Icon(Icons.Outlined.ChevronRight, null) }) {
     Row(Modifier.clip(MaterialTheme.shapes.large).then(modifier).fillMaxWidth().heightIn(min = 72.dp)
         .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         leading()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SettingsTitle(title)
-            description?.let { SettingsSubtitle(it) }
+            description?.let { SettingsSubtitle(it, maxLines = subtitleLines) }
         }
         trailing()
     }

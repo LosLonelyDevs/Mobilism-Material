@@ -4,6 +4,14 @@ App controls manage notices, required updates, and API thresholds through the ex
 
 ## Feature gates
 
+**BatchDownloadsEnabled** (`batch_downloads_enabled`) defaults off. A pass lets signed-in
+Premium users download updates together from Following. Queued updates check the gate again
+before resolving a download.
+
+**ShowReleaseOverviewFirst** (`show_release_overview_first`) defaults off. A pass shows
+**Show release overview first** in Appearance. Users must turn it on to get the new layout.
+Closing the gate hides the switch and restores the standard layout while keeping their choice.
+
 **InfiniteScroll** (`infinite_scroll`) defaults off. Latest and Top show Load more until the gate passes.
 With the gate on, scrolling near the end queues one page. Automatic requests wait at least three seconds
 between page starts and respect the existing read limits, cooldowns and Retry-After. Each additional

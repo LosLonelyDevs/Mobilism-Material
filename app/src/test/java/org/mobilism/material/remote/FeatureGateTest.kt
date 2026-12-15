@@ -13,6 +13,28 @@ import org.mobilism.material.data.RemoteAppConfig
 class FeatureGateTest {
     private val snow = FeatureGate.SnowBackground
 
+    @Test fun batchDownloadsRequireTheirOwnGate() {
+        val gate = FeatureGate.BatchDownloadsEnabled
+        assertEquals("batch_downloads_enabled", gate.wireKey)
+        assertFalse(org.mobilism.material.data.FeatureGateValues.Defaults[gate])
+        fun passes(value: Boolean) = RemoteAppConfig.parse(
+            """{"schema":2,"gateValues":{"batch_downloads_enabled":$value,"show_release_overview_first":${!value}}}""",
+            true).gateValues?.get(gate) == true
+        assertTrue(passes(true))
+        assertFalse(passes(false))
+    }
+
+    @Test fun releaseOverviewRequiresExplicitPass() {
+        val gate = FeatureGate.ShowReleaseOverviewFirst
+        assertEquals("show_release_overview_first", gate.wireKey)
+        assertFalse(org.mobilism.material.data.FeatureGateValues.Defaults[gate])
+        fun passes(value: String) = RemoteAppConfig.parse(
+            """{"schema":2,"gateValues":{"show_release_overview_first":$value}}""", true).gateValues?.get(gate) == true
+        assertTrue(passes("true"))
+        assertFalse(passes("false"))
+        assertFalse(passes("1"))
+    }
+
     @Test fun infiniteScrollRequiresExplicitPass() {
         val gate = FeatureGate.InfiniteScroll
         assertEquals("infinite_scroll", gate.wireKey)

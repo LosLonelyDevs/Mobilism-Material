@@ -115,7 +115,6 @@
         <item quantity="one">%1$dd</item>
         <item quantity="other">%1$dd</item>
     </plurals>
-    <string name="dev_release_overview">Show release overview first</string>
     <string name="hidden_app_message">App hidden</string>
     <string name="hidden_release_message">Release hidden</string>
     <string name="follow_have_version">I have this version</string>
@@ -270,6 +269,8 @@
     <string name="appearance_compact_lists">Compact lists</string>
     <string name="appearance_compact_lists_summary">Show smaller rows in Latest and Top.</string>
     <string name="appearance_format_release_text">Format release text</string>
+    <string name="appearance_release_overview">Show release overview first</string>
+    <string name="appearance_release_overview_summary">Preview text above downloads.</string>
     <string name="appearance_format_release_text_summary">Clean up headings and lists.</string>
     <string name="appearance_reduce_motion">Reduce motion</string>
     <string name="appearance_reduce_motion_summary">Limit animations.</string>
@@ -356,7 +357,6 @@
     <string name="follow_checked_at">Last checked %1$s</string>
     <string name="follow_filter">Filter followed apps</string>
     <string name="follow_filters">Following filters</string>
-    <string name="dev_batch_downloads">Premium batch downloads</string>
     <string name="batch_download_all">Download all</string>
     <string name="batch_choose_folder">Choose an internal download folder in Settings.</string>
     <string name="batch_disabled">Batch downloads are turned off.</string>

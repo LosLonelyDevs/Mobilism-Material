@@ -9,6 +9,7 @@ import org.mobilism.material.MobilismApplication
 import org.mobilism.material.R
 import org.mobilism.material.data.AuthState
 import org.mobilism.material.data.DebridState
+import org.mobilism.material.data.FeatureGate
 import org.mobilism.material.data.Release
 import org.mobilism.material.data.forForumUser
 import org.mobilism.material.data.hasPremiumAccount
@@ -76,9 +77,8 @@ internal object FollowedUpdateDownloads {
 
     suspend fun resolve(app: MobilismApplication, id: Long, owner: String, folder: String): Resolved {
         fun checkSettings(): DownloadPreferences {
-            val developer = app.developer.state.value
             val prefs = DownloadPreferencesStore(app).state.value
-            if (!developer.enabled || !developer.batchDownloads || !developer.debridEnabled)
+            if (!app.remoteControl.featureGates.value[FeatureGate.BatchDownloadsEnabled] || !app.developer.state.value.debridEnabled)
                 throw DownloadProblem(app.getString(R.string.batch_disabled))
             if (!prefs.internalDownloads || prefs.downloadFolder != folder)
                 throw DownloadProblem(app.getString(R.string.batch_choose_folder))

@@ -6,6 +6,7 @@
 - Hungarian translation by @Zityi in [#17](https://github.com/LosLonelyDevs/Mobilism-Material/pull/17#top).
 - New: Categories tab. Customize app tabs and their order
 - New: Download history, language selection, members only forum topics
+- Premium batch downloads
 - Fixed bug that made you re-login all the time
 - Various bug fixes and improvements
 

@@ -1,5 +1,7 @@
 {
   "f1": { "name": "SnowBackground", "fallback": false },
   "infinite_scroll": { "name": "InfiniteScroll", "fallback": false },
-  "debrid_link_premium_enabled": { "name": "DebridLinkPremiumEnabled", "fallback": false }
+  "debrid_link_premium_enabled": { "name": "DebridLinkPremiumEnabled", "fallback": false },
+  "batch_downloads_enabled": { "name": "BatchDownloadsEnabled", "fallback": false },
+  "show_release_overview_first": { "name": "ShowReleaseOverviewFirst", "fallback": false }
 }

@@ -32,6 +32,34 @@ class AppearanceOptionsTest {
         File(compose.activity.filesDir, "fonts").deleteRecursively()
     }
 
+    @Test fun overviewRequiresOptInAndHidesWhenGateCloses() {
+        val store = AppearanceStore(compose.activity)
+        val available = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            val state by store.state.collectAsState()
+            MobilismTheme(reduceMotion = true) {
+                AppearanceScreen(state, store, onTabs = {}, overviewAvailable = available.value, onBack = {})
+            }
+        }
+        val toggle = compose.onNodeWithText(compose.activity.getString(R.string.appearance_release_overview))
+        toggle.assertDoesNotExist()
+        compose.runOnIdle { available.value = true }
+        toggle.performScrollTo().assertIsOff()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText(compose.activity.getString(R.string.appearance_release_overview_summary),
+            useUnmergedTree = true).assertIsDisplayed().performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+        assertFalse(layouts.single().isLineEllipsized(0))
+        toggle.performClick().assertIsOn()
+        assertTrue(AppearanceStore(compose.activity).state.value.releaseOverviewFirst)
+        compose.runOnIdle { available.value = false }
+        toggle.assertDoesNotExist()
+        compose.runOnIdle { available.value = true }
+        toggle.performScrollTo().assertIsOn().performClick().assertIsOff()
+        assertFalse(AppearanceStore(compose.activity).state.value.releaseOverviewFirst)
+    }
+
     @Test fun releaseCleanupDefaultsOnAndKeepsTheAppearanceChoiceAcrossRestarts() = runBlocking {
         val store = AppearanceStore(compose.activity)
         store.load()

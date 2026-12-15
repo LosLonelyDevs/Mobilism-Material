@@ -38,6 +38,7 @@ data class AppearanceState(
     val customFontName: String? = null,
     val compactFeed: Boolean = false,
     val releaseTextCleanup: Boolean = true,
+    val releaseOverviewFirst: Boolean = false,
     val holidaySnow: Boolean = true,
     val snow: SnowSettings = SnowSettings(),
     val browseTabs: List<BrowseTab> = BrowseTab.entries,
@@ -62,6 +63,7 @@ class AppearanceStore(private val context: Context) {
         font = AppFont.entries.firstOrNull { it.name == preferences.getString("font", null) } ?: AppFont.Geist,
         reduceMotion = preferences.getBoolean("reduce-motion", false),
         compactFeed = preferences.getBoolean("compact-feed", false),
+        releaseOverviewFirst = preferences.getBoolean("release-overview-first", false),
         browseTabs = BrowseTab.entries.filter { it.name in preferences.getStringSet("browse-tabs", null).orEmpty() }
             .ifEmpty { BrowseTab.entries },
         tabOrder = (preferences.getString("tab-order", null).orEmpty().split(',').mapNotNull { name ->
@@ -85,6 +87,7 @@ class AppearanceStore(private val context: Context) {
         val selected = savedSelection()
         mutableState.update { selected.copy(
             releaseTextCleanup = it.releaseTextCleanup,
+            releaseOverviewFirst = it.releaseOverviewFirst,
             holidaySnow = it.holidaySnow,
             snow = it.snow,
             font = if (selected.font == AppFont.Custom && customFont == null) AppFont.Geist else selected.font,
@@ -101,6 +104,11 @@ class AppearanceStore(private val context: Context) {
         val saved = developer.getBoolean(RELEASE_TEXT_CLEANUP, true)
         preferences.edit().putBoolean(RELEASE_TEXT_CLEANUP, saved).apply()
         return saved
+    }
+
+    fun setReleaseOverviewFirst(enabled: Boolean) {
+        preferences.edit().putBoolean("release-overview-first", enabled).apply()
+        mutableState.update { it.copy(releaseOverviewFirst = enabled) }
     }
 
     fun setReleaseTextCleanup(enabled: Boolean) {
