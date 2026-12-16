@@ -493,7 +493,7 @@
     <string name="settings_premium_summary">Ellenőrzött Prémium fiókok kezelése.</string>
     <string name="settings_privacy">Adatvédelem és diagnosztika</string>
     <string name="settings_usage">Használati jelentés</string>
-    <string name="settings_usage_summary">Véletlenszerű jelentési azonosítóval számolja a telepítéseket.</string>
+    <string name="settings_usage_summary">Telepítésszám véletlen azonosítóval.</string>
     <string name="settings_app">Alkalmazás</string>
     <string name="settings_developer_summary">Diagnosztika és kísérleti funkciók.</string>
     <string name="settings_about">Mobilism Material névjegy</string>

@@ -211,6 +211,8 @@ class DebridRepositoryTest {
             assertTrue(runCatching { disabled.saveKey(DebridProvider.RealDebrid, "test-only-token") }.exceptionOrNull() is DebridException)
             assertTrue(requestedHosts.isEmpty())
             enabled = true
+            repository.syncProviderAvailability()
+            assertTrue(repository.state.value.enabled)
             assertTrue(repository.fileHosts().any { it.domain == "send.now" })
             assertTrue(requestedHosts.isEmpty())
             assertTrue(runCatching { repository.saveKey(DebridProvider.MegaDebrid, "application-key") }.exceptionOrNull() is DebridException)

@@ -1,7 +1,7 @@
 name: Auto Release (APK)
 
 # Match Lectio's release-on-version-bump behavior, after checks pass for that SHA.
-# Existing versions are skipped. A manual run retries an unpublished version.
+# Manual runs refresh screenshots even when the APK is already published.
 on:
   workflow_run:
     workflows: [Android checks]
@@ -151,6 +151,11 @@ jobs:
 
   screenshots:
     needs: [check, release]
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.release.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && needs.check.outputs.should_release == 'false' &&
+        needs.release.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
