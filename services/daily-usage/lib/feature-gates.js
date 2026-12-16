@@ -8,7 +8,7 @@ import { requestBody } from './request-body.js';
 import { gateIdFromName } from '../public/gate-id.js';
 import { bumpGateVersion, gateVersion } from './gate-sync.js';
 
-const fields = 'key, name, description, revision, enabled, rules, audience, rollout, force_on, force_off, sample_rate';
+const fields = 'key, name, description, revision, enabled, rules, audience, rollout, force_on, force_off, sample_rate, first_seen_version';
 
 function legacyRules(row) {
   if (!row.revision) return [];
@@ -26,6 +26,7 @@ function legacyRules(row) {
 function gateView(row) {
   const declared = Object.hasOwn(catalog, row.key) ? catalog[row.key] : null;
   return { key: row.key, name: row.name ?? declared?.name ?? row.key, fallback: declared?.fallback ?? null,
+    firstSeenVersion: row.first_seen_version ?? null,
     description: row.description ?? '', revision: row.revision ?? 0, enabled: row.enabled ?? false,
     sampleRate: row.sample_rate ?? 0, rules: row.rules ?? legacyRules(row) };
 }
@@ -36,8 +37,21 @@ async function readGates(database) {
   return [...rows, ...Object.keys(catalog).filter(key => !keys.has(key)).map(key => ({ key }))].map(gateView);
 }
 
-export async function evaluateGates(database, context) {
+async function recordSupportedGates(database, saved, header, version) {
+  if (!version || typeof header !== 'string' || header.length > 64 * 121 - 1) return;
+  const ids = header.split(',');
+  if (ids.length > 64 || ids.some(id => !/^[a-z0-9_]{1,120}$/.test(id))) return;
+  const pending = saved.filter(gate => !gate.firstSeenVersion && ids.includes(gate.key));
+  if (!pending.length) return;
+  // Concurrent syncs must preserve the first report without changing the gate revision.
+  await database(`UPDATE feature_gates SET first_seen_version = $1
+    WHERE first_seen_version IS NULL AND key = ANY($2::text[])`, [version, pending.map(gate => gate.key)]);
+}
+
+export async function evaluateGates(database, context, supportedGates) {
   const saved = (await readGates(database)).filter(gate => gate.revision);
+  try { await recordSupportedGates(database, saved, supportedGates, context.versionName); }
+  catch { console.warn('Gate registration failed. Retrying on the next sync.'); }
   const gateValues = Object.fromEntries(await Promise.all(saved.map(async gate => [
     gate.key, gate.enabled && (await resolveGate(gate.key, gate.rules, context, hashedAudience)).value,
   ])));

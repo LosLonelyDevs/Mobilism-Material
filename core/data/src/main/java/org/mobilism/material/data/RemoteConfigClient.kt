@@ -25,7 +25,9 @@ class RemoteConfigClient(usageEndpoint: String,
         if (gates != null) {
             val body = JSONObject().put("usernameHash", gates.usernameHash ?: JSONObject.NULL)
                 .put("androidApi", androidApi)
-            request.header("X-Gate-Sampling", "1").post(body.toString().toRequestBody("application/json".toMediaType()))
+            request.header("X-Gate-Sampling", "1")
+                .header("X-Supported-Gates", FeatureGate.values().joinToString(",") { it.wireKey })
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
         }
         client.newCall(request.build()).execute().use { response ->
             if (!response.isSuccessful) throw ConfigFetchException(

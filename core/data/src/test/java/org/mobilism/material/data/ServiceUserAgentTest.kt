@@ -31,6 +31,8 @@ class ServiceUserAgentTest {
         assertEquals(listOf("GET", "POST"), requests.map { it.method })
         assertTrue(requests.all { it.url.encodedPath == "/api/app-config" && it.url.query == null })
         assertNull(requests.first().body)
+        assertNull(requests.first().header("X-Supported-Gates"))
+        assertEquals(FeatureGate.values().map { it.wireKey }, requests.last().header("X-Supported-Gates")?.split(","))
         val buffer = okio.Buffer()
         requests.last().body!!.writeTo(buffer)
         val body = org.json.JSONObject(buffer.readUtf8())

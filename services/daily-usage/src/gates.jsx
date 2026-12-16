@@ -200,7 +200,10 @@ export default function Gates() {
     </RuleEditor> : <div className="gate-cards">{!gates ? error ?
       <Button onClick={() => { setError(''); setAttempt(n => n + 1); }}>Retry</Button> : <Skeleton height={170} /> :
       gates.map(gate => <RuleCard key={gate.key} title={gate.name} message={gate.description}
-        metadata={<div className="gate-meta"><CopyGateId value={gate.key} /><span>{gate.fallback == null ? 'Awaiting app registration' : `App fallback ${gate.fallback ? 'on' : 'off'}`}</span></div>}
+        metadata={<div className="gate-meta"><CopyGateId value={gate.key} /><span>
+          {gate.firstSeenVersion ? `First seen in v${gate.firstSeenVersion}` :
+            gate.fallback == null ? 'Awaiting app registration' : 'Awaiting first sync'}
+        </span></div>}
         catalog={catalog} enabled={gate.enabled} canEnable={gate.revision > 0} busy={busy}
         onEdit={() => edit(gate)} onEnable={enabled => save({ key: gate.key, revision: gate.revision, enabled })}
         testLabel={`Test ${gate.name}`} testButtonText="Test gate" onTest={() => setTest(gate)}>

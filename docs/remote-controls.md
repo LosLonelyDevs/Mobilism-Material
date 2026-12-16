@@ -4,6 +4,11 @@ App controls manage notices, required updates, and API thresholds through the ex
 
 ## Feature gates
 
+Gate syncs send up to 64 supported IDs in `X-Supported-Gates`. The dashboard shows the first
+app version to report each saved gate, using the existing User-Agent. This is a client report,
+not proof of the earliest compatible build. It never changes rollout rules or forces a sync.
+Older clients keep syncing without reporting IDs. Apply `schema.sql` before deploying the service.
+
 **BatchDownloadsEnabled** (`batch_downloads_enabled`) defaults off. A pass lets signed-in
 Premium users download updates together from Following. Queued updates check the gate again
 before resolving a download.

@@ -25,10 +25,11 @@ const query = async (sql, values) => (await db.query(sql, values)).rows;
 const cookies = response => [response.headers['Set-Cookie']].flat().filter(Boolean).map(value => value.split(';')[0]).join('; ');
 const owner = { username: env.ADMIN_USERNAME, password: env.ADMIN_PASSWORD, totpSecret: env.ADMIN_TOTP_SECRET };
 const access = req => sessionUser(req, { database: query, env, now: time });
-async function call(handler, { body, method = 'POST', cookie = ownerCookie, origin = 'https://usage.example', type = 'application/json', ip = '192.0.2.1', url = '/api/test', agent } = {}) {
+async function call(handler, { body, method = 'POST', cookie = ownerCookie, origin = 'https://usage.example', type = 'application/json', ip = '192.0.2.1', url = '/api/test', agent, supported } = {}) {
   const response = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, end(value) { this.body = JSON.parse(value); } };
   await handler({ method, body, url, headers: { host: 'usage.example', origin, cookie,
-    'x-forwarded-proto': 'https', 'x-vercel-forwarded-for': ip, 'content-type': type, 'user-agent': agent } }, response);
+    'x-forwarded-proto': 'https', 'x-vercel-forwarded-for': ip, 'content-type': type, 'user-agent': agent,
+    'x-supported-gates': supported } }, response);
   return response;
 }
 async function signIn(credentials, ip = '192.0.2.1') {
@@ -125,6 +126,28 @@ test('page grants control navigation and API access, including direct endpoint r
   assert.equal((await call(releases, { method: 'GET', cookie })).statusCode, 403);
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) assert.equal((await call(users, { method, cookie, body: { action: 'generate' } })).statusCode, 403);
   assert.equal((await call(stats, { method: 'GET', cookie: '' })).statusCode, 401);
+});
+
+test('gate sync registers saved IDs once without changing rollout or exposing metadata', async () => {
+  const controls = controlsHandler(query, access);
+  const manage = options => call(controls, { url: '/api/control-config?view=gates', method: 'GET', ...options });
+  const gate = (await manage({ method: 'POST', body: { name: 'New option', description: '', rules: [] } })).body;
+  const read = async () => (await manage()).body.gates.find(item => item.key === gate.key);
+  const agent = 'MobilismMaterial/0.1.31 (Android; build 32)';
+  const sync = (supported, userAgent = agent, method = 'POST') => call(appConfigHandler(query),
+    { method, cookie: '', body: { usernameHash: null }, supported, agent: userAgent });
+  await sync(gate.key, agent, 'GET');
+  await sync(gate.key, 'unknown');
+  for (const ids of [undefined, 'unknown', 'new_option,!', Array(65).fill(gate.key).join(',')]) {
+    assert.deepEqual((await sync(ids)).body.gateValues, { new_option: false });
+  }
+  assert.equal((await read()).firstSeenVersion, null);
+  const result = await sync('new_option,unknown');
+  assert.deepEqual(result.body.gateValues, { new_option: false });
+  assert.ok(!JSON.stringify(result.body).includes('0.1.31'));
+  await sync(gate.key, 'MobilismMaterial/0.1.32 (Android; build 33)');
+  assert.deepEqual(await read(), { ...gate, firstSeenVersion: '0.1.31' });
+  assert.equal((await manage({ method: 'PUT', body: { key: gate.key, revision: gate.revision, enabled: true } })).body.firstSeenVersion, '0.1.31');
 });
 
 test('Gates is owner-only until explicitly granted; only the requesting subject gets resolved booleans', async () => {

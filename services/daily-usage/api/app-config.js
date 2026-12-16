@@ -35,7 +35,7 @@ export function createHandler(database = query, clock = () => Math.floor(Date.no
         res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
         // A gate outage must not suppress notices or replace a device's last good gate values.
         try {
-          const { gateValues, gateSampling } = await evaluateGates(database, context);
+          const { gateValues, gateSampling } = await evaluateGates(database, context, req.headers?.['x-supported-gates']);
           return respond(res, 200, { ...body, gateValues, gateSampling: req.headers?.['x-gate-sampling'] === '1' ? gateSampling : undefined });
         }
         catch { return respond(res, 200, body); }

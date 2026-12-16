@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS daily_gate_checks (
     passed bigint NOT NULL CHECK (passed BETWEEN 0 AND checks),
     PRIMARY KEY (day, gate_key)
 );
+ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS first_seen_version varchar(50);
 ALTER TABLE feature_gates ADD COLUMN IF NOT EXISTS sample_rate smallint NOT NULL DEFAULT 0 CHECK (sample_rate BETWEEN 0 AND 100);
 
 -- Existing saved rollouts were live before gates had a publication switch.
