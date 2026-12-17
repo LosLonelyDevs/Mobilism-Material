@@ -64,6 +64,39 @@ class DebridRepositoryTest {
         } finally { repository.removeKey(provider) }
     }
 
+    @Test fun debridLinkTracksActiveCatalogDomainsOnRefresh() = runBlocking {
+        val active = AtomicBoolean(true)
+        val source = "https://dailyuploads.net/examplefile1"
+        val alias = "https://dailyuploads.io/examplefile1"
+        val inactive = "https://wdupload.com/file/example"
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val body = when (chain.request().url.encodedPath) {
+                "/api/v2/account/infos" -> """{"success":true,"value":{"accountType":1,"premiumLeft":3600}}"""
+                "/api/v2/downloader/hosts" -> """{"success":true,"value":[
+                    {"name":"dailyuploads","type":"host","status":${if (active.get()) 1 else 0},
+                     "domains":["dailyuploads.net","dailyuploads.io"]},
+                    {"name":"wdupload","type":"host","status":0,"domains":["wdupload.com"]}
+                ]}"""
+                else -> error("Unexpected provider request")
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body(body.toResponseBody()).build()
+        }.build()
+        val provider = DebridProvider.DebridLink
+        val repository = DebridRepository(context, client)
+        try {
+            repository.saveKey(provider, "fixture-key")
+            assertEquals(listOf(provider), repository.state.value.supporting(source).map { it.provider })
+            assertEquals(listOf(provider), repository.state.value.supporting(alias).map { it.provider })
+            assertTrue(repository.permitsDownload("ForumUser", source))
+            assertTrue(repository.state.value.supporting(inactive).isEmpty())
+            active.set(false)
+            repository.refresh(provider)
+            assertTrue(repository.state.value.supporting(source).isEmpty())
+            assertFalse(repository.permitsDownload("ForumUser", source))
+        } finally { repository.removeKey(provider) }
+    }
+
     @Test fun mixedProviderFailuresKeepSubscriptionErrorVisible() = runBlocking {
         val source = "https://rapidgator.net/file/fixture"
         val client = OkHttpClient.Builder().addInterceptor { chain ->
