@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed Premium checkmarks for active Debrid-Link hosts.
+
 ## 0.1.30
 
 - Debrid-Link Premium downloads by @djdigy in [#19](https://github.com/LosLonelyDevs/Mobilism-Material/pull/19#top).
