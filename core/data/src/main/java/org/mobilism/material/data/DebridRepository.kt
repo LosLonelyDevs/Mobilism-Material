@@ -324,8 +324,10 @@ class DebridRepository(context: Context, client: OkHttpClient = AppHttp.client,
                 val providerHosts = withAccount(provider, owner) { key -> api.availableHosts(provider, key, catalogDomains) }
                 requireProviderEnabled(provider)
                 requireForumUser(owner)
-                val hosts = Alphabetical.sorted(if (provider == DebridProvider.Mobilism || provider == DebridProvider.TorBox) providerHosts
-                    else MobilismHosts.shortlist(MobilismHosts.debridDomains, providerHosts)) { it.name }
+                val hosts = Alphabetical.sorted(when (provider) {
+                    DebridProvider.Mobilism, DebridProvider.TorBox, DebridProvider.DebridLink -> providerHosts
+                    else -> MobilismHosts.shortlist(MobilismHosts.debridDomains, providerHosts)
+                }) { it.name }
                 // A blocked public catalog can reuse the first result, so a refresh alone cannot renew its age.
                 val catalogAt = if (provider == DebridProvider.Mobilism) checkNotNull(mobilismCatalogStartedAt)
                     else System.currentTimeMillis()
