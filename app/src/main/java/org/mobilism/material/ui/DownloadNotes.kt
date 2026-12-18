@@ -29,15 +29,15 @@ import org.mobilism.material.data.DownloadHelp
 
 @Composable
 internal fun DownloadNotes(html: String, baseUrl: String, onRelease: (Long) -> Unit,
-    onBeforeHelp: () -> Unit = {}) {
+    onBeforeHelp: () -> Unit = {}, highlights: Map<String, FindHighlights> = emptyMap(), findPrefix: String = "note-") {
     val openHelp = LocalDownloadHelpHandler.current
     val parts = remember(html, baseUrl) { DownloadNotesParser.parse(html, baseUrl) }
     Column {
-        parts.forEach { part ->
+        parts.forEachIndexed { index, part ->
             if (part.help && openHelp != null) DownloadHelpAction {
                 onBeforeHelp()
                 openHelp()
-            } else ReleaseBody(part.html, baseUrl, onRelease, cleanUp = true)
+            } else ReleaseBody(part.html, baseUrl, onRelease, cleanUp = true, find = highlights["$findPrefix$index"])
         }
     }
 }

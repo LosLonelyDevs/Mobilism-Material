@@ -13,7 +13,7 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
 internal data class ForumFormattingOptions(val cleanUpReleaseText: Boolean = false, val markdown: Boolean = false,
-    val modBullets: Boolean = false, val imageLabel: String = "")
+    val section: ReleaseSection? = null, val imageLabel: String = "")
 internal val LocalForumFormatting = staticCompositionLocalOf { ForumFormattingOptions() }
 
 /** Display transforms only. Stored content and outgoing posts retain their original syntax. */
@@ -35,7 +35,7 @@ internal object ForumFormatting {
             element.children().forEach { pending.add(it to depth + 1) }
         }
         if (options.markdown) markdown(document.body(), 0, options.imageLabel)
-        if (options.cleanUpReleaseText) cleanUp(document.body(), baseUrl, 0, options.modBullets)
+        if (options.cleanUpReleaseText) cleanUp(document.body(), baseUrl, 0, Cleanup(options.section))
         return document.body().html()
     }
 
@@ -102,9 +102,25 @@ internal object ForumFormatting {
         container.empty().appendChildren(output.childNodes().toList())
     }
 
-    private fun cleanUp(container: Element, baseUrl: String, depth: Int, modBullets: Boolean) {
+    private class Cleanup(section: ReleaseSection?) {
+        val modBullets = section == ReleaseSection.Mod
+        val changes = section == ReleaseSection.Changes
+        var inVersionNotes = false
+    }
+
+    private val version = Regex("""(?i)v(?:ersion)?\.?\s*\d+(?:\.\d+)*[a-z]?:?""")
+
+    internal fun isVersionLabel(text: String) = version.matches(text.trim())
+
+    private fun cleanUp(container: Element, baseUrl: String, depth: Int, state: Cleanup) {
         if (depth >= 32 || container.normalName() in protectedTags ||
-            container.normalName() in setOf("ul", "ol") || container.normalName().matches(Regex("h[1-6]"))) return
+            container.normalName() in setOf("ul", "ol")) return
+        if (container.normalName().matches(Regex("h[1-6]"))) {
+            // A Markdown underline can turn several lines of version history into one heading.
+            if (!state.changes || (container.selectFirst("br") == null && !isVersionLabel(container.text()))) return
+            container.tagName("div")
+        }
+        val modBullets = state.modBullets
         val output = Element("div")
         val run = mutableListOf<Node>()
         fun flush() {
@@ -115,34 +131,52 @@ internal object ForumFormatting {
             var descriptiveItem: Element? = null
             lines.forEachIndexed { index, line ->
                 val marker = bullet.find(line.text) ?: if (modBullets) modMarker.find(line.text) else null
+                if (state.changes && isVersionLabel(line.text.drop(marker?.value?.length ?: 0))) {
+                    state.inVersionNotes = true
+                    list = null
+                    descriptiveItem = null
+                    val heading = output.appendElement("h4").html(line.html)
+                    if (marker != null) removePrefix(heading, marker.value.length)
+                    heading.select("b, strong, big").unwrap()
+                    return@forEachIndexed
+                }
                 val adjacentBullet = list != null || lines.getOrNull(index + 1)?.text?.let { bullet.containsMatchIn(it) } == true
                 val explicitBullet = marker?.value?.any { it in "•·➤►▪●" } == true
-                if (marker != null && (adjacentBullet || explicitBullet || modBullets)) {
+                val block = if (marker != null && (adjacentBullet || explicitBullet || modBullets)) {
                     val target = list ?: output.appendElement("ul").also { list = it }
                     val item = target.appendElement("li").html(line.html)
                     removePrefix(item, marker.value.length)
                     if (modBullets) item.select("b, strong, big").unwrap()
                     descriptiveItem = item.takeIf { marker.value.any { it in "➤►" } }
-                } else if (descriptiveItem != null && !isHeading(line)) {
-                    descriptiveItem?.appendElement("p")?.html(line.html)
+                    item
                 } else {
-                    list = null
-                    descriptiveItem = null
-                    output.appendElement(if (isHeading(line)) "h4" else "p").html(line.html)
+                    val heading = !state.inVersionNotes && isHeading(line)
+                    if (descriptiveItem == null || heading) {
+                        list = null
+                        descriptiveItem = null
+                    }
+                    (descriptiveItem ?: output).appendElement(if (heading) "h4" else "p").html(line.html)
                 }
+                if (state.inVersionNotes) stripLineEmphasis(block)
             }
             run.clear()
         }
         container.childNodes().toList().forEach { node ->
             if (node is Element && node.isBlock && node.normalName() != "br") {
                 flush()
-                cleanUp(node, baseUrl, depth + 1, modBullets)
+                val childState = if (state.changes && node.normalName() == "blockquote") Cleanup(null) else state
+                cleanUp(node, baseUrl, depth + 1, childState)
                 output.appendChild(node)
             } else run += node
         }
         flush()
         if (container.normalName() == "p" && output.children().any { it.isBlock }) container.tagName("div")
         container.empty().appendChildren(output.childNodes().toList())
+    }
+
+    private fun stripLineEmphasis(block: Element) {
+        val text = block.text()
+        block.select("b, strong, big").filter { it.text() == text }.forEach { it.unwrap() }
     }
 
     private val modMarker = Regex("""^\s*[◉◦○◎]\s*(?=\S)""")

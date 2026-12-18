@@ -71,6 +71,79 @@ class FeatureGateTest {
         assertTrue(store.featureGates.value[snow])
     }
 
+    @Test fun replacingAppRefreshesOnceBeforeDailyAndNoticeDeadlines() = runBlocking {
+        for (user in listOf(null, "Alice")) {
+            val disk = mutableMapOf<String, String>()
+            val calls = mutableListOf<GateRequest?>()
+            var plan = NoticePollPlan()
+            var time = 1_000L
+            var installation = "1.0/1/36/1000"
+            var enabled = false
+            var online = true
+            fun start() = RemoteControlStore({ request ->
+                calls += request
+                RemoteAppConfig.parse("""{"schema":2,"gateValues":{"infinite_scroll":$enabled}}""", true)
+                    .copy(gateVersion = 4)
+            }, now = { time }, wallTime = { time }, initialPoll = plan, savePoll = { plan = it },
+                gates = FeatureGateCache(disk::get, { k, v -> disk[k] = v }, { time }, installation),
+                hasNetwork = { online }
+            ).also { it.accountChanged(user) }
+            val first = start()
+            first.refresh()
+            first.syncGates(4)
+            assertFalse(first.featureGates.value[FeatureGate.InfiniteScroll])
+            time += 60_000
+            installation = if (user == null) "1.0/1/36/61000" else "1.1/2/36/61000"
+            enabled = true
+            val updated = start()
+            updated.syncGates(0)
+            online = false
+            updated.refresh()
+            assertEquals(1, calls.size)
+            online = true
+            kotlinx.coroutines.coroutineScope {
+                if (user == null) launch { updated.syncGates(4) }
+                launch { updated.refresh(background = true) }
+                launch { updated.refresh() }
+                launch { updated.syncGates(4) }
+            }
+            assertTrue(updated.featureGates.value[FeatureGate.InfiniteScroll])
+            val subject = GateRequest(user?.let(NoticeAudience::usernameHash))
+            assertEquals(listOf(subject, subject), calls)
+            val restart = start()
+            restart.refresh(background = true)
+            assertEquals(2, calls.size)
+            assertTrue(restart.featureGates.value[FeatureGate.InfiniteScroll])
+            time += day - 1
+            restart.refresh()
+            assertNull(calls.last())
+            time++
+            start().refresh()
+            assertEquals(subject, calls.last())
+            assertEquals(4, calls.size)
+        }
+    }
+
+    @Test fun replacementHonorsRetryAfterAndThenBypassesFailedPollCooldown() = runBlocking {
+        val disk = mutableMapOf<String, String>()
+        var time = 1_000L
+        fun cache(version: String) = FeatureGateCache(disk::get, { k, v -> disk[k] = v }, { time }, version)
+        val old = cache("old")
+        old.accountChanged(null, true)
+        old.deferSync(checkNotNull(old.beginIfDue()), 600_000L)
+        val calls = mutableListOf<GateRequest?>()
+        val store = RemoteControlStore({ calls += it; RemoteAppConfig() },
+            gates = cache("new"), now = { time }, wallTime = { time },
+            initialPoll = NoticePollPlan(lastAttempt = time, succeeded = false))
+        store.accountChanged(null)
+        time += 599_999
+        store.refresh(background = true)
+        assertTrue(calls.isEmpty())
+        time++
+        store.refresh(background = true)
+        assertEquals(GateRequest(null), calls.single())
+    }
+
     @Test fun emergencySyncCoalescesAndKeepsDailyDeadline() = runBlocking {
         val disk = mutableMapOf<String, String>()
         val calls = mutableListOf<GateRequest?>()

@@ -134,13 +134,13 @@
         <item quantity="one">%1$d locale</item>
         <item quantity="other">%1$d locales</item>
     </plurals>
-    <string name="hide_app">Hide app</string>
+    <string name="hide_app">Hide</string>
     <string name="hide_book">Hide book</string>
     <string name="hide_series">Hide series</string>
     <string name="hide_game">Hide game</string>
     <string name="hide_release">Hide release</string>
     <string name="hidden_releases">Hidden releases</string>
-    <string name="unhide_release">Unhide release</string>
+    <string name="unhide_release">Unhide</string>
     <string name="hidden_book_author">%1$s by %2$s</string>
     <string name="browse_tab_home">Home</string>
     <string name="browse_tab_latest">Latest</string>
@@ -177,8 +177,8 @@
     <string name="release_copy_url">Copy release URL</string>
     <string name="release_followed">App followed</string>
     <string name="release_unfollowed">App unfollowed</string>
-    <string name="release_follow">Follow app</string>
-    <string name="release_unfollow">Unfollow app</string>
+    <string name="release_follow">Follow</string>
+    <string name="release_unfollow">Unfollow</string>
     <string name="release_categories">Manage Categories</string>
     <string name="category_manage">Manage</string>
     <string name="category_assignment_title">Add to categories</string>
@@ -220,6 +220,12 @@
     <string name="category_section_games">Games</string>
     <string name="category_section_books">Books</string>
     <string name="release_options">Release options</string>
+    <string name="find_on_page">Find on page</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_count">%1$d/%2$d</string>
+    <string name="find_position">Match %1$d of %2$d</string>
+    <string name="find_no_matches">No matches</string>
     <string name="release_mark_cleared">Downloaded mark cleared</string>
     <string name="release_marked_downloaded">Marked as downloaded</string>
     <string name="release_mark_downloaded">Mark as downloaded</string>
@@ -238,6 +244,11 @@
     <string name="release_verify_like">Verify forum access to give this release a thumbs up.</string>
     <string name="login_tagline">Your source for apps &amp; books</string>
     <string name="login_username">Username</string>
+    <string name="login_missing_credentials">Enter your username and password.</string>
+    <string name="error_unexpected">Something went wrong. Please try again.</string>
+    <string name="release_like_added">Thumbs up added</string>
+    <string name="release_like_removed">Thumbs up removed</string>
+    <string name="release_like_verified">Forum verified. Tap thumbs up again.</string>
     <string name="login_password">Password</string>
     <string name="login_hide_password">Hide password</string>
     <string name="login_show_password">Show password</string>
@@ -260,6 +271,13 @@
     <string name="appearance_theme">Theme</string>
     <string name="appearance_releases">Releases</string>
     <string name="appearance_font">Font</string>
+    <string name="settings_accessibility">Accessibility</string>
+    <string name="accessibility_text_size">Text size</string>
+    <string name="accessibility_haptics">Haptics</string>
+    <string name="haptics_off">Off</string>
+    <string name="haptics_light">Light</string>
+    <string name="haptics_standard">Standard</string>
+    <string name="haptics_strong">Strong</string>
     <string name="appearance_motion">Motion</string>
     <string name="appearance_holiday_snow">Holiday snowfall</string>
     <string name="snow_opacity">Snow opacity</string>
@@ -481,7 +499,6 @@
     <string name="settings_allow_notifications">Allow notifications</string>
     <string name="premium_accounts">Accounts</string>
     <string name="settings_title">Settings</string>
-    <string name="settings_appearance_summary">Theme, font, and motion.</string>
     <string name="settings_downloads_summary">Download method, folder, architecture, and preferred hosts.</string>
     <string name="settings_premium">Premium</string>
     <string name="settings_premium_summary">Manage verified Premium accounts.</string>

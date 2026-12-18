@@ -32,21 +32,28 @@ internal class FeatureGateCache(
             ?: FeatureGateValues.Defaults
     }
 
+    @Synchronized fun needsInstallCheck(): Boolean =
+        identity != null && clientVersion.isNotEmpty() && !record.has("attempt") && now() >= record.optLong("retryAt")
+
     @Synchronized fun beginIfDue(): GateRequest? {
         val subject = identity ?: return null
         val time = now()
+        if (time < record.optLong("retryAt")) return null
         if (record.has("attempt") && time - record.optLong("attempt") in 0 until DAY_MS) return null
         record.put("attempt", time)
         write(subject.cacheKey, record.toString())
         return subject
     }
 
-    // A manual sync never moves the daily attempt timestamp.
-    @Synchronized fun beginSync(version: Int): GateRequest? {
+    @Synchronized fun observeVersion(version: Int) {
         if (version > newest) {
             newest = version
             write("sync-version", version.toString())
         }
+    }
+
+    // A manual sync never moves the daily attempt timestamp.
+    @Synchronized fun beginSync(): GateRequest? {
         val subject = identity ?: return null
         if (newest <= record.optInt("version")) return null
         val time = now()
@@ -74,8 +81,13 @@ internal class FeatureGateCache(
         if (subject == identity) mutable.value = values.withRecorder(recordCheck)
     }
 
-    private fun load(subject: GateRequest) = read(subject.cacheKey)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        ?.takeIf { it.optString("clientVersion") == clientVersion } ?: JSONObject().put("clientVersion", clientVersion)
+    private fun load(subject: GateRequest): JSONObject {
+        val saved = read(subject.cacheKey)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (saved != null && saved.optString("clientVersion") == clientVersion) return saved
+        val fresh = JSONObject().put("clientVersion", clientVersion)
+        saved?.optLong("retryAt")?.takeIf { it > now() }?.let { fresh.put("retryAt", it) }
+        return fresh
+    }
 
     private companion object { const val DAY_MS = 24 * 60 * 60_000L }
 }

@@ -201,7 +201,7 @@ class ReleaseCommentTest {
         val fixture = Fixture()
         fixture.repository.signIn("Reader", "sample-password")
         lateinit var model: ReleaseViewModel
-        compose.runOnUiThread { model = ReleaseViewModel(42, fixture.repository, androidx.lifecycle.SavedStateHandle()) }
+        compose.runOnUiThread { model = ReleaseViewModel(42, fixture.repository, androidx.lifecycle.SavedStateHandle(), compose.activity::getString) }
         compose.setContent { MobilismTheme(reduceMotion = true) {
             val state by model.state.collectAsState()
             ReleaseScreen(state, DebridState(), DownloadPreferences(), onBack = {}, onRetry = model::load,

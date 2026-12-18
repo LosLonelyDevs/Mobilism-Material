@@ -114,7 +114,7 @@ class ForumLinkActionsTest {
                     composable("release/{id}?forum={forum}", arguments = listOf(navArgument("id") { type = NavType.LongType },
                         navArgument("forum") { type = NavType.LongType; defaultValue = -1L })) { entry ->
                         val args = requireNotNull(entry.arguments)
-                        val model = viewModel<ReleaseViewModel> { ReleaseViewModel(args.getLong("id"), repository, SavedStateHandle()) {
+                        val model = viewModel<ReleaseViewModel> { ReleaseViewModel(args.getLong("id"), repository, SavedStateHandle(), compose.activity::getString) {
                             repository.openTopic(it, args.getLong("forum"))
                         } }
                         val state by model.state.collectAsStateWithLifecycle()
@@ -214,7 +214,7 @@ class ForumLinkActionsTest {
             NavHost(nav, startDestination = "release/$source") {
                 composable("release/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     val id = entry.arguments!!.getLong("id")
-                    val detail = viewModel<ReleaseViewModel> { ReleaseViewModel(id, repository, SavedStateHandle()) }
+                    val detail = viewModel<ReleaseViewModel> { ReleaseViewModel(id, repository, SavedStateHandle(), compose.activity::getString) }
                     val state by detail.state.collectAsStateWithLifecycle()
                     ReleaseScreen(state, DebridState(), DownloadPreferences(), onBack = { nav.popBackStack() },
                         onRetry = {}, onMoreComments = {}, watched = false, downloaded = false, onWatch = {},

@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Fixed Premium checkmarks for active Debrid-Link hosts.
+## 0.1.31
+
+- New: Accessibility settings.
+- Fixed issues in followed apps, infinite scrolling.
+- Improvements to release page.
+- Fixed Premium checkmarks for active Debrid-Link hosts by @djdigy in [#22](https://github.com/LosLonelyDevs/Mobilism-Material/pull/22#top).
+- Hungarian translations by @Zityi in [#20](https://github.com/LosLonelyDevs/Mobilism-Material/pull/20#top), [#21](https://github.com/LosLonelyDevs/Mobilism-Material/pull/21#top).
 
 ## 0.1.30
 

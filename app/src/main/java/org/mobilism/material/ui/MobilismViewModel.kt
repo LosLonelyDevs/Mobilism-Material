@@ -29,6 +29,7 @@ import org.mobilism.material.data.LinkedAnnouncement
 import org.mobilism.material.settings.AppearanceStore
 import org.mobilism.material.settings.DownloadPreferencesStore
 import org.mobilism.material.settings.NewReleaseSession
+import org.mobilism.material.R
 
 data class ScreenError(val message: String, val showNetworkSettings: Boolean = false,
     val verificationSite: org.mobilism.material.data.VerificationSite? = null)
@@ -36,7 +37,7 @@ data class ScreenError(val message: String, val showNetworkSettings: Boolean = f
 internal fun Exception.forScreen(): ScreenError = when (this) {
     is ApiFailure -> ScreenError(message, kind == FailureKind.Permission || kind == FailureKind.Dns,
         verificationSite.takeIf { kind == FailureKind.Challenge })
-    else -> ScreenError("Something went wrong. Please try again.")
+    else -> ScreenError("")
 }
 
 data class LoginState(val busy: Boolean = false, val error: ScreenError? = null)
@@ -73,6 +74,7 @@ class MobilismViewModel(
     val customCategories: org.mobilism.material.data.CustomCategoryStore = org.mobilism.material.data.CustomCategoryStore(context),
 ) : ViewModel() {
     val downloads = DownloadPreferencesStore(context)
+    private val resources = context.resources
     private val newReleaseSession = NewReleaseSession(context)
     private val preferences = context.getSharedPreferences("material-navigation", Context.MODE_PRIVATE)
     val landingPage = org.mobilism.material.settings.LandingPageStore(context)
@@ -175,7 +177,7 @@ class MobilismViewModel(
 
     fun signIn(username: String, password: String, onSuccess: () -> Unit = {}) = authAction {
         if (username.isBlank() || password.isEmpty()) {
-            mutableLogin.value = LoginState(error = ScreenError("Enter your username and password."))
+            mutableLogin.value = LoginState(error = ScreenError(resources.getString(R.string.login_missing_credentials)))
         } else {
             repository.signIn(username, password)
             onSuccess()
@@ -235,14 +237,11 @@ class MobilismViewModel(
         fun date(key: String) = preferences.getString("filters-${section.name}-$key", null)?.let {
             runCatching { java.time.LocalDate.parse(it) }.getOrNull()
         }
-        val sort = runCatching { org.mobilism.material.data.SearchSort.valueOf(
-            preferences.getString("filters-${section.name}-search-sort", null).orEmpty())
-        }.getOrDefault(org.mobilism.material.data.SearchSort.Newest)
         val custom = if (contentPreferences.customCategoriesEnabled.value) customCategories.state.value.retain(section,
             preferences.getStringSet("filters-${section.name}-custom-categories", emptySet()).orEmpty()) else emptySet()
         val formats = if (section == ContentSection.Books) preferences.getStringSet("filters-Books-formats", emptySet()).orEmpty()
             .mapNotNull { name -> org.mobilism.material.data.BookFormat.entries.find { it.name == name } }.toSet() else emptySet()
-        return FeedFilters(ids, date("from"), date("through"), sort, custom, formats)
+        return FeedFilters(ids, date("from"), date("through"), customCategoryIds = custom, bookFormats = formats)
     }
 
     private fun newFeed(section: ContentSection, order: FeedOrder = FeedOrder.Latest) =
@@ -286,7 +285,6 @@ class MobilismViewModel(
         val editor = preferences.edit().putStringSet("filters-${section.name}-categories", filters.categoryIds.map { it.toString() }.toSet())
             .putString("filters-${section.name}-from", filters.postedFrom?.toString())
             .putString("filters-${section.name}-through", filters.postedThrough?.toString())
-            .putString("filters-${section.name}-search-sort", filters.searchSort.name)
         if (section == ContentSection.Books) editor.putStringSet("filters-Books-formats", filters.bookFormats.map { it.name }.toSet())
         if (contentPreferences.customCategoriesEnabled.value) editor.putStringSet("filters-${section.name}-custom-categories",
             customCategories.state.value.retain(section, filters.customCategoryIds))
@@ -321,7 +319,7 @@ class MobilismViewModel(
                 if (page == 1) topTopicIds.clear()
                 val added = if (appRanking) result.items.filter { topTopicIds.add(it.id) } else result.items
                 val combined = if (appRanking) newestPerApp(existing + added) else (existing + added).distinctBy { it.id }
-                val collapsedVersions = appRanking && combined.size - existing.size < added.size
+                val collapsedVersions = appRanking && combined.size == existing.size
                 val newReleaseIds = if (snapshot.order == FeedOrder.Latest)
                     newReleaseSession.observe(snapshot.section, combined, initialize = !snapshot.filters.isActive)
                 else emptySet()
@@ -371,12 +369,13 @@ data class ReleaseState(val release: Release? = null, val busy: Boolean = true, 
 
 class ReleaseViewModel(private val id: Long, private val repository: MobilismRepository,
     private val savedState: SavedStateHandle,
+    private val textFor: (Int) -> String,
     private val openTopic: suspend (Long) -> TopicContent = { TopicContent.Catalog(repository.release(it)) },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ReleaseState(composer = CommentComposerState(
         draft = savedState["comment-draft"] ?: "",
         open = savedState["comment-open"] ?: false,
-        error = if (savedState.get<Boolean>("comment-pending") == true) UNCONFIRMED_COMMENT else null,
+        error = if (savedState.get<Boolean>("comment-pending") == true) textFor(R.string.discussion_check_before_reposting) else null,
         replyTo = savedState.get<Long>("comment-reply-id")?.let {
             CommentReplyTarget(it, savedState["comment-reply-author"] ?: "", savedState["comment-reply-html"] ?: "")
         },
@@ -398,12 +397,12 @@ class ReleaseViewModel(private val id: Long, private val repository: MobilismRep
             try {
                 val liked = repository.toggleLike(release)
                 mutableState.update { it.copy(release = it.release?.copy(liked = liked),
-                    actionMessage = if (liked) "Thumbs up added" else "Thumbs up removed") }
+                    actionMessage = textFor(if (liked) R.string.release_like_added else R.string.release_like_removed)) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 val needsVerification = error is ApiFailure && error.kind == FailureKind.Challenge && release.likeId == null
                 mutableState.update { it.copy(likeNeedsVerification = needsVerification,
-                    actionMessage = if (needsVerification) null else error.forScreen().message) }
+                    actionMessage = if (needsVerification) null else error.forScreen().message.ifBlank { textFor(R.string.error_unexpected) }) }
             }
             finally { mutableState.update { it.copy(likeBusy = false) } }
         }
@@ -415,7 +414,7 @@ class ReleaseViewModel(private val id: Long, private val repository: MobilismRep
         if (postId <= 0 || !mutableState.value.likeNeedsVerification) return
         savedState["like-post-id"] = postId
         mutableState.update { it.copy(release = it.release?.copy(likeId = postId), likeNeedsVerification = false,
-            actionMessage = "Forum verified. Tap thumbs up again.") }
+            actionMessage = textFor(R.string.release_like_verified)) }
     }
 
     fun dismissLikeVerification() { mutableState.update { it.copy(likeNeedsVerification = false) } }
@@ -480,7 +479,7 @@ class ReleaseViewModel(private val id: Long, private val repository: MobilismRep
                 savedState.remove<String>("comment-reply-author")
                 savedState.remove<String>("comment-reply-html")
                 mutableState.update { it.copy(
-                    composer = CommentComposerState(), actionMessage = "Comment posted",
+                    composer = CommentComposerState(), actionMessage = textFor(R.string.discussion_comment_posted),
                     release = it.release?.copy(replies = it.release.replies + 1),
                     comments = CommentsState(items = listOf(posted)),
                 ) }
@@ -491,7 +490,7 @@ class ReleaseViewModel(private val id: Long, private val repository: MobilismRep
                 val rejected = error is ApiFailure && (error.httpStatus in 200..299 || error.httpStatus in 400..499 || error.kind in setOf(
                     FailureKind.Credentials, FailureKind.Session, FailureKind.Permission, FailureKind.Dns))
                 if (rejected) savedState["comment-pending"] = false
-                val message = if (rejected) error.forScreen().message else UNCONFIRMED_COMMENT
+                val message = if (rejected) error.forScreen().message else textFor(R.string.discussion_check_before_reposting)
                 mutableState.update { it.copy(composer = it.composer.copy(error = message)) }
             } finally {
                 mutableState.update { it.copy(composer = it.composer.copy(posting = false)) }
@@ -555,9 +554,5 @@ class ReleaseViewModel(private val id: Long, private val repository: MobilismRep
                 mutableState.update { it.copy(comments = snapshot.copy(error = error.forScreen())) }
             }
         }
-    }
-
-    private companion object {
-        const val UNCONFIRMED_COMMENT = "Posting could not be confirmed. Your draft is kept. Check the comments before posting again to avoid a duplicate."
     }
 }

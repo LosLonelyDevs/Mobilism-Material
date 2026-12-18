@@ -57,6 +57,7 @@ internal fun forumText(html: String, baseUrl: String, options: ForumFormattingOp
     }
     document.select("code").tagName("tt")
     var splitTitle = false
+    var versionHistory = false
     val cleaned = if (options.cleanUpReleaseText) {
         val safe = Cleaner(allowed).clean(document)
         safe.outputSettings().prettyPrint(false)
@@ -64,6 +65,10 @@ internal fun forumText(html: String, baseUrl: String, options: ForumFormattingOp
         val blocks = safe.select("p, h1, h2, h3, h4, h5, h6")
         blocks.forEach { block ->
             if (block.parents().any { it.normalName() in setOf("pre", "code", "tt", "blockquote") }) return@forEach
+            if (options.section == ReleaseSection.Changes && block.normalName() == "h4" && ForumFormatting.isVersionLabel(block.text())) {
+                if (versionHistory) block.before(Element("br"))
+                versionHistory = true
+            }
             if (descriptionTitle != null && block === blocks.first() && block.selectFirst("a, tt, br") == null &&
                 safe.body().text().startsWith(block.text())) {
                 splitTitle = styleDescriptionTitle(block, descriptionTitle, headingColor, requirementsColor)
@@ -87,8 +92,11 @@ internal fun forumText(html: String, baseUrl: String, options: ForumFormattingOp
         safe.body().html()
     } else if (enhanced) Jsoup.clean(document.body().html(), baseUrl, allowed, document.outputSettings())
     else Jsoup.clean(document.body().html(), baseUrl, allowed)
-    val flags = if (enhanced) Html.FROM_HTML_SEPARATOR_LINE_BREAK_LIST_ITEM or Html.FROM_HTML_SEPARATOR_LINE_BREAK_LIST
-        else Html.FROM_HTML_MODE_LEGACY
+    val flags = when {
+        versionHistory -> Html.FROM_HTML_MODE_COMPACT
+        enhanced -> Html.FROM_HTML_SEPARATOR_LINE_BREAK_LIST_ITEM or Html.FROM_HTML_SEPARATOR_LINE_BREAK_LIST
+        else -> Html.FROM_HTML_MODE_LEGACY
+    }
     return SpannableStringBuilder(Html.fromHtml(cleaned, flags)).apply {
         Regex("\n(?:[ \\t\\u00a0]*\n){2,}").findAll(this).toList().asReversed().forEach {
             if (!options.markdown || getSpans(it.range.first, it.range.last + 1, TypefaceSpan::class.java).isEmpty())

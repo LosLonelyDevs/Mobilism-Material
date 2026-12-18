@@ -5,7 +5,6 @@ import org.mobilism.material.R
 import android.content.ClipData
 import android.text.Spanned
 import android.text.style.URLSpan
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -49,7 +48,6 @@ internal class ForumLinkTouchListener(private val view: TextView, private val on
     private val hold = Runnable {
         pressed?.let {
             held = true
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             onHold(it.url)
         }
     }

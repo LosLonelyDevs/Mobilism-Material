@@ -58,6 +58,38 @@ class HiddenReleaseUiTest {
         assertTrue(end.first < 0.3f && end.second > 0.95f)
     }
 
+    @Test fun hiddenCardsSortByNameClearTheLightsAndUnhideOnlyTheirOwnRelease() {
+        val repository = DebridRepository(compose.activity)
+        val entries = listOf("Zebra", "atlas", "Compass").mapIndexed { index, name ->
+            HiddenRelease(index.toLong(), ContentSection.Apps, name, null, false, null)
+        }
+        val hidden = mutableStateOf(entries)
+        val lights = mutableStateOf(true)
+        compose.setContent {
+            MobilismTheme(reduceMotion = true) {
+                HolidaySnowHost(lights.value, enabled = false) {
+                    SettingsScreen(DebridState(), repository, {}, {}, {}, hidden = hidden.value,
+                        onUnhide = { hidden.value = hidden.value - it })
+                }
+            }
+        }
+        compose.onNodeWithText("Hidden releases").performScrollTo().performClick()
+        val strand = compose.onNodeWithTag("top-lights").getUnclippedBoundsInRoot()
+        fun card(id: Int) = compose.onNodeWithTag("hidden-release-$id").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val first = card(1)
+        assertTrue(first.top >= strand.bottom + 7.dp)
+        assertTrue(first.bottom < card(2).top)
+        assertTrue(card(2).bottom < card(0).top)
+        compose.runOnIdle { lights.value = false }
+        assertEquals(first.top, card(1).top)
+        compose.onAllNodesWithText("Unhide").assertCountEquals(3)
+        compose.onNode(hasText("Unhide") and hasAnyAncestor(hasTestTag("hidden-release-2"))).performClick()
+        compose.onNodeWithText("Compass").assertDoesNotExist()
+        compose.onNodeWithText("atlas").assertIsDisplayed()
+        compose.onNodeWithText("Zebra").assertIsDisplayed()
+        assertEquals(listOf(entries[0], entries[1]), hidden.value)
+    }
+
     @Test fun filterSeriesFromOverflowAndRestoreFromSettings() {
         val context = object : ContextWrapper(compose.activity) {
             override fun getSharedPreferences(name: String, mode: Int) =

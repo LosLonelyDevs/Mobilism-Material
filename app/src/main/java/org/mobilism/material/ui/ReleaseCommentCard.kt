@@ -84,6 +84,7 @@ internal fun ReleaseCommentCard(comment: ReleaseComment, baseUrl: String, onRele
     actionsEnabled: Boolean = true, originalPoster: String? = null,
     canCopyLink: Boolean = !earlierComment && comment.id > 0, highlighted: Boolean = false,
     topicId: Long? = null, openingPost: Boolean = false,
+    find: FindHighlights? = null,
     onImage: (List<String>, Int) -> Unit) {
     var localExpanded by rememberSaveable(baseUrl, comment.id) { mutableStateOf(true) }
     var menu by remember(comment.id) { mutableStateOf(false) }
@@ -137,11 +138,11 @@ internal fun ReleaseCommentCard(comment: ReleaseComment, baseUrl: String, onRele
                             menu = false
                             val link = ReleaseLinks.Comment(comment.id, topicId ?: ReleaseLinks.topicId(baseUrl))
                             scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(linkLabel, link.url))) }
-                        }, MaterialTheme.colorScheme.secondary, Icons.Outlined.ContentCopy)
+                        }, MaterialTheme.colorScheme.secondary, icon = Icons.Outlined.ContentCopy)
                         onEdit?.takeIf { actionsEnabled }?.let { edit -> RoundedMenuItem(stringResource(R.string.comment_edit), { menu = false; edit() },
-                            MaterialTheme.colorScheme.primary, Icons.Outlined.Edit) }
+                            MaterialTheme.colorScheme.primary, icon = Icons.Outlined.Edit) }
                         onDelete?.takeIf { actionsEnabled }?.let { delete -> RoundedMenuItem(stringResource(R.string.comment_delete), { menu = false; delete() },
-                            MaterialTheme.colorScheme.error, Icons.Outlined.Delete) }
+                            MaterialTheme.colorScheme.error, icon = Icons.Outlined.Delete) }
                     }
                 }
                 if (!expanded) CommentCollapseButton(false, toggle)
@@ -158,7 +159,7 @@ internal fun ReleaseCommentCard(comment: ReleaseComment, baseUrl: String, onRele
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CompositionLocalProvider(LocalCommentHold provides openMenu) {
                             content.quotes.forEach { quote -> QuotedReply(quote, baseUrl, onRelease) }
-                            if (content.html.isNotBlank()) ReleaseBody(content.html, baseUrl, onRelease)
+                            if (content.html.isNotBlank()) ReleaseBody(content.html, baseUrl, onRelease, find = find)
                         }
                         if (comment.images.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(comment.images) { index, url ->

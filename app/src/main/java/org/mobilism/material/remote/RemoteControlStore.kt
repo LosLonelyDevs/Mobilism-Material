@@ -44,6 +44,7 @@ internal class RemoteControlStore(
     initialPoll: NoticePollPlan = NoticePollPlan(),
     private val savePoll: (NoticePollPlan) -> Unit = {},
     private val reschedule: (Int) -> Unit = {},
+    private val hasNetwork: () -> Boolean = { true },
 ) {
     @Volatile private var config = RemoteAppConfig()
     @Volatile private var fetchedAt: Long? = null
@@ -144,7 +145,13 @@ internal class RemoteControlStore(
     }
 
     suspend fun syncGates(version: Int) = lock.withLock {
-        val request = gates.beginSync(version) ?: return@withLock
+        gates.observeVersion(version)
+        if (gates.needsInstallCheck()) {
+            // A real signal can do the install check. Auth restoration alone waits for the worker or UI.
+            if (version > 0) pollConfig(force = false, background = true)
+            return@withLock
+        }
+        val request = gates.beginSync() ?: return@withLock
         try {
             val result = fetch(request)
             val values = result.gateValues ?: return@withLock
@@ -173,7 +180,10 @@ internal class RemoteControlStore(
         val age = attemptedAt?.let { now() - it } ?: poll.lastAttempt.takeIf {
             it >= 0 && (background || force || !poll.succeeded)
         }?.let { wall - it }
-        if (age != null && age in 0 until (if (force) 15_000L else poll.minutes * 60_000L)) return
+        if (gates.needsInstallCheck()) {
+            // Opening the app offline must not consume the worker's check.
+            if (!hasNetwork()) return
+        } else if (age != null && age in 0 until (if (force) 15_000L else poll.minutes * 60_000L)) return
         attemptedAt = now()
         poll = poll.copy(lastAttempt = wall, succeeded = false)
         savePoll(poll)
@@ -206,8 +216,10 @@ internal class RemoteControlStore(
             val prefs = context.getSharedPreferences("remote-notices", Context.MODE_PRIVATE)
             val notifications = RemoteNoticeNotifications(context, diagnostics)
             val gatePrefs = context.getSharedPreferences("feature-gates", Context.MODE_PRIVATE)
+            val updatedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
             return RemoteControlStore(RemoteConfigClient(BuildConfig.DAILY_USAGE_ENDPOINT)::fetch,
                 now = android.os.SystemClock::elapsedRealtime,
+                hasNetwork = { context.getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork != null },
                 initialPoll = NoticePollPlan(
                     prefs.getInt("poll-minutes", ApiRequestLimits.Defaults.noticePollIntervalMinutes)
                         .takeIf { it in 15..1440 } ?: ApiRequestLimits.Defaults.noticePollIntervalMinutes,
@@ -216,7 +228,8 @@ internal class RemoteControlStore(
                     .putLong("poll-at", plan.lastAttempt).putBoolean("poll-succeeded", plan.succeeded).apply() },
                 reschedule = { minutes -> RemoteNoticeSchedule.update(context, minutes) },
                 gates = FeatureGateCache({ gatePrefs.getString(it, null) }, { key, value -> gatePrefs.edit().putString(key, value).apply() },
-                    clientVersion = "${BuildConfig.VERSION_NAME}/${BuildConfig.VERSION_CODE}/${android.os.Build.VERSION.SDK_INT}", recordCheck = recordGateCheck),
+                    clientVersion = "${BuildConfig.VERSION_NAME}/${BuildConfig.VERSION_CODE}/${android.os.Build.VERSION.SDK_INT}/$updatedAt",
+                    recordCheck = recordGateCheck),
                 readDismissed = { prefs.getStringSet("dismissed", emptySet()).orEmpty().toSet() },
                 saveDismissed = { prefs.edit().putStringSet("dismissed", it).apply() }, androidApi = android.os.Build.VERSION.SDK_INT,
                 syncNotifications = notifications::sync, diagnostics = diagnostics)

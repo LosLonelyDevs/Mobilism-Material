@@ -24,13 +24,13 @@ class FollowingChecker(
     val installed = mutableInstalled.asStateFlow()
 
     suspend fun refreshInstalled() = withContext(Dispatchers.IO) {
-        val known = library.state.value.filter { it.watched }.mapNotNull { it.linkedPackage ?: ReleaseVersions.packageName(it.release) }
+        val known = library.state.value.filter { it.watched }.mapNotNull(FollowingVersions::packageName)
         val apps = (device.list() + known.mapNotNull(device::read)).distinctBy { it.packageName }
         mutableInstalled.value = apps
         library.state.value.filter { it.watched }.forEach { entry ->
             val current = FollowingVersions.matchingInstalled(entry, apps)
             if (entry.linkedPackage == null && current != null) library.linkPackage(entry.release.id, current.packageName)
-            if (current != null && FollowingVersions.evaluate(entry, current, emptyList()).update == null) notifications.cancel(entry.release.id)
+            if (FollowingVersions.evaluate(entry, current, emptyList()).update == null) notifications.cancel(entry.release.id)
         }
     }
 
@@ -46,7 +46,7 @@ class FollowingChecker(
             onProgress(next)
         }
         try {
-            val watched = library.state.value.filter { it.watched }
+            val watched = library.state.value.filter { it.watched && FollowingVersions.packageName(it) != null }
             if (watched.isEmpty()) return FollowCheckState()
             val policy = limits()
             val enabled = policy.followCacheBatchSize > 0
@@ -60,9 +60,11 @@ class FollowingChecker(
                 catch (_: Exception) { LatestAppsSnapshot(CacheOutcome.Failed) }
             val candidates = snapshot.releases
             val byName = candidates.groupBy { latestAppKey(ReleaseTitles.parse(it.title).name) }
+            val byPackage = candidates.groupBy(ReleaseVersions::packageName)
             val wanted = requested.map(::latestAppKey).toSet()
             refreshInstalled()
-            val watches = library.state.value.filter { it.watched }.sortedBy { it.checkedAt ?: 0L }
+            val watches = library.state.value.filter { it.watched && FollowingVersions.packageName(it) != null }
+                .sortedBy { it.checkedAt ?: 0L }
             val hits = mutableSetOf<Long>()
             val searched = mutableSetOf<Long>()
             for (entry in watches) {
@@ -70,12 +72,12 @@ class FollowingChecker(
                 val key = latestAppKey(ReleaseTitles.parse(entry.release.title).name)
                 if (key !in wanted) continue
                 searched.add(entry.release.id)
-                val matches = byName[key] ?: continue
+                val matches = byPackage[FollowingVersions.packageName(entry)] ?: continue
                 val current = FollowingVersions.matchingInstalled(entry, installed.value)
                 val baseline = FollowingVersions.baseline(entry, current)
                 val compatible = matches.filter { release ->
                     val title = ReleaseTitles.parse(release.title)
-                    ReleaseVersions.sameApp(release, entry.release) &&
+                    FollowingVersions.matches(entry, release) &&
                         (ReleaseVersions.isPreview(baseline) || !ReleaseVersions.isPreview(title)) &&
                         (ReleaseVersions.compare(title, baseline) ?: -1) >= 0
                 }

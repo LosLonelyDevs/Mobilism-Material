@@ -78,7 +78,7 @@ class ReleaseActionsTest {
         repository.signIn("Like Reader", "sample-password")
         try {
             lateinit var model: ReleaseViewModel
-            compose.runOnUiThread { model = ReleaseViewModel(6437968, repository, SavedStateHandle()) }
+            compose.runOnUiThread { model = ReleaseViewModel(6437968, repository, SavedStateHandle(), compose.activity::getString) }
             compose.setContent { MobilismTheme(theme = SolarizedDark, reduceMotion = true) {
                 val state by model.state.collectAsState()
                 ReleaseScreen(state, DebridState(), DownloadPreferences(), onBack = {}, onRetry = model::load,
@@ -91,10 +91,11 @@ class ReleaseActionsTest {
             compose.waitUntil(10_000) { model.state.value.release?.liked == true && !model.state.value.likeBusy }
             compose.onNodeWithContentDescription("Remove thumbs up").assertIsOn()
             assertEquals(true, repository.release(6437968).liked)
-            val watch = compose.onNodeWithContentDescription("Unwatch app").fetchSemanticsNode().boundsInRoot
+            val options = compose.onNodeWithContentDescription("Release options").fetchSemanticsNode().boundsInRoot
             val like = compose.onNodeWithContentDescription("Remove thumbs up").fetchSemanticsNode().boundsInRoot
-            assertTrue("Selected action circles need a visible gap", watch.left > like.right)
+            assertTrue("Toolbar actions need a visible gap", options.left > like.right)
             compose.onNodeWithContentDescription("Release options").performClick()
+            compose.onNodeWithText("Unfollow").assertIsDisplayed()
             compose.onNodeWithText("Clear downloaded mark").assertIsDisplayed().performClick()
             val directory = File(compose.activity.getExternalFilesDir(null), "download-polish")
             check(directory.mkdirs() || directory.isDirectory)

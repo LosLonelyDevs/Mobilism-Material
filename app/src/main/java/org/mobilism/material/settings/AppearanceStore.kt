@@ -29,6 +29,10 @@ data class SnowSettings(val opacity: Int = 75, val volume: Int = DEFAULT_VOLUME,
     }
 }
 
+internal val textSizeRange = 80..150 step 10
+
+enum class HapticLevel { Off, Light, Standard, Strong }
+
 data class AppearanceState(
     val themeId: String = ThemeCatalog.default.id,
     val font: AppFont = AppFont.Geist,
@@ -43,6 +47,8 @@ data class AppearanceState(
     val snow: SnowSettings = SnowSettings(),
     val browseTabs: List<BrowseTab> = BrowseTab.entries,
     val tabOrder: List<BrowseTab> = BrowseTab.entries,
+    val textSizePercent: Int = 100,
+    val hapticLevel: HapticLevel = HapticLevel.Standard,
 ) {
     val themes: List<ThemeDefinition> get() = ThemeCatalog.builtIn + customThemes
     fun visibleBrowseTabs(): List<BrowseTab> =
@@ -63,6 +69,9 @@ class AppearanceStore(private val context: Context) {
         font = AppFont.entries.firstOrNull { it.name == preferences.getString("font", null) } ?: AppFont.Geist,
         reduceMotion = preferences.getBoolean("reduce-motion", false),
         compactFeed = preferences.getBoolean("compact-feed", false),
+        textSizePercent = preferences.getInt("text-size-percent", 100).takeIf { it in textSizeRange } ?: 100,
+        hapticLevel = HapticLevel.entries.firstOrNull { it.name == preferences.getString("haptic-level", null) }
+            ?: HapticLevel.Standard,
         releaseOverviewFirst = preferences.getBoolean("release-overview-first", false),
         browseTabs = BrowseTab.entries.filter { it.name in preferences.getStringSet("browse-tabs", null).orEmpty() }
             .ifEmpty { BrowseTab.entries },
@@ -86,6 +95,8 @@ class AppearanceStore(private val context: Context) {
             ?.takeIf { it.isFile && it.length() in 1..MAX_FONT_BYTES && validFont(it) }
         val selected = savedSelection()
         mutableState.update { selected.copy(
+            textSizePercent = it.textSizePercent,
+            hapticLevel = it.hapticLevel,
             releaseTextCleanup = it.releaseTextCleanup,
             releaseOverviewFirst = it.releaseOverviewFirst,
             holidaySnow = it.holidaySnow,
@@ -141,6 +152,18 @@ class AppearanceStore(private val context: Context) {
     fun selectTheme(theme: ThemeDefinition) {
         preferences.edit().putString("theme", theme.id).apply()
         mutableState.update { it.copy(themeId = theme.id) }
+    }
+
+    fun setTextSizePercent(value: Int) {
+        if (value !in textSizeRange || value == mutableState.value.textSizePercent) return
+        preferences.edit().putInt("text-size-percent", value).apply()
+        mutableState.update { it.copy(textSizePercent = value) }
+    }
+
+    fun setHapticLevel(level: HapticLevel) {
+        if (level == mutableState.value.hapticLevel) return
+        preferences.edit().putString("haptic-level", level.name).apply()
+        mutableState.update { it.copy(hapticLevel = level) }
     }
 
     fun selectFont(font: AppFont) {

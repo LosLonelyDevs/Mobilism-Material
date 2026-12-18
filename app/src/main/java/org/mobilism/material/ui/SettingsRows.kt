@@ -26,22 +26,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import org.mobilism.material.R
 
 @Composable
 internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(),
-    content: LazyListScope.() -> Unit) {
+    topPadding: Dp = 16.dp, content: LazyListScope.() -> Unit) {
     // Keep the existing top gap outside the scrollable area while the strand is present.
-    val fixedTop = if (hasHolidayLights()) 16.dp else 0.dp
+    val fixedTop = if (hasHolidayLights()) topPadding else 0.dp
     LazyColumn(modifier.padding(top = fixedTop), state = state,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp - fixedTop, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPadding - fixedTop, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
 
@@ -88,12 +93,49 @@ internal fun SettingsNavigationRow(title: String, description: String?, icon: Im
 @Composable
 internal fun SettingsToggleRow(title: String, description: String?, icon: ImageVector?,
     checked: Boolean, modifier: Modifier = Modifier, subtitleLines: Int = 2, onCheckedChange: (Boolean) -> Unit) {
-    SettingsRow(title, description, icon, modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
+    val haptics = LocalHapticFeedback.current
+    SettingsRow(title, description, icon, modifier.toggleable(checked, role = Role.Switch) { next ->
+        haptics.performHapticFeedback(if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        onCheckedChange(next)
+    },
         subtitleLines = subtitleLines) {
         Switch(checked, onCheckedChange = null, thumbContent = if (checked) {
             { Icon(Icons.Outlined.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
         } else null)
     }
+}
+
+@Composable
+internal fun AppearanceToggle(title: String, description: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit,
+    subtitleLines: Int = 1) {
+    SettingsToggleRow(title, description, null, checked, Modifier.semantics { contentDescription = title },
+        subtitleLines, onCheckedChange)
+}
+
+@Composable
+internal fun SettingsPercentSlider(label: String, value: Int, range: IntProgression, onChange: (Int) -> Unit,
+    displayPercent: Int = value) {
+    val percent = stringResource(R.string.snow_percent, displayPercent)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(percent, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        SettingsSlider(label, value, range, onChange, percent)
+    }
+}
+
+@Composable
+internal fun SettingsSlider(label: String, value: Int, range: IntProgression, onChange: (Int) -> Unit,
+    valueDescription: String) {
+    Slider(value = value.toFloat(), onValueChange = {
+        onChange(range.first + ((it - range.first) / range.step).roundToInt() * range.step)
+    },
+        modifier = Modifier.padding(horizontal = 16.dp).semantics {
+            contentDescription = label
+            stateDescription = valueDescription
+        },
+        valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.count() - 2)
 }
 
 @Composable

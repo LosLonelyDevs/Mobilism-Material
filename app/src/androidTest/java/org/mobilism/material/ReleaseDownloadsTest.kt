@@ -7,6 +7,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
@@ -38,16 +40,74 @@ class ReleaseDownloadsTest {
 
     @Test fun shortcutOpensGroupedLinksAndClosingKeepsThePagePosition() {
         compose.setContent { MobilismTheme(reduceMotion = true) { Page(release) } }
-        val shortcut = compose.onNodeWithTag("open-downloads").assertIsDisplayed()
+        val shortcut = compose.onNodeWithTag("open-downloads").assertIsDisplayed().assertContentDescriptionEquals("Downloads")
+        compose.onAllNodesWithText("Downloads").assertCountEquals(1)
+        compose.onNodeWithText("Downloads").assertHasClickAction()
         val before = shortcut.fetchSemanticsNode().boundsInRoot
         shortcut.performClick()
         compose.onNodeWithTag("release-downloads-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("download-resize").assertDoesNotExist()
         val inSheet = hasAnyAncestor(hasTestTag("release-downloads-sheet"))
         compose.onNode(hasText("arm64-v8a") and inSheet).assertIsDisplayed()
         compose.onNode(hasTestTag("download:$link") and inSheet).performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Close downloads").performClick()
         compose.onNodeWithTag("release-downloads-sheet").assertDoesNotExist()
         org.junit.Assert.assertEquals(before, shortcut.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test fun releaseMenuGroupsPageIconsThenFollowAndHideAboveSortedActions() {
+        var following by mutableStateOf(false)
+        var largeText by mutableStateOf(false)
+        var hidden: Long? = null
+        val app = release.copy(section = org.mobilism.material.data.ContentSection.Apps)
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (largeText) 1.5f else 1f)) {
+                ReleaseScreen(ReleaseState(app, busy = false), DebridState(), DownloadPreferences(),
+                    onBack = {}, onRetry = {}, onMoreComments = {}, watched = following, downloaded = false,
+                    onWatch = { following = it }, onDownloaded = {}, onLike = {}, onActionMessageShown = {},
+                    onCategories = {}, onHide = { hidden = it.id })
+            }
+        } }
+        val like = compose.onNodeWithContentDescription("Thumbs up").fetchSemanticsNode().boundsInRoot
+        val download = compose.onNodeWithTag("open-downloads").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val options = compose.onNodeWithContentDescription("Release options")
+        org.junit.Assert.assertTrue(like.right < download.left && download.right < options.fetchSemanticsNode().boundsInRoot.left)
+        fun select(label: String): Int {
+            options.performClick()
+            val icons = listOf("Find on page", "Copy release URL", "Open in browser").map {
+                compose.onNodeWithText(it).assertDoesNotExist()
+                compose.onNodeWithContentDescription(it).assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().boundsInRoot
+            }
+            org.junit.Assert.assertTrue(icons.zipWithNext().all { (a, b) -> a.right < b.left && a.top == b.top })
+            fun bounds(name: String) = compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val follow = bounds(label)
+            val hide = bounds("Hide")
+            org.junit.Assert.assertTrue(icons.first().bottom < follow.top)
+            org.junit.Assert.assertTrue(follow.right < hide.left && follow.top == hide.top)
+            org.junit.Assert.assertTrue(hide.bottom < bounds("Manage Categories").top)
+            org.junit.Assert.assertTrue(bounds("Manage Categories").bottom < bounds("Mark as downloaded").top)
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val text = layouts.single()
+            org.junit.Assert.assertEquals(1, text.lineCount)
+            org.junit.Assert.assertFalse(text.isLineEllipsized(0))
+            org.junit.Assert.assertEquals(label.length, text.getLineEnd(0))
+            compose.onNodeWithText(label).performClick()
+            return text.size.height
+        }
+        val normalHeight = select("Follow")
+        compose.runOnIdle { org.junit.Assert.assertTrue(following); largeText = true }
+        org.junit.Assert.assertTrue(select("Unfollow") > normalHeight)
+        compose.runOnIdle { org.junit.Assert.assertFalse(following); largeText = false }
+        options.performClick()
+        compose.onNodeWithContentDescription("Copy release URL").performTouchInput { longClick() }
+        compose.onNodeWithText("Copy release URL").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Copy release URL").performClick()
+        compose.onNodeWithText("Hide").assertDoesNotExist()
+        options.performClick()
+        compose.onNodeWithText("Hide").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(app.id, hidden) }
     }
 
     @Test fun releasesWithoutLinksHaveNoDownloadsShortcut() {
@@ -123,21 +183,19 @@ class ReleaseDownloadsTest {
     @Test fun tourWaitsForDownloadsAndOnlyAppearsOnce() {
         val display = ReleaseDisplayStore(false) {}
         var current by mutableStateOf(release.copy(contentHtml = "<p>Description only.</p>"))
-        var enabled by mutableStateOf(true)
+        var enabled by mutableStateOf(false)
         compose.setContent { MobilismTheme(reduceMotion = true) {
             val seen by display.downloadsTourSeen.collectAsState()
             Page(current, overviewFirst = enabled, dismissTour = if (seen) null else display::dismissDownloadsTour)
         } }
         val tour = compose.onNodeWithText("Downloads moved here")
         tour.assertDoesNotExist()
-        compose.runOnIdle { enabled = false; current = release }
-        tour.assertDoesNotExist()
-        compose.runOnIdle { enabled = true }
+        compose.runOnIdle { current = release }
         tour.assertIsDisplayed()
         compose.onNodeWithTag("tour-downloads").performClick()
         compose.onNodeWithTag("release-downloads-sheet").assertIsDisplayed()
         compose.onNodeWithContentDescription("Close downloads").performClick()
-        compose.runOnIdle { current = release.copy(id = 99) }
+        compose.runOnIdle { enabled = true; current = release.copy(id = 99) }
         tour.assertDoesNotExist()
         compose.onNodeWithTag("open-downloads").assertIsDisplayed()
     }

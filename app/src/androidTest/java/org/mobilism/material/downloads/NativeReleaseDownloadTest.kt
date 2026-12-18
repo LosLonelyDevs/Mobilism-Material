@@ -150,8 +150,9 @@ class NativeReleaseDownloadTest {
                 override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { hostFailure = ioe }
             }).build()
         val library = AppLibraryStore(preferencesContext)
-        val broken = Release(901, "Broken Reader v2", "", null, 0, 0, 0, section = ContentSection.Apps)
-        val working = broken.copy(id = 902, title = "Working Reader v2")
+        val broken = Release(901, "Broken Reader v2", "", null, 0, 0, 0,
+            section = ContentSection.Apps, storePackage = "org.fixture.broken")
+        val working = broken.copy(id = 902, title = "Working Reader v2", storePackage = "org.fixture.working")
         library.watch(broken.copy(id = 801, title = "Broken Reader v1"), true)
         library.watch(working.copy(id = 802, title = "Working Reader v1"), true)
         lateinit var resolvedBatchUrl: String
@@ -177,7 +178,8 @@ class NativeReleaseDownloadTest {
             val landingPage = "https://files.example/landing.apk"
             val html = "<b>Download Instructions:</b><br>" + listOf(direct, wrapped, cancel, unavailable, landingPage)
                 .joinToString("<br>") { "<a href='$it'>File</a>" }
-            val release = Release(81, "Pocket Reader v1.2.3 [Premium]", "Fixture", null, 0, 0, 0, contentHtml = html, section = ContentSection.Apps)
+            val release = Release(81, "Pocket Reader v1.2.3 [Premium]", "Fixture", null, 0, 0, 0,
+                contentHtml = html, section = ContentSection.Apps, storePackage = "org.fixture.reader")
             library.watch(release.copy(id = 80, title = "Pocket Reader v1.0 [Premium]"), true)
             var settings by mutableStateOf(true)
             var batch by mutableStateOf(false)

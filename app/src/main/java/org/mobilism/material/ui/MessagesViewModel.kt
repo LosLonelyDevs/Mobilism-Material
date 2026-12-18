@@ -499,7 +499,7 @@ class MessagesViewModel(private val repository: MessagesRepository, private val 
     private fun sendFailureMessage(failure: Exception): String = when ((failure as? ApiFailure)?.kind) {
         FailureKind.Challenge -> text(R.string.message_verify_reconnect)
         FailureKind.Session, FailureKind.Credentials -> text(R.string.message_sign_in_reconnect)
-        else -> failure.forScreen().message
+        else -> failure.forScreen().message.ifBlank { text(R.string.error_unexpected) }
     }
 
     private fun updateMailbox(folder: MessageFolder, change: (MailboxState) -> MailboxState) {

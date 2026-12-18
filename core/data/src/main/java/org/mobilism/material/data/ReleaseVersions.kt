@@ -7,20 +7,24 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Conservative identity/version matching: never infer an update from posting date alone. */
 object ReleaseVersions {
-    fun packageName(release: Release): String? = Jsoup.parse(release.contentHtml).select("a[href]")
-        .mapNotNull { it.attr("href").toHttpUrlOrNull() }
-        .firstOrNull { it.host == "play.google.com" && it.encodedPath == "/store/apps/details" }
-        ?.queryParameter("id")?.takeIf { it.matches(Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+")) }
+    private val packageId = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+")
+
+    fun packageName(release: Release): String? = release.storePackage?.takeIf { it.length <= 255 && packageId.matches(it) }
+        ?: release.contentHtml.takeIf { it.isNotBlank() }?.let { Jsoup.parse(it).select("a[href]") }
+        ?.mapNotNull { it.attr("href").toHttpUrlOrNull() }
+        ?.firstOrNull { it.host == "play.google.com" && it.encodedPath == "/store/apps/details" }
+        ?.queryParameter("id")?.takeIf(packageId::matches)
 
     fun identity(release: Release): String = packageName(release)?.let { "package:$it" }
         ?: "title:" + normalizedName(ReleaseTitles.parse(release.title).name)
 
     private fun normalizedName(value: String) = value.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
 
+    internal fun samePlatform(first: Release, second: Release) =
+        television(ReleaseTitles.parse(first.title)) == television(ReleaseTitles.parse(second.title))
+
     fun sameApp(first: Release, second: Release): Boolean {
-        val firstTitle = ReleaseTitles.parse(first.title)
-        val secondTitle = ReleaseTitles.parse(second.title)
-        if (television(firstTitle) != television(secondTitle)) return false
+        if (!samePlatform(first, second)) return false
         val firstPackage = packageName(first)
         val secondPackage = packageName(second)
         if (firstPackage != null && secondPackage != null) return firstPackage == secondPackage

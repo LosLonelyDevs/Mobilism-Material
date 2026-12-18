@@ -71,13 +71,42 @@ class FollowingVersionsTest {
         assertEquals(3L, FollowingVersions.evaluate(entry, null, listOf(release(3, "3.0"))).update?.id)
     }
 
-    @Test fun matchingUsesPackageThenUniqueExactName() {
+    @Test fun matchingRequiresPackageEvenWhenOnlyOneInstalledNameMatches() {
         val known = LibraryEntry(release(1, "1.0"))
         assertEquals(installed("1.0"), FollowingVersions.matchingInstalled(known, listOf(installed("1.0"))))
         val noPackage = known.copy(release = known.release.copy(contentHtml = ""))
         val duplicate = installed("1.0").copy(packageName = "org.other")
+        assertNull(FollowingVersions.matchingInstalled(noPackage, listOf(duplicate)))
+        assertNull(FollowingVersions.evaluate(noPackage, null,
+            listOf(release(2, "2.0").copy(contentHtml = ""))).update)
         assertNull(FollowingVersions.matchingInstalled(noPackage, listOf(installed("1.0"), duplicate)))
         assertEquals(duplicate, FollowingVersions.matchingInstalled(noPackage.copy(linkedPackage = "org.other"), listOf(installed("1.0"), duplicate)))
+    }
+
+    @Test fun sameTitleCacheEntriesCannotOverridePackageOrSurviveAsSavedUpdates() {
+        val followed = release(1, "1.0")
+        val wrong = release(2, "9.0").copy(contentHtml = "", storePackage = "org.other")
+        val matching = release(3, "2.0").copy(title = "Renamed v2.0", contentHtml = "", storePackage = "org.example")
+        val unknown = release(4, "8.0").copy(contentHtml = "")
+        val saved = LibraryEntry(followed, watched = true, latest = wrong, update = wrong, acknowledged = wrong)
+        val restored = LibraryJson.decode(LibraryJson.encode(listOf(saved))).single()
+        assertNull(FollowingVersions.evaluate(restored, null, listOf(wrong, unknown)).update)
+        assertEquals(matching, FollowingVersions.evaluate(restored, null, listOf(wrong, matching)).update)
+        val linked = LibraryEntry(unknown, watched = true, linkedPackage = "org.example")
+        assertFalse(FollowingVersions.matches(linked, wrong))
+        assertTrue(FollowingVersions.matches(linked, matching))
+        assertFalse(FollowingVersions.matches(linked, matching.copy(title = "Renamed v2.0 [TV]")))
+    }
+
+    @Test fun independentPackagesCanBeFollowedAndDownloadedUnderTheSameName() {
+        val first = release(1, "1.0").copy(section = ContentSection.Apps)
+        val second = first.copy(id = 2, title = "Example v9.0", contentHtml = "", storePackage = "org.other")
+        val watch = AppLibrary.watch(emptyList(), first, true)
+        val downloaded = AppLibrary.completedDownload(watch, second)
+        assertEquals(first.id, downloaded.single { it.watched }.release.id)
+        val both = AppLibrary.watch(downloaded, second, true)
+        assertEquals(2, both.count { it.watched })
+        assertEquals(first.id, AppLibrary.watch(both, second, false).single { it.watched }.release.id)
     }
 
     @Test fun notificationsIgnoreSameVersionRepostsAndRejectTvAndBeta() {

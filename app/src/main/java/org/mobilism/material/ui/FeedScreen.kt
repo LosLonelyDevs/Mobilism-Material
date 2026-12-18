@@ -51,14 +51,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import org.mobilism.material.designsystem.AppTextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -67,6 +65,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -76,8 +76,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.mobilism.material.R
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -133,6 +131,7 @@ fun FeedScreen(
 ) {
     val theme = LocalAppTheme.current
     val sectionStyle = state.section.style()
+    val haptics = LocalHapticFeedback.current
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val listState = rememberSaveable(state.section, state.order, state.filters, saver = LazyListState.Saver) {
@@ -150,26 +149,8 @@ fun FeedScreen(
         customCategories = customCategories, onManageCategories = { showFilters = false; onManageCategories() },
     )
     val automatic = infiniteScroll && tab.isFeed && !state.awaitingMore && state.items.isNotEmpty()
-    var waiting by remember(listState, tab, state.page, automatic) { mutableStateOf(false) }
-    LaunchedEffect(automatic, listState, tab, state.page, state.items.size, state.busy, state.canLoadMore, state.error) {
-        if (automatic && !state.busy && state.canLoadMore && state.error == null) {
-            val readyAt = android.os.SystemClock.elapsedRealtime() + 3000L
-            fun nearEnd() = (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= state.items.size - 3
-            while (true) {
-                snapshotFlow { listState.isScrollInProgress && listState.lastScrolledForward && nearEnd() }.first { it }
-                waiting = true
-                try {
-                    delay((readyAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
-                    if (nearEnd()) {
-                        onMore()
-                        break
-                    }
-                } finally {
-                    waiting = false
-                }
-            }
-        }
-    }
+    val waiting = rememberPageRequest(listState, state.page, state.items.size,
+        automatic && !state.busy && state.canLoadMore && state.error == null, onMore)
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
@@ -267,13 +248,16 @@ fun FeedScreen(
                     tabs.forEach { item ->
                         val interaction = remember { MutableInteractionSource() }
                         Tab(
-                            selected = tab == item, onClick = { onTab(item) },
+                            selected = tab == item, onClick = {
+                                if (tab != item) haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                onTab(item)
+                            },
                             selectedContentColor = sectionStyle.accent,
                             interactionSource = interaction, modifier = Modifier.focusOutline(interaction),
                         ) {
                             Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 14.dp),
                                 contentAlignment = Alignment.Center) {
-                                Text(stringResource(item.labelRes), style = MaterialTheme.typography.labelMedium,
+                                Text(stringResource(item.labelRes), style = MaterialTheme.typography.titleSmall,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -307,11 +291,7 @@ fun FeedScreen(
                                             isNew = state.order == FeedOrder.Latest && release.id in state.newReleaseIds) { onRelease(release.id) }
                                     }
                                     if (automatic && (waiting || state.busy && !state.refreshing))
-                                        item(key = "next-page") {
-                                            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                                                androidx.compose.material3.ContainedLoadingIndicator()
-                                            }
-                                        }
+                                        item(key = "next-page") { NextPageIndicator(loading = true) }
                                     else if (state.busy && !state.refreshing)
                                         item(key = "loading") { LoadingState(stringResource(R.string.feed_loading), Modifier.fillMaxWidth()) }
                                     if (!state.busy && !waiting && state.page > 0 && state.error == null && state.canLoadMore)
@@ -319,6 +299,7 @@ fun FeedScreen(
                                             // A short page may fit without a scroll gesture.
                                             if (!automatic || !listState.canScrollBackward)
                                                 AppTextButton(stringResource(R.string.feed_more), onMore, Modifier.fillMaxWidth())
+                                            else NextPageIndicator(loading = false)
                                         }
                                     state.error?.let { error -> item(key = "error") {
                                         ErrorPanel(error, onRetry = if (state.items.isEmpty()) onRefresh else onMore)

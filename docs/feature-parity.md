@@ -15,8 +15,8 @@ Source audit against the local legacy manifest, drawer and action menus, setting
 - Premium settings for Mobilism Premium, MegaDebrid, Real-Debrid, TorBox, and Debrid-Link, with encrypted credentials, account verification, supported-host indicators, and direct link resolution. Downloads default to the browser. The internal downloader saves direct files and resolved links in a selected folder, with progress, cancellation, completion alerts, and optional ZIP, RAR, and 7z extraction.
 - Native release search with saved section/category/date filters, paginated results, artwork, empty/error states, and retry. Cards and release pages show the original post date.
 - My Applications with launcher-app discovery, installed-app search, optional system apps, downloaded marks, removal and Undo.
-- Release thumbs-up, visible watch/download controls, and optional auto-watch when opening a file host. Browser opens are a rough download signal, not completion tracking.
-- Following with installed-version baselines, automatic package/name matching, manual app linking, scheduled checks, and optional update notifications. Checks keep phone/TV and stable/preview releases separate. Following another version preserves downloaded history.
+- Release thumbs-up and Downloads in the toolbar. Follow app and Mark as downloaded are in the release menu. Opening a file host can automatically follow the app.
+- Following matches installed apps by package. If a release has no package, link it manually. Checks keep phone/TV and stable/preview releases separate. Following another version preserves downloaded history.
 
 ## Remaining functional work
 

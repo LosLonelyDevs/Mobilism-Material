@@ -22,13 +22,14 @@ import org.mobilism.material.R
 
 @Composable
 internal fun ModInfoContent(html: String, baseUrl: String, onRelease: (Long) -> Unit, descriptionTitle: String? = null,
-    modSection: Boolean = false) {
+    section: ReleaseSection) {
+    val modSection = section == ReleaseSection.Mod
     val formatting = LocalForumFormatting.current
     val parts = remember(html, baseUrl, formatting) {
         ModInfoFields.parse(html, baseUrl, formatting.markdown, formatting.imageLabel)
     }
     if (parts.isEmpty()) {
-        ReleaseBody(html, baseUrl, onRelease, cleanUp = true, descriptionTitle = descriptionTitle, modBullets = modSection)
+        ReleaseBody(html, baseUrl, onRelease, cleanUp = true, descriptionTitle = descriptionTitle, section = section)
         return
     }
     for ((index, part) in parts.withIndex()) {
@@ -37,7 +38,7 @@ internal fun ModInfoContent(html: String, baseUrl: String, onRelease: (Long) -> 
         }
         when (part) {
             is ModInfoPart.Body -> ReleaseBody(part.html, baseUrl, onRelease, cleanUp = true, allowMarkdown = false,
-                descriptionTitle = descriptionTitle.takeIf { index == 0 }, modBullets = modSection && index == 0)
+                descriptionTitle = descriptionTitle.takeIf { index == 0 }, section = section.takeUnless { modSection && index > 0 })
             is ModInfoPart.Densities -> ModInfoDropdown(stringResource(R.string.release_screen_densities),
                 pluralStringResource(R.plurals.release_density_count, part.values.size, part.values.size),
                 stringResource(R.string.release_dpi_values, part.values.joinToString(" · ")))

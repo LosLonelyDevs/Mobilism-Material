@@ -16,6 +16,59 @@ class AutomaticPaginationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val release = Release(42, "Example v2.0", "Author", null, 1, 0, 0, section = ContentSection.Apps)
 
+    @Test fun enabledLatestLoadsOnceAfterFastScrollThenWaitsForMoreMovement() {
+        var state by mutableStateOf(FeedState(page = 1, items = List(26) { release.copy(id = it + 1L) }))
+        var calls = 0
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            FeedScreen(state, AuthState.Guest, {}, {}, {}, {
+                calls++
+                state = state.copy(page = state.page + 1, items = state.items + release)
+            }, {}, {}, {}, {}, {}, CategoryState(), {}, {}, infiniteScroll = true)
+        } }
+        compose.onNodeWithTag("feed-list").performScrollToIndex(25)
+        compose.waitForIdle()
+        compose.waitUntil(6_000) { calls == 1 }
+        compose.mainClock.advanceTimeBy(3_100)
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(1, calls) }
+    }
+
+    @Test fun enabledTopLoadsAfterSwipingAndStopsAtEndOfSource() {
+        var state by mutableStateOf(FeedState(order = FeedOrder.Top, page = 1,
+            items = List(12) { release.copy(id = it + 1L) }))
+        var calls = 0
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            FeedScreen(state, AuthState.Guest, {}, {}, {}, {
+                calls++
+                state = state.copy(page = 2, canLoadMore = false)
+            }, {}, {}, {}, {}, {}, CategoryState(), {}, {}, infiniteScroll = true)
+        } }
+        val list = compose.onNodeWithTag("feed-list")
+        repeat(3) { list.performTouchInput { swipeUp() } }
+        compose.waitUntil(6_000) { calls == 1 }
+        list.performTouchInput { swipeUp() }
+        compose.runOnIdle { assertEquals(1, calls) }
+    }
+
+    @Test fun enabledSearchLoadsOnScrollWithDisabledProgressButton() {
+        var state by mutableStateOf(SearchState(query = "Example", submitted = "Example", page = 1,
+            items = List(24) { release.copy(id = it + 1L) }))
+        var calls = 0
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            SearchScreen(state, {}, {}, {}, {
+                calls++
+                state = state.copy(busy = true)
+            }, {}, {}, CategoryState(), {}, {}, infiniteScroll = true)
+        } }
+        val list = compose.onNodeWithTag("search-results")
+        list.performScrollToIndex(23)
+        compose.waitForIdle()
+        compose.waitUntil(6_000) { calls == 1 }
+        compose.onNodeWithText("Loading…").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText("Load more").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, calls) }
+    }
+
     @Test fun sparseFeedWaitsForExplicitContinuationAfterEveryEmptyBatch() {
         var state by mutableStateOf(FeedState(page = 1, awaitingMore = true,
             filters = FeedFilters(customCategoryIds = setOf("favorites"))))
@@ -25,7 +78,7 @@ class AutomaticPaginationTest {
                 calls++
                 state = state.copy(page = state.page + 1, awaitingMore = calls < 3, canLoadMore = calls < 3,
                     items = if (calls < 3) emptyList() else listOf(release))
-            }, {}, {}, {}, {}, {}, CategoryState(), {}, {})
+            }, {}, {}, {}, {}, {}, CategoryState(), {}, {}, infiniteScroll = true)
         } }
         compose.runOnIdle { assertEquals(0, calls) }
         repeat(3) {

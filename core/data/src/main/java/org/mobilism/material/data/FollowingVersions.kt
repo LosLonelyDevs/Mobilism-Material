@@ -10,23 +10,27 @@ object FollowingVersions {
         ReleaseTitle(it.name, it.version.trim().removePrefix("v"), it.versionCode.toString())
     } ?: ReleaseTitles.parse(entry.release.title)
 
+    fun packageName(entry: LibraryEntry) = entry.linkedPackage ?: ReleaseVersions.packageName(entry.release)
+
     fun matchingInstalled(entry: LibraryEntry, apps: List<InstalledVersion>): InstalledVersion? {
-        val known = entry.linkedPackage ?: entry.release.storePackage ?: ReleaseVersions.packageName(entry.release)
-        if (known != null) return apps.firstOrNull { it.packageName == known }
-        val name = normalize(ReleaseTitles.parse(entry.release.title).name)
-        return apps.filter { normalize(it.name) == name }.singleOrNull()
+        val known = packageName(entry) ?: return null
+        return apps.firstOrNull { it.packageName == known }
+    }
+
+    fun matches(entry: LibraryEntry, candidate: Release): Boolean {
+        if (candidate.id == entry.release.id) return true
+        val known = packageName(entry) ?: return false
+        if (ReleaseVersions.packageName(candidate) != known) return false
+        return ReleaseVersions.samePlatform(entry.release, candidate)
     }
 
     fun evaluate(entry: LibraryEntry, installed: InstalledVersion?, candidates: List<Release>): FollowingVersionResult {
         val current = baseline(entry, installed)
-        val linked = ReleaseVersions.packageName(entry.release) ?: entry.linkedPackage ?: installed?.packageName
-        val acknowledged = entry.acknowledged
+        val acknowledged = entry.acknowledged?.takeIf { matches(entry, it) }
         val acknowledgedTitle = acknowledged?.appTitle
         val eligible = (candidates + listOfNotNull(entry.latest, entry.update, entry.release)).distinctBy { it.id }
             .filter { candidate ->
-                val candidatePackage = ReleaseVersions.packageName(candidate)
-                ReleaseVersions.sameApp(candidate, entry.release) &&
-                    (linked == null || candidatePackage == null || candidatePackage == linked) &&
+                matches(entry, candidate) &&
                     (ReleaseVersions.isPreview(current) || !ReleaseVersions.isPreview(ReleaseTitles.parse(candidate.title))) &&
                     ReleaseVersions.compare(ReleaseTitles.parse(candidate.title), ReleaseTitles.parse(candidate.title)) != null
             }
@@ -54,6 +58,4 @@ object FollowingVersions {
         val title = ReleaseTitles.parse(release.title)
         return listOf(title.version?.lowercase(Locale.ROOT), title.build, ReleaseVersions.isPreview(title).toString()).joinToString("|")
     }
-
-    private fun normalize(value: String) = value.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
 }

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -124,25 +125,30 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
     dailyUsageEnabled: Boolean = true, onDailyUsage: (Boolean) -> Unit = {}, onUpdates: () -> Unit = {},
     customCategoriesEnabled: Boolean = true, onCustomCategories: (Boolean) -> Unit = {},
     hidden: List<HiddenRelease> = emptyList(), onUnhide: (HiddenRelease) -> Unit = {},
-    messageNotifications: (@Composable () -> Unit)? = null) {
+    onAccessibility: () -> Unit = {}, messageNotifications: (@Composable () -> Unit)? = null) {
     var premiumOpen by rememberSaveable { mutableStateOf(false) }
     var managingHidden by rememberSaveable { mutableStateOf(false) }
     if (managingHidden && hidden.isNotEmpty()) {
         BackHandler { managingHidden = false }
+        val sorted = remember(hidden) { Alphabetical.sorted(hidden, HiddenRelease::name) }
         Scaffold(topBar = { TopAppBar(title = { AppHeading(stringResource(R.string.hidden_releases), HeadingLevel.Page) },
             navigationIcon = { AppIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), { managingHidden = false }) }) }) { padding ->
-            SettingsList(Modifier.padding(padding)) {
-                items(hidden, key = { it.id }) { item ->
-                    val label = item.author?.let { stringResource(R.string.hidden_book_author, item.name, it) } ?: item.name
-                    SettingsRow(label, null, null, Modifier, leading = {
-                        ReleaseArtwork(item.thumbnail, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
-                            .testTag("filtered-artwork-${item.id}"),
-                            contentScale = ContentScale.Crop, error = painterResource(R.drawable.ic_mobilism))
-                    }) {
-                        androidx.compose.material3.TextButton(onClick = {
-                            if (hidden.size == 1) managingHidden = false
-                            onUnhide(item)
-                        }) { Text(stringResource(R.string.unhide_release)) }
+            SettingsList(Modifier.padding(padding), topPadding = 32.dp) {
+                items(sorted, key = { it.id }) { item ->
+                    AppSurface(Modifier.fillMaxWidth().testTag("hidden-release-${item.id}"), shape = MaterialTheme.shapes.large) {
+                        val label = item.author?.let { stringResource(R.string.hidden_book_author, item.name, it) } ?: item.name
+                        SettingsRow(label, null, null, Modifier, leading = {
+                            ReleaseArtwork(item.thumbnail, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.small)
+                                .testTag("filtered-artwork-${item.id}"),
+                                contentScale = ContentScale.Crop, error = painterResource(R.drawable.ic_mobilism))
+                        }) {
+                            ExpressiveButton(onClick = {
+                                if (hidden.size == 1) managingHidden = false
+                                onUnhide(item)
+                            }, compact = true, colors = ButtonDefaults.filledTonalButtonColors()) {
+                                Text(stringResource(R.string.unhide_release))
+                            }
+                        }
                     }
                 }
             }
@@ -163,7 +169,10 @@ fun SettingsScreen(state: DebridState, repository: DebridRepository, onAppearanc
     }) { insets ->
         SettingsList(Modifier.padding(insets), state = listState) {
             item("preferences-section") { SettingsSectionLabel(stringResource(R.string.settings_preferences)) }
-            item("appearance") { SettingsNavigationRow(stringResource(R.string.appearance_title), stringResource(R.string.settings_appearance_summary), Icons.Outlined.Palette, onAppearance) }
+            item("accessibility") {
+                SettingsNavigationRow(stringResource(R.string.settings_accessibility), null, Icons.Outlined.AccessibilityNew, onAccessibility)
+            }
+            item("appearance") { SettingsNavigationRow(stringResource(R.string.appearance_title), null, Icons.Outlined.Palette, onAppearance) }
             item("language") { LanguageSetting() }
             messageNotifications?.let { setting -> item("message-notifications") { setting() } }
             item("content") { ContentVisibilitySetting(hideAdult, onHideAdult) }

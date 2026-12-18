@@ -3,10 +3,18 @@ package org.mobilism.material
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -21,7 +29,12 @@ import org.mobilism.material.designsystem.AppFont
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.designsystem.ThemeCatalog
 import org.mobilism.material.settings.AppearanceStore
+import org.mobilism.material.settings.HapticLevel
+import org.mobilism.material.ui.AccessibilityScreen
 import org.mobilism.material.ui.AppearanceScreen
+import org.mobilism.material.ui.SettingsScreen
+import org.mobilism.material.data.DebridRepository
+import org.mobilism.material.data.DebridState
 
 @RunWith(AndroidJUnit4::class)
 class AppearanceOptionsTest {
@@ -30,6 +43,125 @@ class AppearanceOptionsTest {
     @Before @After fun clearAppearance() {
         compose.activity.getSharedPreferences("material-appearance", 0).edit().clear().commit()
         File(compose.activity.filesDir, "fonts").deleteRecursively()
+    }
+
+    @Test fun textSizeScalesSystemFontAndPersistsAcrossRestarts() {
+        val store = AppearanceStore(compose.activity)
+        val repository = DebridRepository(compose.activity)
+        val accessibility = androidx.compose.runtime.mutableStateOf(false)
+        var scale = 0f
+        compose.setContent {
+            val state by store.state.collectAsState()
+            val system = LocalDensity.current
+            AppAppearance(state) {
+                scale = LocalDensity.current.fontScale / system.fontScale
+                if (accessibility.value) AccessibilityScreen(state, store) { accessibility.value = false }
+                else SettingsScreen(DebridState(), repository, {}, {}, {}, onAccessibility = { accessibility.value = true })
+            }
+        }
+        compose.runOnIdle { assertEquals(1f, scale, 0.001f) }
+        compose.onNodeWithText("Accessibility").assertIsDisplayed().performClick()
+        val size = compose.onNodeWithContentDescription("Text size")
+        compose.onNodeWithText("System default").assertIsNotEnabled()
+        size.performScrollTo().assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress) { it(120f) }
+        compose.runOnIdle {
+            assertEquals(1.2f, scale, 0.001f)
+            assertEquals(120, AppearanceStore(compose.activity).state.value.textSizePercent)
+        }
+        compose.onNodeWithText("System default").performClick()
+        compose.runOnIdle { assertEquals(1f, scale, 0.001f) }
+    }
+
+    @Test fun accessibilityUsesAppearanceHeadingSpacingAndOwnsMotion() {
+        val store = AppearanceStore(compose.activity)
+        val accessibility = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            val state by store.state.collectAsState()
+            AppAppearance(state) {
+                if (accessibility.value) AccessibilityScreen(state, store) {}
+                else AppearanceScreen(state, store) {}
+            }
+        }
+        fun heading(label: String) = compose.onNodeWithText(label)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).getUnclippedBoundsInRoot()
+        val theme = heading("Theme")
+        compose.onNodeWithText("Motion").assertDoesNotExist()
+        compose.runOnIdle { accessibility.value = true }
+        val text = heading("Text size")
+        assertEquals(theme.top, text.top)
+        assertEquals(theme.left, text.left)
+        assertEquals(text.left, heading("Haptics").left)
+        val slider = compose.onNodeWithContentDescription("Text size")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100%"))
+            .getUnclippedBoundsInRoot()
+        compose.onNodeWithText("100%").assertDoesNotExist()
+        val reset = compose.onNodeWithText("System default").getUnclippedBoundsInRoot()
+        assertTrue(text.bottom < slider.top)
+        assertTrue(reset.top >= slider.bottom)
+        assertTrue(reset.left > (slider.left + slider.right) / 2)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Reduce motion"))
+        compose.onNodeWithText("Reduce motion").assertIsOff().performClick().assertIsOn()
+        assertTrue(AppearanceStore(compose.activity).state.value.reduceMotion)
+    }
+
+    @Test fun textSizeExtremesAndResetStayReachableWithLargeSystemText() {
+        val store = AppearanceStore(compose.activity)
+        var scale = 0f
+        compose.setContent {
+            val state by store.state.collectAsState()
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                AppAppearance(state) {
+                    scale = LocalDensity.current.fontScale
+                    AccessibilityScreen(state, store) {}
+                }
+            }
+        }
+        val size = compose.onNodeWithContentDescription("Text size")
+        for (percent in listOf(80, 150)) {
+            size.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(percent.toFloat()) }
+            compose.runOnIdle { assertEquals(2f * percent / 100, scale, 0.001f) }
+        }
+        compose.onNodeWithText("Strong").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("System default").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(2f, scale, 0.001f) }
+    }
+
+    @Test fun hapticChoicesPreviewPersistAndOffSuppressesLongPress() {
+        val store = AppearanceStore(compose.activity)
+        val events = mutableListOf<HapticFeedbackType>()
+        val platform = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                events += hapticFeedbackType
+            }
+        }
+        lateinit var feedback: HapticFeedback
+        compose.setContent {
+            val state by store.state.collectAsState()
+            CompositionLocalProvider(LocalHapticFeedback provides platform) {
+                AppAppearance(state) {
+                    feedback = LocalHapticFeedback.current
+                    AccessibilityScreen(state, store) {}
+                }
+            }
+        }
+        compose.onNodeWithText("Standard").assertIsSelected()
+        compose.runOnIdle { assertTrue(events.isEmpty()) }
+        compose.onNodeWithText("Light").performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle { assertEquals(HapticFeedbackType.TextHandleMove, events.last()) }
+        compose.onNodeWithText("Strong").performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle {
+            assertEquals(HapticFeedbackType.LongPress, events.last())
+            assertEquals(HapticLevel.Strong, AppearanceStore(compose.activity).state.value.hapticLevel)
+            events.clear()
+        }
+        compose.onNodeWithText("Off").performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle {
+            feedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            assertTrue(events.isEmpty())
+            assertEquals(HapticLevel.Off, AppearanceStore(compose.activity).state.value.hapticLevel)
+        }
+        compose.onNodeWithText("Standard").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(HapticFeedbackType.VirtualKey, events.last()) }
     }
 
     @Test fun overviewRequiresOptInAndHidesWhenGateCloses() {

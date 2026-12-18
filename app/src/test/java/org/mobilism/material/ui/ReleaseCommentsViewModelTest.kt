@@ -11,9 +11,19 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.mobilism.material.data.*
+import org.mobilism.material.R
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReleaseCommentsViewModelTest {
+    private fun textFor(id: Int) = when (id) {
+        R.string.discussion_comment_posted -> "Comment posted"
+        R.string.discussion_check_before_reposting -> "Posting could not be confirmed. Check the comments before trying again."
+        R.string.release_like_verified -> "Forum verified. Tap thumbs up again."
+        R.string.release_like_added -> "Thumbs up added"
+        R.string.release_like_removed -> "Thumbs up removed"
+        else -> error("Unexpected resource $id")
+    }
+
     private val dispatcher = StandardTestDispatcher()
     @Before fun setMain() = Dispatchers.setMain(dispatcher)
     @After fun resetMain() = Dispatchers.resetMain()
@@ -21,7 +31,7 @@ class ReleaseCommentsViewModelTest {
     @Test fun challengedLikeRequiresVerificationAndAnotherExplicitTap() = runTest(dispatcher) {
         val repo = Repository()
         val saved = SavedStateHandle()
-        val model = ReleaseViewModel(42, repo, saved)
+        val model = ReleaseViewModel(42, repo, saved, ::textFor)
         advanceUntilIdle()
         repo.likeFailure = ApiFailure(FailureKind.Challenge, "Browser verification required", 403)
         model.toggleLike()
@@ -39,7 +49,7 @@ class ReleaseCommentsViewModelTest {
         advanceUntilIdle()
         assertEquals(12725286L, repo.likes.last().likeId)
         assertEquals(true, model.state.value.release!!.liked)
-        val restored = ReleaseViewModel(42, repo, saved)
+        val restored = ReleaseViewModel(42, repo, saved, ::textFor)
         advanceUntilIdle()
         restored.toggleLike()
         advanceUntilIdle()
@@ -48,7 +58,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun cancellingLikeVerificationDoesNotChangeTheReaction() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         repo.likeFailure = ApiFailure(FailureKind.Challenge, "Browser verification required", 403)
         model.toggleLike()
@@ -63,7 +73,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun postIsExplicitAndDuplicateTapsOnlySendOnce() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         model.openComposer()
         model.editComment("  Thanks & hello\nSecond line  ")
@@ -91,7 +101,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun blankOverlongAndGuestCommentsCannotPost() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         model.editComment(" \n ")
         model.postComment()
@@ -108,7 +118,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun uncertainDeliveryKeepsDraftAndNeverRetriesAutomatically() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         model.openComposer()
         model.editComment("Keep this draft")
@@ -130,7 +140,7 @@ class ReleaseCommentsViewModelTest {
     @Test fun serverValidationShowsItsMessageAndKeepsDraft() = runTest(dispatcher) {
         for (status in listOf(200, 429)) {
             val repo = Repository()
-            val model = ReleaseViewModel(42, repo, SavedStateHandle())
+            val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
             advanceUntilIdle()
             model.editComment("Please keep me")
             model.postComment()
@@ -144,7 +154,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun confirmedPostSurvivesRefreshFailureAndCannotBeResent() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         model.editComment("Accepted")
         repo.commentFailure = ApiFailure(FailureKind.Connection, "Offline")
@@ -161,7 +171,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun refreshDeduplicatesConfirmedCommentAndRestartsPagination() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         model.editComment("Accepted")
         repo.comments = CommentPage(listOf(ReleaseComments.posted(99, "Reader", "Server content", 1)), true)
@@ -180,7 +190,7 @@ class ReleaseCommentsViewModelTest {
         val saved = SavedStateHandle(mapOf("comment-draft" to "Interrupted draft", "comment-open" to true,
             "comment-pending" to true))
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, saved)
+        val model = ReleaseViewModel(42, repo, saved, ::textFor)
         advanceUntilIdle()
         assertEquals("Interrupted draft", model.state.value.composer.draft)
         assertTrue(model.state.value.composer.open)
@@ -194,7 +204,7 @@ class ReleaseCommentsViewModelTest {
             comments = CommentPage(listOf(ReleaseComments.posted(1, "Reader", "Older", 1)), true)
             pendingPageTwo = CompletableDeferred()
         }
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         assertTrue(repo.pages.isEmpty())
         model.loadComments()
@@ -216,12 +226,12 @@ class ReleaseCommentsViewModelTest {
     @Test fun replyTargetSurvivesCloseAndRestoreAndPostsTheCommentId() = runTest(dispatcher) {
         val repo = Repository()
         val saved = SavedStateHandle()
-        val model = ReleaseViewModel(42, repo, saved)
+        val model = ReleaseViewModel(42, repo, saved, ::textFor)
         advanceUntilIdle()
         model.editComment("My draft")
         model.replyToComment(ReleaseComments.posted(77, "Author", "Original text", 1))
         model.closeComposer()
-        val restored = ReleaseViewModel(42, repo, saved)
+        val restored = ReleaseViewModel(42, repo, saved, ::textFor)
         advanceUntilIdle()
         assertEquals(77L, restored.state.value.composer.replyTo!!.id)
         assertEquals("My draft", restored.state.value.composer.draft)
@@ -238,7 +248,7 @@ class ReleaseCommentsViewModelTest {
 
     @Test fun removingReplyPreservesDraftAndGuestCannotSelectTarget() = runTest(dispatcher) {
         val repo = Repository()
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         val comment = ReleaseComments.posted(77, "Author", "Original", 1)
         model.editComment("Keep this")
@@ -255,7 +265,7 @@ class ReleaseCommentsViewModelTest {
         val repo = Repository()
         val original = ReleaseComments.posted(77, "Author", "Original", 1)
         repo.comments = CommentPage(listOf(original), true)
-        val model = ReleaseViewModel(42, repo, SavedStateHandle())
+        val model = ReleaseViewModel(42, repo, SavedStateHandle(), ::textFor)
         advanceUntilIdle()
         model.editComment("Unfinished reply")
         model.replyToComment(original)

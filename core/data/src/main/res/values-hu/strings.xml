@@ -23,6 +23,7 @@
     <string name="debrid_hosts_unavailable">A hoszt támogatás betöltése nem sikerült. Próbálja újra.</string>
     <string name="debrid_connect_account">Jelentkezzen be ide: %1$s a Prémium fiókja csatlakoztatásához.</string>
     <string name="debrid_disabled">A kísérleti prémium szolgáltatások le vannak tiltva.</string>
+    <string name="debrid_provider_disabled">%1$s jelenleg nem érhető el.</string>
     <string name="debrid_saved_key_unreadable">A mentett kulcs nem olvasható. Adja meg újra.</string>
     <string name="premium_matching_forum_login">Jelentkezzen be a fórumra a csatlakoztatott Prémium szolgáltatások használatához.</string>
     <string name="login_response_missing">A szerver nem adott vissza bejelentkezési munkamenetet. Kérjük, próbálja újra.</string>
@@ -100,5 +101,4 @@
     <string name="debrid_link_unresolved">A Debrid-Link nem tudta feloldani ezt a hivatkozást. Próbáljon meg egy másik fájlmegosztót, vagy nyissa meg az eredeti hivatkozást.</string>
     <string name="debrid_link_multiple_files">Ez a hivatkozás több fájlt tartalmaz. Nyissa meg a böngészőben.</string>
     <string name="debrid_link_processing">A Debrid-Link még készíti elő ezt a fájlt. Próbálja újra később.</string>
-    <string name="debrid_provider_disabled">%1$s jelenleg nem érhető el.</string>
 </resources>

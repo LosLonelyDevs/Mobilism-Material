@@ -168,6 +168,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
     val followPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val app = context.applicationContext as MobilismApplication
     val gates by app.remoteControl.featureGates.collectAsStateWithLifecycle()
+    val infiniteScroll = remember(gates) { gates[org.mobilism.material.data.FeatureGate.InfiniteScroll] }
     val overviewAvailable = remember(gates) {
         gates[org.mobilism.material.data.FeatureGate.ShowReleaseOverviewFirst]
     }
@@ -258,7 +259,6 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 loadedHome.copy(latest = loadedHome.latest.visible(), popular = loadedHome.popular.visible(),
                     discovery = loadedHome.discovery.visible()).withViewedArtwork(viewedArtwork)
             }
-            val infiniteScroll = remember(gates) { gates[org.mobilism.material.data.FeatureGate.InfiniteScroll] }
             val visibleTabs = appearance.visibleBrowseTabs()
             var tab by rememberSaveable(feed.section) {
                 mutableStateOf(openingTab?.takeIf { it in visibleTabs } ?: visibleTabs.first())
@@ -380,6 +380,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val searchCategories by search.categories.collectAsStateWithLifecycle()
             val recentQueries by search.recentQueries.collectAsStateWithLifecycle()
             SearchScreen(state, search::editQuery, search::submit, search::selectScope, search::loadMore,
+                infiniteScroll = infiniteScroll,
                 categories = searchCategories, onLoadCategories = search::loadCategories, onFilters = search::applyFilters,
                 recentQueries = recentQueries, onRecentQuery = search::searchRecent,
                 onRemoveRecent = search::removeRecent, onClearRecent = search::clearRecent,
@@ -489,6 +490,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val dailyUsageEnabled by app.dailyUsage.enabled.collectAsStateWithLifecycle()
             val hideAdult by model.contentPreferences.hideAdult.collectAsStateWithLifecycle()
             SettingsScreen(debrid, model.debrid, onAppearance = { nav.navigate("appearance") },
+                onAccessibility = { nav.navigate("accessibility") },
                 onDownloads = { nav.navigate("download-preferences") }, onBack = { nav.popBackStack() },
                 hideAdult = hideAdult, onHideAdult = model.contentPreferences::hideAdult,
                 hidden = hidden, onUnhide = model.contentPreferences::unhide,
@@ -533,6 +535,9 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
         composable("download-preferences") {
             DownloadSettingsScreen(downloads, model.downloads, model.debrid, onBack = { nav.popBackStack() }, auth = auth)
         }
+        composable("accessibility") {
+            AccessibilityScreen(appearance, model.appearance) { nav.popBackStack() }
+        }
         composable("appearance") {
             AppearanceScreen(appearance, model.appearance, onTabs = { nav.navigate("appearance/tabs") },
                 overviewAvailable = overviewAvailable, onBack = { nav.popBackStack() })
@@ -564,7 +569,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             val forum = args.getLong("forum").takeIf { it >= 0 }
             val access: TopicAccess = viewModel(viewModelStoreOwner = entry)
             val detail: ReleaseViewModel = viewModel(viewModelStoreOwner = entry, factory = viewModelFactory {
-                initializer { ReleaseViewModel(id, model.repository, createSavedStateHandle()) { topicId ->
+                initializer { ReleaseViewModel(id, model.repository, createSavedStateHandle(), app::getString) { topicId ->
                     access.open(app) { app.repository.openTopic(topicId, forum) }
                 } }
             })
@@ -632,7 +637,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
                 onResolveDownload = model.debrid::resolve,
                 descriptionExpanded = descriptionExpanded, onDescriptionExpanded = app.releaseDisplay::setDescriptionExpanded,
                 onDownloadHosts = model.downloads::discover,
-                watched = library.any { item -> item.watched && state.release?.let { org.mobilism.material.data.ReleaseVersions.sameApp(item.release, it) } == true },
+                watched = library.any { item -> item.watched && state.release?.let { org.mobilism.material.data.FollowingVersions.matches(item, it) } == true },
                 downloaded = library.any { it.downloaded && it.release.id == state.release?.id },
                 onWatch = { enabled -> state.release?.let {
                     model.library.watch(it, enabled)

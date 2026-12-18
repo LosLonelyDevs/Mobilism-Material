@@ -57,7 +57,7 @@ data class FeedFilters(
     val categoryIds: Set<Long> = emptySet(),
     val postedFrom: java.time.LocalDate? = null,
     val postedThrough: java.time.LocalDate? = null,
-    val searchSort: SearchSort = SearchSort.Newest,
+    val searchSort: SearchSort = SearchSort.Activity,
     val customCategoryIds: Set<String> = emptySet(),
     val bookFormats: Set<BookFormat> = emptySet(),
 ) {

@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 import org.mobilism.material.designsystem.LocalReducedMotion
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.settings.AppearanceStore
-import org.mobilism.material.ui.AppearanceScreen
+import org.mobilism.material.ui.AccessibilityScreen
 import org.mobilism.material.settings.SnowSettings
 import org.mobilism.material.ui.BrowseHolidayLights
 import org.mobilism.material.ui.HolidaySnowHost
@@ -67,7 +67,7 @@ class HolidaySnowfallTest {
                 val appearance by store.state.collectAsState()
                 MobilismTheme(reduceMotion = true) {
                     HolidaySnowHost(rememberHolidaySnowAvailable(flags[gate]), enabled = true) {
-                        AppearanceScreen(appearance, store) {}
+                        AccessibilityScreen(appearance, store) {}
                     }
                 }
             }
@@ -95,7 +95,7 @@ class HolidaySnowfallTest {
                 val state by store.state.collectAsState()
                 MobilismTheme(reduceMotion = true) {
                     HolidaySnowHost(available.value, state.holidaySnow) {
-                        AppearanceScreen(state, store) {}
+                        AccessibilityScreen(state, store) {}
                     }
                 }
             }
@@ -138,7 +138,7 @@ class HolidaySnowfallTest {
                 val state by store.state.collectAsState()
                 MobilismTheme {
                     HolidaySnowHost(available.value, state.holidaySnow, state.snow) {
-                        AppearanceScreen(state, store) {}
+                        AccessibilityScreen(state, store) {}
                     }
                 }
             }

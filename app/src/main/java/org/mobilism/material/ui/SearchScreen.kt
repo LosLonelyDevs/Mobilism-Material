@@ -71,11 +71,16 @@ fun SearchScreen(
     onRecentQuery: (String) -> Unit = {},
     onRemoveRecent: (String) -> Unit = {},
     onClearRecent: () -> Unit = {},
+    infiniteScroll: Boolean = false,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val list = rememberSaveable(state.submitted, state.scope, state.filters, saver = LazyListState.Saver) {
         LazyListState()
     }
+    val automatic = infiniteScroll && !state.awaitingMore && state.items.isNotEmpty() &&
+        state.submitted.isNotBlank() && state.query.trim() == state.submitted
+    val waiting = rememberPageRequest(list, state.page, state.items.size,
+        automatic && !state.busy && state.canLoadMore && state.error == null, onMore)
     var filters by remember { mutableStateOf(false) }
     var showReleaseFilters by remember { mutableStateOf(false) }
     val openFilters = { keyboard?.hide(); onLoadCategories(); showReleaseFilters = true }
@@ -130,7 +135,7 @@ fun SearchScreen(
                     ExpressiveButton(submit, compact = true, enabled = state.query.isNotBlank()) { Text(stringResource(R.string.search_title)) }
                     AppIconButton(Icons.Outlined.FilterList, stringResource(R.string.search_release_filters), openFilters)
                 }
-                val sorted = state.filters.searchSort != org.mobilism.material.data.SearchSort.Newest
+                val sorted = state.filters.searchSort != org.mobilism.material.data.SearchSort.Activity
                 ActiveFilterSummary(state.filters, openFilters, { onFilters(FeedFilters()) }, categories.items, showSearchSort = sorted)
                 LazyColumn(state = list, modifier = Modifier.weight(1f).testTag("search-results"),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp,
@@ -139,13 +144,16 @@ fun SearchScreen(
                     items(state.items, key = { it.id }) { release ->
                         ReleaseCard(release, MaterialTheme.colorScheme.primary) { onRelease(release.id) }
                     }
-                    if (state.busy) item { LoadingState(state.sortingMatches?.let { pluralStringResource(R.plurals.search_checking_dates, it, it) }
+                    if (automatic && (waiting || state.busy)) item { NextPageIndicator(loading = true) }
+                    else if (state.busy) item { LoadingState(state.sortingMatches?.let { pluralStringResource(R.plurals.search_checking_dates, it, it) }
                         ?: stringResource(R.string.search_searching), Modifier.fillMaxWidth()) }
                     state.error?.let { error -> item { ErrorPanel(error, onRetry = onMore) } }
-                    if (!state.busy && state.error == null && state.submitted.isNotBlank() && state.page > 0 && state.canLoadMore) item {
+                    if (!state.busy && !waiting && state.error == null && state.submitted.isNotBlank() && state.page > 0 && state.canLoadMore) item {
                         if (state.awaitingMore) Text(stringResource(R.string.search_no_recent_matches),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ExpressiveButton(onMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feed_more)) }
+                        if (!automatic || !list.canScrollBackward)
+                            ExpressiveButton(onMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.feed_more)) }
+                        else NextPageIndicator(loading = false)
                     }
                     val showRecent = state.query.isBlank() && state.submitted.isBlank() && state.items.isEmpty() &&
                         !state.busy && state.error == null && recentQueries.isNotEmpty()

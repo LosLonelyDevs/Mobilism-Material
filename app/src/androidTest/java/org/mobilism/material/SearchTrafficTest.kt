@@ -47,7 +47,8 @@ class SearchTrafficTest {
                 diagnostics = DiagnosticLogger { cacheEvents.add(it) }, publishMatches = publish, searchError = { "Fixture failure" })
         fun followApps() {
             ('A'..'L').forEachIndexed { index, letter ->
-                library.watch(Release(index + 1L, "Fixture $letter v1.0", "", null, 1, 0, 0, section = ContentSection.Apps), true)
+                library.watch(Release(index + 1L, "Fixture $letter v1.0", "", null, 1, 0, 0,
+                    section = ContentSection.Apps, storePackage = "org.fixture.$letter"), true)
             }
             assertEquals(12, library.state.value.count { it.watched })
         }
@@ -124,11 +125,13 @@ class SearchTrafficTest {
 
     @Test fun anExistingFallbackFillsTheNextDevicesCacheWithoutAnotherSearch() = runBlocking {
         val fixture = Fixture(searchBody = """{"releases":[
-            {"id":61,"subject":"Fixture A v2.0","date":1700000061,"name":"Example"},
+            {"id":61,"subject":"Fixture A v2.0","date":1700000061,"name":"Example",
+                "content":"<a href='https://play.google.com/store/apps/details?id=org.fixture.a'>Store</a>"},
             {"id":62,"subject":"Fixture A Reader v3.0","date":1700000062,"name":"Example"},
-            {"id":63,"subject":"Fixture B v1.5","date":1700000063,"name":"Example"}]}""")
-        val first = Release(1, "Fixture A v1.0", "", null, 1, 0, 0, section = ContentSection.Apps)
-        val second = first.copy(id = 2, title = "Fixture B v1.0")
+            {"id":63,"subject":"Fixture B v1.5","date":1700000063,"name":"Example",
+                "content":"<a href='https://play.google.com/store/apps/details?id=org.fixture.b'>Store</a>"}]}""")
+        val first = Release(1, "Fixture A v1.0", "", null, 1, 0, 0, section = ContentSection.Apps, storePackage = "org.fixture.a")
+        val second = first.copy(id = 2, title = "Fixture B v1.0", storePackage = "org.fixture.b")
         val batch = mutableListOf<LatestAppsPage>()
         listOf(first, second).forEach { fixture.library.watch(it, true) }
         val result = fixture.checker(publish = { batch.add(it) }).check()
@@ -234,6 +237,22 @@ class SearchTrafficTest {
         assertEquals(5, fixture.calls)
         assertEquals(5, checker.check().done)
         assertEquals(10, fixture.calls)
+    }
+
+    @Test fun wrongPackageDoesNotBlockDirectMatchAndUnlinkedTitleDoesNotTriggerSearch() = runBlocking {
+        val fixture = Fixture(searchBody = """{"releases":[
+            {"id":62,"subject":"Device Info System & CPU Info v3.0","date":1700000062,"name":"Example",
+                "content":"<a href='https://play.google.com/store/apps/details?id=org.fixture.right'>Store</a>"}]}""")
+        val first = Release(1, "Device Info System & CPU Info v1.0", "", null, 1, 0, 0,
+            section = ContentSection.Apps, storePackage = "org.fixture.right")
+        val wrong = first.copy(id = 61, title = "Device Info System & CPU Info v9.0", storePackage = "org.fixture.wrong")
+        fixture.library.watch(first, true)
+        fixture.library.watch(first.copy(id = 2, title = "Unknown v1.0", storePackage = null), true)
+        val result = fixture.checker(latest = { listOf(wrong) }).check()
+        assertEquals(1, result.done)
+        assertEquals(1, fixture.calls)
+        assertEquals(62L, fixture.library.state.value.single { it.release.id == 1L }.update?.id)
+        assertNull(fixture.library.state.value.single { it.release.id == 2L }.update)
     }
 
     @Test fun aCompatibleMatchUsesTheCacheAndOnlyMissesUseTheDirectBatch() = runBlocking {

@@ -17,6 +17,31 @@ class SearchViewModelTest {
     @Before fun setMain() = Dispatchers.setMain(dispatcher)
     @After fun resetMain() = Dispatchers.resetMain()
 
+    @Test fun defaultSearchDisplaysTheFirstActivityPageWithoutReadingAhead() = runTest(dispatcher) {
+        val repository = SearchRepository()
+        val first = Release(1, "Example v1", "", null, 1, 0, 0)
+        repository.response = ReleasePage(listOf(first), true)
+        val model = SearchViewModel(repository, SearchScope.All, "Example")
+        advanceUntilIdle()
+        assertEquals(SearchSort.Activity, repository.requests.single().filters.searchSort)
+        assertEquals(listOf(first), model.state.value.items)
+        assertTrue(model.state.value.canLoadMore)
+    }
+
+    @Test fun dateSortAppliesToThisQueryAndNewSearchKeepsOtherFilters() = runTest(dispatcher) {
+        val repository = SearchRepository()
+        val model = SearchViewModel(repository, SearchScope.Apps, "Example")
+        advanceUntilIdle()
+        val filters = FeedFilters(categoryIds = setOf(5L), searchSort = SearchSort.Newest)
+        model.applyFilters(filters)
+        advanceUntilIdle()
+        assertEquals(filters, repository.requests.last().filters)
+        model.editQuery("Another")
+        model.submit()
+        advanceUntilIdle()
+        assertEquals(filters.copy(searchSort = SearchSort.Activity), repository.requests.last().filters)
+    }
+
     @Test fun repeatedSubmitDoesNotRestartAnActiveSearch() = runTest(dispatcher) {
         val repository = SearchRepository()
         val model = SearchViewModel(repository, SearchScope.Apps, "Example")

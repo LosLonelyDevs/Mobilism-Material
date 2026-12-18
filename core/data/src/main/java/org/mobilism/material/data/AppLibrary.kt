@@ -22,12 +22,12 @@ data class LibraryEntry(
 /** Local release records. A watch follows one app; downloaded history keeps individual releases. */
 object AppLibrary {
     fun linkedFollowPackages(entries: List<LibraryEntry>): Set<String> = entries.asSequence().filter { it.watched }
-        .mapNotNull { it.linkedPackage ?: it.release.storePackage ?: ReleaseVersions.packageName(it.release) }.toSet()
+        .mapNotNull(FollowingVersions::packageName).toSet()
 
     fun watch(entries: List<LibraryEntry>, release: Release, enabled: Boolean): List<LibraryEntry> {
-        val previous = entries.firstOrNull { it.watched && ReleaseVersions.sameApp(it.release, release) }
+        val previous = entries.firstOrNull { it.watched && FollowingVersions.matches(it, release) }
         val result = entries.map { entry ->
-            if (ReleaseVersions.sameApp(entry.release, release)) entry.copy(watched = false, update = null, checkedAt = null) else entry
+            if (entry.watched && FollowingVersions.matches(entry, release)) entry.copy(watched = false, update = null, checkedAt = null) else entry
         }.toMutableList()
         if (enabled) {
             val index = result.indexOfFirst { it.release.id == release.id }
@@ -55,7 +55,7 @@ object AppLibrary {
         val saved = result.filter { it.watched || it.downloaded }
         // Opening an older release must not move an existing watch backwards.
         return if (enabled && autoWatch && release.section == ContentSection.Apps &&
-            saved.none { it.watched && ReleaseVersions.sameApp(it.release, release) }) {
+            saved.none { it.watched && FollowingVersions.matches(it, release) }) {
             watch(saved, release, true)
         } else saved
     }
@@ -71,11 +71,9 @@ object AppLibrary {
     fun completedDownload(entries: List<LibraryEntry>, release: Release): List<LibraryEntry> {
         val saved = downloaded(entries, release, true)
         if (release.section != ContentSection.Apps) return saved
-        val candidatePackage = release.storePackage ?: ReleaseVersions.packageName(release)
         val previous = saved.singleOrNull { entry ->
-            val knownPackage = entry.linkedPackage ?: entry.release.storePackage ?: ReleaseVersions.packageName(entry.release)
-            entry.watched && ReleaseVersions.isNewer(release, entry.release) &&
-                (candidatePackage == null || knownPackage == null || candidatePackage == knownPackage)
+            entry.watched && release.id != entry.release.id && FollowingVersions.matches(entry, release) &&
+                ReleaseVersions.newerThan(release.appTitle, entry.release.appTitle)
         } ?: return saved
         val newer = FollowingVersions.evaluate(previous, null, listOf(release)).latest
             ?.takeIf { ReleaseVersions.isNewer(it, release) }
@@ -91,7 +89,7 @@ object AppLibrary {
 
     fun restore(entries: List<LibraryEntry>, entry: LibraryEntry): List<LibraryEntry> {
         val existing = entries.firstOrNull { it.release.id == entry.release.id }
-        val otherWatch = entries.any { it.release.id != entry.release.id && it.watched && ReleaseVersions.sameApp(it.release, entry.release) }
+        val otherWatch = entries.any { it.release.id != entry.release.id && it.watched && FollowingVersions.matches(it, entry.release) }
         val restored = entry.copy(watched = existing?.watched == true || (entry.watched && !otherWatch),
             downloaded = existing?.downloaded == true || entry.downloaded,
             downloadedAt = if (existing?.downloaded == true) existing.downloadedAt else entry.downloadedAt)

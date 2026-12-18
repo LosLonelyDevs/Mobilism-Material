@@ -16,11 +16,13 @@ before resolving a download.
 **ShowReleaseOverviewFirst** (`show_release_overview_first`) defaults off. A pass shows
 **Show release overview first** in Appearance. Users must turn it on to get the new layout.
 Closing the gate hides the switch and restores the standard layout while keeping their choice.
+Downloads stays in the toolbar and Follow stays in the release menu in both layouts.
 
-**InfiniteScroll** (`infinite_scroll`) defaults off. Latest and Top show Load more until the gate passes.
+**InfiniteScroll** (`infinite_scroll`) defaults off. Latest, Top and Search show Load more until the gate passes.
 With the gate on, scrolling near the end queues one page. Automatic requests wait at least three seconds
 between page starts and respect the existing read limits, cooldowns and Retry-After. Each additional
-page needs more scrolling. Empty filtered batches and collapsed versions still require a tap.
+page needs more scrolling. A short list that fits on screen, an empty filtered batch or a Top
+page with no new rows still needs a tap. Search defaults to Latest activity, the server's order.
 
 Open **Gates** from the top bar or Overview. The owner has access. Admins can grant or revoke **Gates** under **Users**.
 
@@ -36,7 +38,9 @@ To use a dashboard-created gate in Android, register its permanent ID in `servic
 
 **Metrics sampling (%)** controls independent sampling at each client gate read. The default is 0. At 100 every eligible read counts. Rates take effect on the next personalized gate refresh. Checks use the gate boolean before any calendar or UI conditions. Participating clients batch check and pass counts by gate and UTC day with the next daily usage report. The card shows the last seven completed days with reported samples. Pass rate is passes divided by sampled checks. The service discards incoming samples for gates currently at 0%.
 
-Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration. Regular gate checks run at most once per 24 hours per account for the same app and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
+Android checks gates through its existing personalized POST to `/api/app-config`. It supplies a username hash or null for a guest. The service reads app version and build from the installed app's User-Agent. Android API targeting requires a client that sends the API level. Missing fields cannot satisfy a condition that needs them. The private response contains only resolved IDs and booleans alongside the usual app configuration.
+
+Android schedules a check when an update installs, even if the last check ran minutes ago. It waits for a connection and respects Retry-After. Opening the app can complete the same check first. The installation timestamp stays on the device. Regular checks run at most once per 24 hours per account on that installation and Android version. Cached values survive restarts and failed checks. Missing keys in a successful response return to their compiled fallbacks.
 
 For an urgent change, save the rules first. Choose **Gates > Request gate sync** and confirm once. This increments the shared sync version. Creating, editing, enabling or disabling a gate leaves the version alone. The number confirms the request. Devices do not report delivery.
 

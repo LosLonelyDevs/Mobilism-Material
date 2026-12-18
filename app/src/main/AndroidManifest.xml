@@ -27,6 +27,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MobilismMaterial"
         android:usesCleartextTraffic="false">
+        <receiver android:name=".remote.AppUpdateGateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"

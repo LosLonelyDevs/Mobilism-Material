@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import org.mobilism.material.data.MobilismRepository
 import org.mobilism.material.data.Release
 import org.mobilism.material.data.SearchScope
+import org.mobilism.material.data.SearchSort
 import org.mobilism.material.data.ContentSection
 import org.mobilism.material.data.FeedFilters
 
@@ -88,7 +89,7 @@ class SearchViewModel(
         if (value.isBlank()) {
             job?.cancel()
             pager = null
-            mutableState.update { SearchState(query = value, scope = it.scope, filters = it.filters) }
+            mutableState.update { SearchState(query = value, scope = it.scope, filters = effectiveFilters(it.scope)) }
         } else mutableState.update { it.copy(query = value) }
     }
 
@@ -111,7 +112,9 @@ class SearchViewModel(
         val query = snapshot.query.trim()
         if (job?.isActive == true && query == snapshot.submitted) return
         job?.cancel()
-        mutableState.value = SearchState(query = snapshot.query, submitted = query, scope = snapshot.scope, filters = snapshot.filters)
+        val filters = if (snapshot.submitted.isNotBlank() && query != snapshot.submitted)
+            effectiveFilters(snapshot.scope) else snapshot.filters
+        mutableState.value = SearchState(query = snapshot.query, submitted = query, scope = snapshot.scope, filters = filters)
         if (query.isNotEmpty()) { history.record(query); loadMore() }
     }
 
@@ -129,9 +132,10 @@ class SearchViewModel(
     fun applyFilters(filters: FeedFilters) {
         if (!filters.validDates || filters == mutableState.value.filters) return
         val snapshot = mutableState.value
-        savedFilters[snapshot.scope] = if (customCategoriesEnabled?.value == true) filters
-            else filters.copy(customCategoryIds = savedFilters.getValue(snapshot.scope).customCategoryIds)
-        snapshot.scope.section?.let { onFiltersChanged(it, filters) }
+        val defaults = filters.copy(searchSort = SearchSort.Activity)
+        savedFilters[snapshot.scope] = if (customCategoriesEnabled?.value == true) defaults
+            else defaults.copy(customCategoryIds = savedFilters.getValue(snapshot.scope).customCategoryIds)
+        snapshot.scope.section?.let { onFiltersChanged(it, defaults) }
         job?.cancel()
         mutableState.value = SearchState(query = snapshot.query, submitted = snapshot.submitted, scope = snapshot.scope, filters = filters)
         if (snapshot.submitted.isNotBlank()) loadMore()

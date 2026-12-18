@@ -154,8 +154,10 @@ internal fun ReleaseDownloadsSheet(releaseId: Long, title: String, groups: List<
 internal fun ReleaseDownloadGroup(releaseId: Long, group: DownloadGroup, baseUrl: String, debrid: DebridState,
     requests: DownloadRequestTracker, onResolve: suspend (String) -> String, onOpened: () -> Unit,
     snackbar: SnackbarHostState, onRelease: (Long) -> Unit, onBeforeHelp: () -> Unit = {},
-    downloadFile: (suspend (String, suspend () -> String) -> Unit)? = null) {
-    var expanded by rememberSaveable(releaseId, group.id, group.collapsed) { mutableStateOf(!group.collapsed) }
+    downloadFile: (suspend (String, suspend () -> String) -> Unit)? = null,
+    highlights: Map<String, FindHighlights> = emptyMap(), findPrefix: String = "") {
+    var userExpanded by rememberSaveable(releaseId, group.id, group.collapsed) { mutableStateOf(!group.collapsed) }
+    val expanded = userExpanded || highlights.keys.any { it.startsWith(findPrefix) }
     val stateLabel = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     val motion = MaterialTheme.motionScheme
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, motion.fastSpatialSpec(), label = "Download group chevron")
@@ -163,7 +165,7 @@ internal fun ReleaseDownloadGroup(releaseId: Long, group: DownloadGroup, baseUrl
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.medium)
             .semantics { stateDescription = stateLabel }
-            .clickable(role = Role.Button, onClick = { expanded = !expanded })
+            .clickable(role = Role.Button, onClick = { userExpanded = !expanded })
             .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             val titleStyle = MaterialTheme.typography.titleSmall
@@ -175,7 +177,7 @@ internal fun ReleaseDownloadGroup(releaseId: Long, group: DownloadGroup, baseUrl
             enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
             exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec())) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (group.notesHtml.isNotBlank()) DownloadNotes(group.notesHtml, baseUrl, onRelease, onBeforeHelp)
+                if (group.notesHtml.isNotBlank()) DownloadNotes(group.notesHtml, baseUrl, onRelease, onBeforeHelp, highlights, findPrefix)
                 group.links.forEach { link ->
                     DownloadLinkRow(link, debrid, onOpened, resolveLink = onResolve, requests = requests,
                         downloadFile = downloadFile, snackbar = snackbar)

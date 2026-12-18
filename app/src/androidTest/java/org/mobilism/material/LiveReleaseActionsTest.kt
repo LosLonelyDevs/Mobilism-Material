@@ -119,7 +119,7 @@ class LiveReleaseActionsTest {
                 repository.signIn(credentials.getString("username"), credentials.getString("password"))
                 lateinit var first: ReleaseViewModel
                 compose.runOnUiThread {
-                    first = ReleaseViewModel(6437968, repository, SavedStateHandle())
+                    first = ReleaseViewModel(6437968, repository, SavedStateHandle(), compose.activity::getString)
                     activeModel = first
                 }
                 awaitRelease(first)
@@ -132,7 +132,7 @@ class LiveReleaseActionsTest {
                 restored.restoreSession()
                 lateinit var second: ReleaseViewModel
                 compose.runOnUiThread {
-                    second = ReleaseViewModel(6437968, restored, SavedStateHandle())
+                    second = ReleaseViewModel(6437968, restored, SavedStateHandle(), compose.activity::getString)
                     activeModel = second
                 }
                 awaitRelease(second)

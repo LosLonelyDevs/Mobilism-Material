@@ -29,7 +29,8 @@ class FollowingScreenTest {
     @Test fun checkmarkAcknowledgesOnlyTheDisplayedVersion() {
         val activity = compose.activity
         val library = AppLibraryStore(activity)
-        val release = Release(648180400L, "Example Tools v13.2 build 49", "", null, 10, 0, 0)
+        val release = Release(648180400L, "Example Tools v13.2 build 49", "", null, 10, 0, 0,
+            storePackage = "test.example.tools")
         val installed = listOf(InstalledVersion("test.example.tools", "Example Tools", "1.3.2", 49))
         library.watch(release, true)
         try {
@@ -60,7 +61,8 @@ class FollowingScreenTest {
         val library = AppLibraryStore(activity)
         val notifications = FollowingNotifications(activity)
         val entries = listOf("Reader v1.0", "Camera v2.0").mapIndexed { index, title ->
-            val release = Release(index.toLong() + 1, title, "Sample", null, 0, 0, 0)
+            val release = Release(index.toLong() + 1, title, "Sample", null, 0, 0, 0,
+                storePackage = if (index == 0) "fixture.reader" else "fixture.camera")
             LibraryEntry(release, watched = true, latest = if (index == 0) release.copy(id = 3, title = "Reader v3.0") else null)
         }
         var refreshes = 0

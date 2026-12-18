@@ -6,7 +6,14 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -14,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.mobilism.material.designsystem.MobilismTheme
 import org.mobilism.material.designsystem.resolveAppTheme
+import org.mobilism.material.settings.AppearanceState
+import org.mobilism.material.settings.HapticLevel
 import org.mobilism.material.ui.MobilismApp
 import org.mobilism.material.ui.HolidaySnowHost
 import org.mobilism.material.ui.rememberHolidaySnowAvailable
@@ -35,6 +44,32 @@ import org.mobilism.material.data.FeatureGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+
+@Composable
+internal fun AppAppearance(appearance: AppearanceState, content: @Composable () -> Unit) {
+    val system = LocalDensity.current
+    val scaled = remember(system, appearance.textSizePercent) {
+        if (appearance.textSizePercent == 100) system
+        else Density(system.density, system.fontScale * appearance.textSizePercent / 100f)
+    }
+    val platform = LocalHapticFeedback.current
+    val haptics = remember(platform, appearance.hapticLevel) {
+        object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                val effect = when (appearance.hapticLevel) {
+                    HapticLevel.Off -> return
+                    HapticLevel.Light -> HapticFeedbackType.TextHandleMove
+                    HapticLevel.Standard -> hapticFeedbackType
+                    HapticLevel.Strong -> HapticFeedbackType.LongPress
+                }
+                platform.performHapticFeedback(effect)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalDensity provides scaled, LocalHapticFeedback provides haptics) {
+        MobilismTheme(appearance.theme, appearance.font, appearance.reduceMotion, appearance.customFontFile, content)
+    }
+}
 
 class MainActivity : AppCompatActivity() {
     private var notificationRelease by mutableStateOf<Long?>(null)
@@ -103,7 +138,7 @@ class MainActivity : AppCompatActivity() {
                     else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            MobilismTheme(theme, appearance.font, appearance.reduceMotion, appearance.customFontFile) {
+            AppAppearance(appearance) {
                 HolidaySnowHost(rememberHolidaySnowAvailable(snowGate), appearance.holidaySnow, appearance.snow) {
                     org.mobilism.material.ui.ConnectionRecoveryHost(app.connectionRecovery) {
                         MobilismApp(app, notificationRelease, fromNotification = fromNotification, notificationMessage = notificationMessage, linkedPost = linkedPost) {

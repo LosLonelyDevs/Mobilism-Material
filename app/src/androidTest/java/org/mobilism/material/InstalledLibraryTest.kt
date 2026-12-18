@@ -59,7 +59,7 @@ class InstalledLibraryTest {
         val watched = Release(9, "Fixture v1", "", null, 1, 0, 0, section = ContentSection.Apps)
         store.watch(watched, true)
         store.linkPackage(9, "org.local.1")
-        store.watch(watched.copy(id = 10, title = "App 04 v1.0"), true)
+        store.watch(watched.copy(id = 10, title = "App 04 v1.0", storePackage = "org.local.4"), true)
         val apps = (1..30).map { i -> InstalledApp("org.local.$i", "App ${i.toString().padStart(2, '0')}", "1",
             ColorDrawable(Color.BLUE), i == 30) }
         val searched = mutableListOf<String>()

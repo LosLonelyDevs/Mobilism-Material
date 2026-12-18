@@ -126,6 +126,37 @@ class ForumFormattingPreviewTest {
         assertTrue(original.getSpans(start, start + notice.length, StyleSpan::class.java).isNotEmpty())
     }
 
+    @Test fun onlyVersionLabelsUseHeadingSpansInStyledChangelogs() {
+        val html = "<b>• v.6<br>Visual alerts enabled<br>Settings -&gt; Map and Display<br><br>" +
+            "v.7<br>Additional features enabled<br>Live POIs<br>Live parking space availability<br><br>" +
+            "v.7a<br>Play Store updates disabled</b><br><br>v.7b<br>Created with a different package name."
+        val options = ForumFormattingOptions(cleanUpReleaseText = true, section = ReleaseSection.Changes)
+        for (markdown in listOf(false, true)) {
+            val text = forumText(html, base, options.copy(markdown = markdown))
+            assertTrue(text.toString(), text.startsWith("v.6\nVisual alerts enabled\nSettings"))
+            assertTrue(text.toString(), text.contains("Display\n\nv.7\nAdditional features enabled\nLive POIs"))
+            for (label in listOf("v.6", "v.7", "v.7a", "v.7b", "Visual alerts", "Live POIs", "Play Store", "Created with")) {
+                val at = text.indexOf(label)
+                assertTrue(label, at >= 0)
+                val heading = label.startsWith("v.")
+                assertEquals(label, heading, text.getSpans(at, at + 1, StyleSpan::class.java).isNotEmpty())
+                assertEquals(label, heading, text.getSpans(at, at + 1, ForegroundColorSpan::class.java).isNotEmpty())
+                if (!heading) assertTrue(label, text.getSpans(at, at + 1, RelativeSizeSpan::class.java).isEmpty())
+            }
+        }
+        compose.setContent { MobilismTheme(reduceMotion = true) {
+            CompositionLocalProvider(LocalForumFormatting provides ForumFormattingOptions(cleanUpReleaseText = true)) {
+                val release = Release(1, "Navigation", "Uploader", null, 0, 0, 0, section = ContentSection.Apps,
+                    contentHtml = "<b>What's new:</b><br>$html")
+                ReleaseScreen(ReleaseState(release, busy = false), DebridState(), DownloadPreferences(),
+                    onBack = {}, onRetry = {}, onMoreComments = {}, watched = false, downloaded = false,
+                    onWatch = {}, onDownloaded = {}, onLike = {}, onActionMessageShown = {})
+            }
+        } }
+        compose.onNodeWithTag("release-content").performScrollToKey(ReleaseSection.Changes)
+        capture("08-version-history")
+    }
+
     @Test fun captureOriginalCleanupMarkdownAndCombinedReleaseCards() {
         val options = mutableStateOf(ForumFormattingOptions())
         val content = mutableStateOf(releaseFixture)
@@ -179,8 +210,14 @@ class ForumFormattingPreviewTest {
         localeCount.assertDoesNotExist()
         compose.runOnIdle { styled.value = true }
         localeCount.assertIsDisplayed()
-        compose.onNodeWithText("120 · 160 · 240 · 320 · 480 · 640 dpi").assertIsDisplayed()
+        val densities = compose.onNodeWithText("Screen densities")
+        val values = compose.onNodeWithText("120 · 160 · 240 · 320 · 480 · 640 dpi")
+        values.assertDoesNotExist()
+        densities.performClick()
+        values.assertIsDisplayed()
         capture("07-mod-info")
+        densities.performClick()
+        values.assertDoesNotExist()
         localeCount.performClick()
         compose.onNodeWithText(languages).assertIsDisplayed()
         localeCount.performClick()

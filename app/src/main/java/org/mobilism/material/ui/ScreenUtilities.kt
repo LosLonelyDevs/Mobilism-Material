@@ -62,7 +62,7 @@ fun ErrorPanel(error: ScreenError, modifier: Modifier = Modifier, onRetry: (() -
         shape = MaterialTheme.shapes.large,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(error.message, style = MaterialTheme.typography.bodyMedium)
+            Text(error.message.ifBlank { stringResource(R.string.error_unexpected) }, style = MaterialTheme.typography.bodyMedium)
             if (onVerify != null) AppTextButton(stringResource(R.string.verification_verify_forum_access), onVerify)
             else if (error.verificationSite != null) AppTextButton(stringResource(R.string.verification_verify_connection), {
                 if (recovery == null) verify = true

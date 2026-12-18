@@ -31,9 +31,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.stateDescription
-import kotlin.math.roundToInt
-import org.mobilism.material.settings.SnowSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.mobilism.material.R
@@ -51,7 +48,6 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
 fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () -> Unit,
     overviewAvailable: Boolean = false, onBack: () -> Unit) {
     var showThemes by remember { mutableStateOf(false) }
-    val holidaySnowAvailable = LocalHolidaySnowAvailable.current
     if (showThemes) {
         ThemePicker(state, onDismiss = { showThemes = false }, onSelect = {
             store.selectTheme(it)
@@ -84,52 +80,8 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () 
             }
             item { SettingsSectionLabel(stringResource(R.string.appearance_font)) }
             item { Box(Modifier.padding(horizontal = 16.dp)) { FontPicker(state, store) } }
-            item { SettingsSectionLabel(stringResource(R.string.appearance_motion)) }
-            if (holidaySnowAvailable) item {
-                AppearanceToggle(stringResource(R.string.appearance_holiday_snow), null,
-                    state.holidaySnow, store::setHolidaySnow)
-            }
-            if (holidaySnowAvailable && state.holidaySnow) {
-                item {
-                    SnowSlider(stringResource(R.string.snow_opacity), state.snow.opacity,
-                        SnowSettings.opacityRange, store::setSnowOpacity)
-                }
-                item {
-                    SnowSlider(stringResource(R.string.snow_volume), state.snow.volume,
-                        SnowSettings.volumeRange, store::setSnowVolume, state.snow.volumePercent)
-                }
-            }
-            if (holidaySnowAvailable) item {
-                AppearanceToggle(stringResource(R.string.holiday_lights), null, state.snow.lights, store::setHolidayLights)
-            }
-            item {
-                AppearanceToggle(stringResource(R.string.appearance_reduce_motion), stringResource(R.string.appearance_reduce_motion_summary),
-                    state.reduceMotion, store::reduceMotion)
-            }
         }
     }
-}
-
-@Composable
-private fun SnowSlider(label: String, value: Int, range: IntProgression, onChange: (Int) -> Unit,
-    displayPercent: Int = value) {
-    val percent = stringResource(R.string.snow_percent, displayPercent)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(percent, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-        }
-        Slider(value = value.toFloat(), onValueChange = { onChange(it.roundToInt()) },
-            modifier = Modifier.semantics { contentDescription = label; stateDescription = percent },
-            valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.count() - 2)
-    }
-}
-
-@Composable
-private fun AppearanceToggle(title: String, description: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit,
-    subtitleLines: Int = 2) {
-    SettingsToggleRow(title, description, null, checked, Modifier.semantics { contentDescription = title },
-        subtitleLines, onCheckedChange)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

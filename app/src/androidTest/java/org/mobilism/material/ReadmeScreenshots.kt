@@ -122,7 +122,7 @@ class ReadmeScreenshots {
 
     @Test fun downloads() {
         releaseScreen()
-        compose.onNodeWithTag("open-downloads").performScrollTo().performClick()
+        compose.onNodeWithTag("open-downloads").assertIsDisplayed().performClick()
         compose.onNodeWithTag("release-downloads-sheet").assertIsDisplayed()
         compose.onAllNodesWithText("Rapidgator").onFirst().assertExists()
         compose.onNodeWithText("Uploadrar").assertExists()
@@ -248,7 +248,7 @@ class ReadmeScreenshots {
     @Test fun hostOpenSignalsDownloadButCopyDoesNot() {
         var downloads = 0
         releaseScreen(onDownloaded = { if (it) downloads++ })
-        compose.onNodeWithTag("open-downloads").performScrollTo().performClick()
+        compose.onNodeWithTag("open-downloads").assertIsDisplayed().performClick()
         compose.onNodeWithTag("release-downloads-sheet").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Copy Rapidgator link").onFirst().performClick()
         compose.runOnIdle { assertEquals(0, downloads) }

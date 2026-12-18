@@ -9,7 +9,7 @@ class ForumFormattingTest {
     @Test fun boldModBulletsBecomeBodyTextWithoutChangingHeadingsOrLinks() {
         val html = "<b>◉ Removed ads<br>◉ Removed telemetry<br>◉ Removed <a href='/info'>restrictions</a></b><br><b>New Features</b>"
         val formatted = ForumFormatting.format(html, "https://example.org/",
-            ForumFormattingOptions(cleanUpReleaseText = true, modBullets = true))
+            ForumFormattingOptions(cleanUpReleaseText = true, section = ReleaseSection.Mod))
         val body = Jsoup.parseBodyFragment(formatted).body()
         assertEquals(listOf("Removed ads", "Removed telemetry", "Removed restrictions"), body.select("li").eachText())
         assertTrue(body.select("li b, li strong, li big").isEmpty())
@@ -31,6 +31,46 @@ class ForumFormattingTest {
     }
 
     private val base = "https://forum.mobilism.org/"
+    private val changes = ForumFormattingOptions(cleanUpReleaseText = true, section = ReleaseSection.Changes)
+
+    @Test fun versionLabelsAreHeadingsEvenWhenThePostBoldsSeveralVersionsTogether() {
+        val source = "<b>What's new:</b><br><strong>• v.6<br>Visual alerts enabled<br>Settings -&gt; Map and Display" +
+            "<br><br>v.7<br>Additional features enabled<br>Live POIs<br><br>v.7a<br>Play Store updates disabled</strong>" +
+            "<br><br>v.7b<br>Created with a different package name."
+        val part = ReleaseSections.parse(source, cleanUp = true).single { it.kind == ReleaseSection.Changes }
+        for (markdown in listOf(false, true)) {
+            val html = ForumFormatting.format(part.html, base, changes.copy(markdown = markdown))
+            val body = Jsoup.parseBodyFragment(html).body()
+            assertEquals(html, listOf("v.6", "v.7", "v.7a", "v.7b"), body.select("h4").eachText())
+            assertTrue(html, body.select("strong, b, big, li").isEmpty())
+            assertEquals(html, listOf("Visual alerts enabled", "Settings -> Map and Display", "Additional features enabled",
+                "Live POIs", "Play Store updates disabled", "Created with a different package name."), body.select("p").eachText())
+        }
+    }
+
+    @Test fun versionNotesPreserveInlineEmphasisLinksListsAndCode() {
+        val source = "<h2>v.7<br>Live Parking Spaces<br>v.7a<br>Settings updated</h2>" +
+            "<p><b>Important:</b> follow <a href='/help'>these steps</a></p>" +
+            "<strong>• First change<br>• Second change</strong><pre>v.8</pre>"
+        val body = Jsoup.parseBodyFragment(ForumFormatting.format(source, base, changes)).body()
+        assertEquals(listOf("v.7", "v.7a"), body.select("h4").eachText())
+        assertEquals("Important:", body.select("b, strong").text())
+        assertEquals("https://forum.mobilism.org/help", body.select("a").attr("href"))
+        assertEquals(listOf("First change", "Second change"), body.select("li").eachText())
+        assertEquals("v.8", body.select("pre").text())
+        assertEquals(source, ForumFormatting.format(source, base, changes.copy(cleanUpReleaseText = false)))
+        assertEquals(1, format(source, cleanup = true).select("h2").size)
+    }
+
+    @Test fun markdownUnderlinesDoNotEnlargeWholeVersionHistories() {
+        val source = "• v.6<br>Visual alerts enabled<br>v.7a<br>Updates disabled<br>---<br>v.7b<br>Different package"
+        val html = ForumFormatting.format(source, base, changes.copy(markdown = true))
+        val body = Jsoup.parseBodyFragment(html).body()
+        assertEquals(html, listOf("v.6", "v.7a", "v.7b"), body.select("h4").eachText())
+        assertEquals(html, listOf("Visual alerts enabled", "Updates disabled", "Different package"), body.select("p").eachText())
+        assertTrue(body.select("h2").isEmpty())
+    }
+
     private fun format(html: String, cleanup: Boolean = false, markdown: Boolean = false) =
         Jsoup.parseBodyFragment(ForumFormatting.format(html, base, ForumFormattingOptions(cleanup, markdown, imageLabel = "Image")), base).body()
 
