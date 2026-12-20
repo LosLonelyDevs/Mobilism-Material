@@ -178,7 +178,7 @@
     <string name="release_followed">Alkalmazás követve</string>
     <string name="release_unfollowed">Alkalmazás követése leállítva</string>
     <string name="release_follow">Követés</string>
-    <string name="release_unfollow">Kikövetés</string>
+    <string name="release_unfollow">Követés leállítása</string>
     <string name="release_categories">Kategóriák kezelése</string>
     <string name="category_manage">Kezelés</string>
     <string name="category_assignment_title">Hozzáadás kategóriákhoz</string>
@@ -220,6 +220,12 @@
     <string name="category_section_games">Játékok</string>
     <string name="category_section_books">Könyvek</string>
     <string name="release_options">Kiadás beállításai</string>
+    <string name="find_on_page">Keresés az oldalon</string>
+    <string name="find_previous">Előző találat</string>
+    <string name="find_next">Következő találat</string>
+    <string name="find_count">%1$d/%2$d</string>
+    <string name="find_position">Találat: %1$d / %2$d</string>
+    <string name="find_no_matches">Nincs találat</string>
     <string name="release_mark_cleared">Letöltött jelölés törölve</string>
     <string name="release_marked_downloaded">Letöltöttként megjelölve</string>
     <string name="release_mark_downloaded">Megjelölés letöltöttként</string>
@@ -238,6 +244,11 @@
     <string name="release_verify_like">Erősítse meg a fórumhoz való hozzáférést, hogy értékelje ezt a kiadást.</string>
     <string name="login_tagline">Az Ön forrása alkalmazásokhoz és könyvekhez</string>
     <string name="login_username">Felhasználónév</string>
+    <string name="login_missing_credentials">Adja meg a felhasználónevét és a jelszavát.</string>
+    <string name="error_unexpected">Valami hiba történt. Kérjük, próbálja meg újra.</string>
+    <string name="release_like_added">Tetszik hozzáadva</string>
+    <string name="release_like_removed">Tetszik eltávolítva</string>
+    <string name="release_like_verified">Fórum ellenőrizve. Koppintson ismét a Tetszik gombra.</string>
     <string name="login_password">Jelszó</string>
     <string name="login_hide_password">Jelszó elrejtése</string>
     <string name="login_show_password">Jelszó megjelenítése</string>
@@ -260,6 +271,13 @@
     <string name="appearance_theme">Téma</string>
     <string name="appearance_releases">Kiadások</string>
     <string name="appearance_font">Betűtípus</string>
+    <string name="settings_accessibility">Kisegítő lehetőségek</string>
+    <string name="accessibility_text_size">Szövegméret</string>
+    <string name="accessibility_haptics">Tapintásos visszajelzés</string>
+    <string name="haptics_off">Ki</string>
+    <string name="haptics_light">Gyenge</string>
+    <string name="haptics_standard">Normál</string>
+    <string name="haptics_strong">Erős</string>
     <string name="appearance_motion">Mozgás</string>
     <string name="appearance_holiday_snow">Ünnepi hóesés</string>
     <string name="snow_opacity">Hó áttetszősége</string>
@@ -267,7 +285,7 @@
     <string name="holiday_lights">Karácsonyi fények</string>
     <string name="snow_percent">%1$d%%</string>
     <string name="appearance_compact_lists">Sűrűbb elrendezésű listák</string>
-    <string name="appearance_compact_lists_summary">Kisebb sormagasság a Legújabb és a Legjobb nézetben.</string>
+    <string name="appearance_compact_lists_summary">Kisebb sormagasság a Legújabb és a Legjobb nézetben</string>
     <string name="appearance_format_release_text">Kiadás szövegének formázása</string>
     <string name="appearance_release_overview">Kiadási áttekintés megjelenítése először</string>
     <string name="appearance_release_overview_summary">Előnézeti szöveg a letöltések felett.</string>
@@ -529,7 +547,7 @@
     </plurals>
     <string name="about_whats_new">Újdonságok</string>
     <string name="changelog_fallback">Különféle fejlesztések és hibajavítások</string>
-    <string name="changelog_got_it">Ok</string>
+    <string name="changelog_got_it">OK</string>
     <string name="about_links">Hivatkozások</string>
     <string name="about_github">GitHub</string>
     <string name="about_github_summary">Forráskód, kiadások és hibajelentések</string>
