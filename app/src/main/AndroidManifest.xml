@@ -74,6 +74,9 @@
                 <data android:host="forum.mobilism.org" />
                 <data android:host="mobilism.org" />
                 <data android:host="www.mobilism.org" />
+                <data android:host="forum.mobilism.me" />
+                <data android:host="mobilism.me" />
+                <data android:host="www.mobilism.me" />
                 <data android:path="/viewtopic.php" />
             </intent-filter>
         </activity>

@@ -4,6 +4,11 @@ import java.net.URI
 import java.net.URLDecoder
 
 internal object ReleaseLinks {
+    private val topicHosts = setOf(
+        "forum.mobilism.org", "mobilism.org", "www.mobilism.org",
+        "forum.mobilism.me", "mobilism.me", "www.mobilism.me",
+    )
+
     data class Topic(val id: Long, val forumId: Long?)
 
     fun topicId(url: String?) = topic(url)?.id
@@ -21,7 +26,7 @@ internal object ReleaseLinks {
     private fun parse(url: String?): Destination? = runCatching {
         val uri = URI(url ?: return null)
         if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.rawUserInfo != null ||
-            uri.host?.lowercase() !in setOf("forum.mobilism.org", "mobilism.org", "www.mobilism.org") ||
+            uri.host?.lowercase() !in topicHosts ||
             uri.path != "/viewtopic.php" || uri.port !in listOf(-1, 80, 443)) return null
         val params = uri.rawQuery.orEmpty().split('&').mapNotNull { part ->
             val pair = part.split('=', limit = 2)

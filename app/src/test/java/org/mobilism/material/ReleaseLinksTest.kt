@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReleaseLinksTest {
+    @Test fun opensTopicAndCommentLinksOnBothMobilismDomains() {
+        for (domain in listOf("mobilism.org", "mobilism.me")) {
+            for (host in listOf("forum.$domain", domain, "www.$domain")) {
+                val url = "https://$host/viewtopic.php?f=429&t=6066414&hilit=tivimate"
+                assertEquals(ReleaseLinks.Topic(6066414, 429), ReleaseLinks.topic(url))
+                assertEquals(ReleaseLinks.Comment(42, 6066414), ReleaseLinks.comment("$url#p42"))
+            }
+        }
+        assertNull(ReleaseLinks.topic("https://forum.mobilism.me.evil.example/viewtopic.php?t=123"))
+    }
+
     @Test fun retainsTheForumForAnnouncementLinksFromReleaseComments() {
         assertEquals(ReleaseLinks.Topic(6464350, 1),
             ReleaseLinks.topic("https://forum.mobilism.org/viewtopic.php?f=1&t=6464350"))
