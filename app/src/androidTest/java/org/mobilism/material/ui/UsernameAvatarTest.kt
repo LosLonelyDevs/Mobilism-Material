@@ -3,11 +3,15 @@ package org.mobilism.material.ui
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -32,13 +36,34 @@ class UsernameAvatarTest {
         reference, reference.username!!, avatar, setOf(AccountRole.Member), "", emptyList(),
         "", emptyMap(), null, null, null, null)
 
-    private fun avatarFile(): File {
+    private fun avatarFile(transparentHalf: Boolean = false): File {
         val file = File.createTempFile("username-avatar-", ".png", compose.activity.cacheDir)
         val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.BLUE)
+        if (transparentHalf) {
+            for (y in 0 until 32) for (x in 0 until 16) bitmap.setPixel(x, y, Color.TRANSPARENT)
+        }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         return file
+    }
+
+    @Test fun transparentAvatarShowsParentInsteadOfInitialBackground() {
+        val file = avatarFile(transparentHalf = true)
+        try {
+            compose.setContent { MobilismTheme(reduceMotion = true) {
+                Row(Modifier.background(androidx.compose.ui.graphics.Color.Magenta)) {
+                    MessageAvatar("Author", file.absolutePath, Modifier.size(48.dp).testTag("avatar"),
+                        lookupIdentity = false, onProfile = null)
+                }
+            } }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("A", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+            }
+            val image = compose.onNodeWithTag("avatar").captureToImage().asAndroidBitmap()
+            assertEquals(Color.MAGENTA, image.getPixel(image.width / 4, image.height / 2))
+            assertEquals(Color.BLUE, image.getPixel(image.width * 3 / 4, image.height / 2))
+        } finally { file.delete() }
     }
 
     @Test fun releaseAuthorLoadsAvatarAndReleaserBadgeBeforeAnyProfileVisit() {

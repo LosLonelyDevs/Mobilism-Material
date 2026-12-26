@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed colored backgrounds behind transparent avatars.
+
 ## 0.1.31
 
 - New: Accessibility settings.

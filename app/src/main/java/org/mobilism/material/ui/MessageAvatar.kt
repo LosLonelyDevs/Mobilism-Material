@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import coil3.compose.AsyncImage
@@ -63,7 +64,8 @@ internal fun MessageAvatar(name: String, url: String?, modifier: Modifier = Modi
     ProfileTouchBounds {
         val target = if (onProfile != null) Modifier.clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.profile_view_name, name), onClick = onProfile) else Modifier
-        Surface(modifier.then(target), shape = CircleShape, color = color, contentColor = contentColor) {
+        Surface(modifier.then(target), shape = CircleShape,
+            color = if (loaded) Color.Transparent else color, contentColor = contentColor) {
             Box(contentAlignment = Alignment.Center) {
                 if (!loaded) Text(initial, style = initialStyle, maxLines = 1)
                 if (source != null) AsyncImage(source, stringResource(R.string.profile_picture_name, name), Modifier.fillMaxSize().clip(CircleShape),
