@@ -268,6 +268,18 @@
     <string name="state_collapsed">Összecsukva</string>
 
     <string name="appearance_title">Megjelenés</string>
+    <string name="dev_custom_themes">Egyéni témák</string>
+    <string name="theme_add">Egyéni téma hozzáadása</string>
+    <string name="theme_upload">JSON-fájl kiválasztása</string>
+    <string name="theme_download">Példasablon letöltése</string>
+    <string name="theme_template_hint">Tokyo Night · JSON</string>
+    <string name="theme_template_saved">Sablon mentve</string>
+    <string name="theme_name">Téma neve</string>
+    <string name="theme_duplicate">Ez a név már foglalt. Válasszon másikat.</string>
+    <string name="theme_invalid">Érvénytelen téma. Ellenőrizze a JSON-t a sablon alapján.</string>
+    <string name="theme_save_error">Nem sikerült menteni a témát.</string>
+    <string name="theme_export_error">Nem sikerült menteni a sablont.</string>
+    <string name="theme_apply">Mentés és alkalmazás</string>
     <string name="appearance_theme">Téma</string>
     <string name="appearance_releases">Kiadások</string>
     <string name="appearance_font">Betűtípus</string>
