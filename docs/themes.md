@@ -4,7 +4,7 @@ Appearance has 13 built-in themes: Catppuccin Latte/Frappé, Rosé Pine Dawn/Ros
 
 AMOLED Black uses pure black backgrounds and base surfaces, with dark gray raised surfaces and readable accents. Tonal elevation does not tint its black surfaces. Select it under Dark; existing theme choices stay unchanged.
 
-Catppuccin Frappé and Geist remain the defaults. Wallpaper colors do not override the selected palette. Font names preview their own typeface. Bundled fonts are open source; [licenses ship in the APK](font-licenses.md). System sans serif is also available.
+Tokyo Night and Geist are the defaults. Wallpaper colors do not override the selected palette. Font names preview their own typeface. Bundled fonts are open source; [licenses ship in the APK](font-licenses.md). System sans serif is also available.
 
 Use custom font stays last in the font menu. It accepts TTF, OTF, and TTC files up to 10 MiB, validates them, and saves a private local copy. Invalid files leave the current font unchanged.
 
@@ -12,19 +12,27 @@ Use custom font stays last in the font menu. It accepts TTF, OTF, and TTC files 
 
 ## Theme definitions
 
-Theme import is hidden in Settings for now. Existing saved themes still load. The example [frappe-custom.json](themes/frappe-custom.json) documents the format for development; it is not a user import flow.
+Turn on **Custom themes** in **Developer options**. It starts off. Open **Settings > Appearance > Theme** and choose **Add custom theme** at the end of the list.
+
+1. Tap **Download example template** to save Tokyo Night as JSON with a fresh ID.
+2. Edit the colors in a text editor. Keep the role names and use six-digit hex values.
+3. Tap **Choose JSON file**, check the palette, and give the theme a unique name. The template starts with the built-in name Tokyo Night.
+4. Tap **Save and apply**. The theme appears under Light or Dark. Turning off the experiment hides the import page and keeps saved themes available.
+
+[Frappé Custom](themes/frappe-custom.json) is another example.
 
 - `schemaVersion`: integer `1`.
 - `id`: 2–64 lowercase letters, digits, or hyphens, beginning with a letter or digit. Built-in IDs cannot be overwritten.
-- `name`: 1–60 characters after trimming.
+- `name`: 1–60 characters after trimming. Names must be unique across built-in and saved themes, ignoring case and extra spaces.
 - `dark`: boolean controlling light/dark system-bar appearance.
 - `colors`: all Material roles in the example, each an opaque `#RRGGBB` value. Missing or malformed Material roles reject the import.
+- Optional `colors.originalPoster` sets the original poster accent.
 - Optional `colors.success` and `colors.onSuccess` style supported-host buttons. Frappé uses green `#A6D189` on `#232634`. Older version 1 themes without these roles fall back to their tertiary pair.
 - Optional `reading`/`onReading`, `featured`/`onFeatured`, and `personalization`/`onPersonalization` pairs style Books and architecture controls, popularity and preferred hosts, and appearance controls respectively. They fall back to tertiary, secondary, and primary pairs for older themes. Frappé uses peach, yellow, and pink.
 
 Heading colors follow hierarchy through one `AppHeading` component: page titles use primary blue, section headings secondary mauve, and subheadings reading peach. The same level uses the same color on every screen. Feature accents apply to icons, buttons, badges, and surfaces: Apps blue, Games mauve, Books peach, replies and refresh teal, popularity yellow, appearance pink, and saved/supported states green. Tinted containers derive from semantic colors; screens never hardcode palette values. Labels and icons remain present so color is not the only cue.
 
-Files are limited to 64 KiB. Imported documents are stored atomically in private app storage. Importing the same custom ID replaces that theme; it cannot replace the built-in Frappé theme. An unreadable theme falls back to the built-in theme. Selection, font, and reduced motion persist across launches.
+Files are limited to 64 KiB. Imported documents are stored atomically in private app storage. Reusing a custom ID assigns a fresh ID to the new theme. Existing themes stay intact. An unreadable theme falls back to the built-in theme. Selection, font, and reduced motion persist across launches.
 
 Role pairs such as `primary`/`onPrimary` and `surface`/`onSurface` must remain readable. Schema validation checks structure, not perceptual contrast; theme authors must check contrast, disabled/error states, and content at enlarged font scales before distributing themes.
 

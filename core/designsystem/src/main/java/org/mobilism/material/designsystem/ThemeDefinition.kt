@@ -6,6 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import org.json.JSONObject
 import java.util.Locale
 
@@ -49,22 +50,90 @@ object ThemeCatalog {
     fun resolve(id: String, custom: List<ThemeDefinition> = emptyList()): ThemeDefinition =
         if (id == MaterialYou.id) MaterialYou else (builtIn + custom).firstOrNull { it.id == id } ?: default
 
+    fun toJson(theme: ThemeDefinition): String {
+        val roles = JSONObject()
+        fun put(role: String, color: Color) {
+            roles.put(role, "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF))
+        }
+        with(theme.colors) {
+            put("primary", primary)
+            put("onPrimary", onPrimary)
+            put("primaryContainer", primaryContainer)
+            put("onPrimaryContainer", onPrimaryContainer)
+            put("inversePrimary", inversePrimary)
+            put("secondary", secondary)
+            put("onSecondary", onSecondary)
+            put("secondaryContainer", secondaryContainer)
+            put("onSecondaryContainer", onSecondaryContainer)
+            put("tertiary", tertiary)
+            put("onTertiary", onTertiary)
+            put("tertiaryContainer", tertiaryContainer)
+            put("onTertiaryContainer", onTertiaryContainer)
+            put("background", background)
+            put("onBackground", onBackground)
+            put("surface", surface)
+            put("onSurface", onSurface)
+            put("surfaceVariant", surfaceVariant)
+            put("onSurfaceVariant", onSurfaceVariant)
+            put("surfaceTint", surfaceTint)
+            put("inverseSurface", inverseSurface)
+            put("inverseOnSurface", inverseOnSurface)
+            put("error", error)
+            put("onError", onError)
+            put("errorContainer", errorContainer)
+            put("onErrorContainer", onErrorContainer)
+            put("outline", outline)
+            put("outlineVariant", outlineVariant)
+            put("scrim", scrim)
+            put("surfaceBright", surfaceBright)
+            put("surfaceDim", surfaceDim)
+            put("surfaceContainer", surfaceContainer)
+            put("surfaceContainerHigh", surfaceContainerHigh)
+            put("surfaceContainerHighest", surfaceContainerHighest)
+            put("surfaceContainerLow", surfaceContainerLow)
+            put("surfaceContainerLowest", surfaceContainerLowest)
+            put("primaryFixed", primaryFixed)
+            put("onPrimaryFixed", onPrimaryFixed)
+            put("primaryFixedDim", primaryFixedDim)
+            put("onPrimaryFixedVariant", onPrimaryFixedVariant)
+            put("secondaryFixed", secondaryFixed)
+            put("onSecondaryFixed", onSecondaryFixed)
+            put("secondaryFixedDim", secondaryFixedDim)
+            put("onSecondaryFixedVariant", onSecondaryFixedVariant)
+            put("tertiaryFixed", tertiaryFixed)
+            put("onTertiaryFixed", onTertiaryFixed)
+            put("tertiaryFixedDim", tertiaryFixedDim)
+            put("onTertiaryFixedVariant", onTertiaryFixedVariant)
+        }
+        put("success", theme.success)
+        put("onSuccess", theme.onSuccess)
+        put("reading", theme.reading)
+        put("onReading", theme.onReading)
+        put("featured", theme.featured)
+        put("onFeatured", theme.onFeatured)
+        put("personalization", theme.personalization)
+        put("onPersonalization", theme.onPersonalization)
+        put("originalPoster", theme.originalPoster)
+        return JSONObject().put("schemaVersion", 1).put("id", theme.id)
+            .put("name", theme.name).put("dark", theme.isDark).put("colors", roles).toString(2)
+    }
+
     /** Versioned import contract; storage and document picking belong to the app. */
     fun parse(json: String): ThemeDefinition {
         require(json.length <= 64 * 1024) { "Theme exceeds 64 KiB." }
         val root = JSONObject(json)
-        require(root.getInt("schemaVersion") == 1) { "Unsupported theme schema." }
-        val id = root.getString("id")
+        require(root.get("schemaVersion") == 1) { "Unsupported theme schema." }
+        val id = root.get("id") as String
         require(id.matches(Regex("[a-z0-9][a-z0-9-]{1,63}"))) { "Invalid theme ID." }
         require(id != MaterialYou.id && builtIn.none { it.id == id }) { "Built-in themes cannot be replaced." }
-        val name = root.getString("name").trim()
-        require(name.length in 1..60) { "Theme name must have 1 to 60 characters." }
-        val dark = root.getBoolean("dark")
+        val name = (root.get("name") as String).trim()
+        require(name.length in 1..60 && name.none(Char::isISOControl)) { "Theme name must have 1 to 60 characters." }
+        val dark = root.get("dark") as Boolean
         val roles = root.getJSONObject("colors")
         fun color(role: String): Color {
             val value = roles.getString(role)
             require(value.matches(Regex("#[0-9a-fA-F]{6}"))) { "Invalid color: $role" }
-            return Color(android.graphics.Color.parseColor(value))
+            return Color(0xFF000000L or value.substring(1).toLong(16))
         }
         val base = if (dark) darkColorScheme() else lightColorScheme()
         val colors = base.copy(
@@ -107,6 +176,7 @@ object ThemeCatalog {
             onTertiaryFixedVariant = color("onTertiaryFixedVariant"),
         )
         return ThemeDefinition(id, name, dark, colors,
+            originalPoster = if (roles.has("originalPoster")) color("originalPoster") else originalPosterTone(colors),
             success = if (roles.has("success")) color("success") else colors.tertiary,
             onSuccess = if (roles.has("onSuccess")) color("onSuccess") else colors.onTertiary,
             reading = if (roles.has("reading")) color("reading") else colors.tertiary,

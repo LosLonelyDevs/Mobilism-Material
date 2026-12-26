@@ -508,6 +508,7 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
             if (developer.enabled) DeveloperOptionsScreen(developer,
                 onVerboseLogging = model.developer::setVerboseLogging,
                 onDisable = model.developer::disable, onBack = { nav.popBackStack() },
+                onCustomThemes = model.developer::setCustomThemes,
                 onMarkdownSyntax = model.developer::setMarkdownSyntax,
                 onManualNoticeChecks = model.developer::setManualNoticeChecks,
                 onCheckNotices = {
@@ -538,8 +539,16 @@ private fun MainNavigation(model: MobilismViewModel, auth: AuthState, notificati
         composable("accessibility") {
             AccessibilityScreen(appearance, model.appearance) { nav.popBackStack() }
         }
+        composable("appearance/custom-theme") {
+            if (developer.enabled && developer.customThemes) {
+                CustomThemeScreen(appearance, model.appearance) { nav.popBackStack() }
+            } else LaunchedEffect(Unit) { nav.popBackStack() }
+        }
         composable("appearance") {
             AppearanceScreen(appearance, model.appearance, onTabs = { nav.navigate("appearance/tabs") },
+                onAddTheme = if (developer.enabled && developer.customThemes) {
+                    { nav.navigate("appearance/custom-theme") }
+                } else null,
                 overviewAvailable = overviewAvailable, onBack = { nav.popBackStack() })
         }
         composable("appearance/tabs") {

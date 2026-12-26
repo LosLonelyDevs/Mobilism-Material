@@ -268,6 +268,18 @@
     <string name="state_collapsed">Collapsed</string>
 
     <string name="appearance_title">Appearance</string>
+    <string name="dev_custom_themes">Custom themes</string>
+    <string name="theme_add">Add custom theme</string>
+    <string name="theme_upload">Choose JSON file</string>
+    <string name="theme_download">Download example template</string>
+    <string name="theme_template_hint">Tokyo Night · JSON</string>
+    <string name="theme_template_saved">Template saved</string>
+    <string name="theme_name">Theme name</string>
+    <string name="theme_duplicate">This name is taken. Choose another.</string>
+    <string name="theme_invalid">Invalid theme. Check the JSON against the template.</string>
+    <string name="theme_save_error">Could not save the theme.</string>
+    <string name="theme_export_error">Could not save the template.</string>
+    <string name="theme_apply">Save and apply</string>
     <string name="appearance_theme">Theme</string>
     <string name="appearance_releases">Releases</string>
     <string name="appearance_font">Font</string>

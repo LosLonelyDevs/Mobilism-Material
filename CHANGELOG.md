@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Enable custom themes in Developer options to import JSON or download a Tokyo Night template.
 - Fixed colored backgrounds behind transparent avatars.
 
 ## 0.1.31

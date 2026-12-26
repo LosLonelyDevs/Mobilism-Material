@@ -7,6 +7,12 @@ import android.provider.OpenableColumns
 import android.util.AtomicFile
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.text.Normalizer
+import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.mobilism.material.designsystem.MaterialYou
+import org.mobilism.material.designsystem.TokyoNight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +63,19 @@ data class AppearanceState(
     val theme: ThemeDefinition get() = ThemeCatalog.resolve(themeId, customThemes)
 }
 
+internal class ThemeFileError(val messageRes: Int) : IllegalArgumentException()
+
+private val themeSpaces = Regex("[\\s\\p{Z}]+")
+private fun nameKey(name: String) = Normalizer.normalize(name, Normalizer.Form.NFKC)
+    .trim().replace(themeSpaces, " ").lowercase()
+
+private val reservedNames = (ThemeCatalog.builtIn + MaterialYou).map { nameKey(it.name) }.toSet()
+
+internal fun themeNameTaken(name: String, custom: List<ThemeDefinition>): Boolean {
+    val key = nameKey(name)
+    return key in reservedNames || custom.any { nameKey(it.name) == key }
+}
+
 class AppearanceStore(private val context: Context) {
     private val preferences = context.getSharedPreferences("material-appearance", Context.MODE_PRIVATE)
     private val directory = File(context.filesDir, "themes")
@@ -86,9 +105,25 @@ class AppearanceStore(private val context: Context) {
         ),
     )
 
+    private val themeLock = Mutex()
+
+    private fun savedThemes(): List<ThemeDefinition> {
+        val themes = mutableListOf<ThemeDefinition>()
+        val names = reservedNames.toMutableSet()
+        directory.listFiles().orEmpty().filter { it.extension == "json" && it.length() <= 64 * 1024 }
+            .sortedBy { it.name }.forEach { file ->
+                val theme = runCatching { ThemeCatalog.parse(file.readText()) }.getOrNull() ?: return@forEach
+                if (names.add(nameKey(theme.name))) themes.add(theme)
+            }
+        return themes
+    }
+
     suspend fun load() = withContext(Dispatchers.IO) {
-        val themes = directory.listFiles().orEmpty().filter { it.extension == "json" && it.length() <= 64 * 1024 }
-            .mapNotNull { file -> runCatching { ThemeCatalog.parse(file.readText()) }.getOrNull() }
+        themeLock.withLock { loadAppearance() }
+    }
+
+    private fun loadAppearance() {
+        val themes = savedThemes()
         val customFont = preferences.getString("font-file", null)
             ?.takeIf { it.matches(Regex("font-[a-zA-Z0-9-]+\\.font")) }
             ?.let { File(fontDirectory, it) }
@@ -253,20 +288,39 @@ class AppearanceStore(private val context: Context) {
         mutableState.update { it.copy(reduceMotion = reduced) }
     }
 
-    suspend fun importTheme(uri: Uri) = withContext(Dispatchers.IO) {
+    internal suspend fun exportTemplate(uri: Uri) = withContext(Dispatchers.IO) {
+        val template = TokyoNight.copy(id = UUID.randomUUID().toString())
+        val output = checkNotNull(context.contentResolver.openOutputStream(uri, "wt"))
+        output.bufferedWriter().use { it.write(ThemeCatalog.toJson(template)) }
+    }
+
+    internal suspend fun readTheme(uri: Uri) = withContext(Dispatchers.IO) {
         val json = context.contentResolver.openInputStream(uri)?.use { stream ->
             val buffer = ByteArray(4096)
             val bytes = ByteArrayOutputStream()
             while (true) {
                 val read = stream.read(buffer)
                 if (read == -1) break
-                require(bytes.size() + read <= 64 * 1024) { context.getString(R.string.appearance_theme_size_error) }
+                if (bytes.size() + read > 64 * 1024) throw ThemeFileError(R.string.appearance_theme_size_error)
                 bytes.write(buffer, 0, read)
             }
             bytes.toByteArray().toString(Charsets.UTF_8)
-        } ?: error(context.getString(R.string.appearance_theme_open_error))
+        } ?: throw ThemeFileError(R.string.appearance_theme_open_error)
+        ThemeCatalog.parse(json)
+    }
+
+    internal suspend fun addTheme(draft: ThemeDefinition, name: String) = withContext(Dispatchers.IO) {
+        themeLock.withLock { saveTheme(draft, name.trim()) }
+    }
+
+    private fun saveTheme(draft: ThemeDefinition, name: String) {
+        val existing = savedThemes()
+        if (themeNameTaken(name, existing)) throw ThemeFileError(R.string.theme_duplicate)
+        // Reusing a template must never overwrite another palette.
+        val id = if (File(directory, "${draft.id}.json").exists()) UUID.randomUUID().toString() else draft.id
+        val json = ThemeCatalog.toJson(draft.copy(id = id, name = name))
         val theme = ThemeCatalog.parse(json)
-        check(directory.exists() || directory.mkdirs()) { context.getString(R.string.appearance_theme_folder_error) }
+        if (!directory.isDirectory && !directory.mkdirs()) throw ThemeFileError(R.string.appearance_theme_folder_error)
         val file = AtomicFile(File(directory, "${theme.id}.json"))
         val output = file.startWrite()
         try {
@@ -276,7 +330,7 @@ class AppearanceStore(private val context: Context) {
             file.failWrite(output)
             throw error
         }
-        mutableState.update { it.copy(customThemes = it.customThemes.filterNot { old -> old.id == theme.id } + theme) }
+        mutableState.update { it.copy(customThemes = existing + theme) }
         selectTheme(theme)
     }
 }

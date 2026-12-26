@@ -26,6 +26,7 @@ import org.mobilism.material.settings.DeveloperPreferences
 fun DeveloperOptionsScreen(state: DeveloperPreferences, onVerboseLogging: (Boolean) -> Unit,
     onDisable: () -> Unit, onBack: () -> Unit,
     onMarkdownSyntax: (Boolean) -> Unit = {}, onManualNoticeChecks: (Boolean) -> Unit = {},
+    onCustomThemes: (Boolean) -> Unit = {},
     onCheckNotices: suspend () -> Int? = { null }) {
     val scope = rememberCoroutineScope()
     var noticeStatus by remember(state.manualNoticeChecks) { mutableStateOf<Int?>(null) }
@@ -57,6 +58,10 @@ fun DeveloperOptionsScreen(state: DeveloperPreferences, onVerboseLogging: (Boole
                     })
             }
             item { SettingsSectionLabel(stringResource(R.string.settings_experiments)) }
+            item {
+                SettingsToggleRow(stringResource(R.string.dev_custom_themes), null, null,
+                    state.customThemes, onCheckedChange = onCustomThemes)
+            }
             item {
                 SettingsToggleRow(stringResource(R.string.dev_markdown), stringResource(R.string.dev_markdown_summary),
                     null, state.markdownSyntax, onCheckedChange = onMarkdownSyntax)

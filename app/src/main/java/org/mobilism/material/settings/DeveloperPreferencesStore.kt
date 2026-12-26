@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class DeveloperPreferences(val enabled: Boolean = false, val verboseLogging: Boolean = false,
     val debridEnabled: Boolean = true,
-    val markdownSyntax: Boolean = false, val manualNoticeChecks: Boolean = false) {
+    val markdownSyntax: Boolean = false, val manualNoticeChecks: Boolean = false,
+    val customThemes: Boolean = false) {
     val markdownSyntaxActive: Boolean get() = enabled && markdownSyntax
 }
 
@@ -17,12 +18,13 @@ class DeveloperPreferencesStore(context: Context) {
         verboseLogging = enabled && preferences.getBoolean("verbose-logging", false),
         debridEnabled = preferences.getBoolean("debrid-enabled", true),
         markdownSyntax = preferences.getBoolean("markdown-syntax", false),
+        customThemes = enabled && preferences.getBoolean("custom-themes", false),
         manualNoticeChecks = enabled && preferences.getBoolean("manual-notice-checks", false)))
     val state = mutableState.asStateFlow()
 
     fun unlock() = save(mutableState.value.copy(enabled = true))
 
-    fun disable() = save(mutableState.value.copy(enabled = false, verboseLogging = false, manualNoticeChecks = false))
+    fun disable() = save(mutableState.value.copy(enabled = false, customThemes = false, verboseLogging = false, manualNoticeChecks = false))
 
     fun setVerboseLogging(enabled: Boolean) {
         if (mutableState.value.enabled) save(mutableState.value.copy(verboseLogging = enabled))
@@ -36,6 +38,10 @@ class DeveloperPreferencesStore(context: Context) {
         if (mutableState.value.enabled) save(mutableState.value.copy(markdownSyntax = enabled))
     }
 
+    fun setCustomThemes(enabled: Boolean) {
+        if (mutableState.value.enabled) save(mutableState.value.copy(customThemes = enabled))
+    }
+
     fun setManualNoticeChecks(enabled: Boolean) {
         if (mutableState.value.enabled) save(mutableState.value.copy(manualNoticeChecks = enabled))
     }
@@ -43,6 +49,7 @@ class DeveloperPreferencesStore(context: Context) {
     private fun save(value: DeveloperPreferences) {
         preferences.edit().remove("unlocked").putBoolean("enabled", value.enabled)
             .putBoolean("verbose-logging", value.verboseLogging).putBoolean("debrid-enabled", value.debridEnabled)
+            .putBoolean("custom-themes", value.customThemes)
             .putBoolean("markdown-syntax", value.markdownSyntax)
             .putBoolean("manual-notice-checks", value.manualNoticeChecks).apply()
         mutableState.value = value

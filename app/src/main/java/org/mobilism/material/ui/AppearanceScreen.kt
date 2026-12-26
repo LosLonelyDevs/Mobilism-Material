@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Close
@@ -46,10 +47,10 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onBack: () 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () -> Unit,
-    overviewAvailable: Boolean = false, onBack: () -> Unit) {
+    overviewAvailable: Boolean = false, onAddTheme: (() -> Unit)? = null, onBack: () -> Unit) {
     var showThemes by remember { mutableStateOf(false) }
     if (showThemes) {
-        ThemePicker(state, onDismiss = { showThemes = false }, onSelect = {
+        ThemePicker(state, onAddTheme = onAddTheme, onDismiss = { showThemes = false }, onSelect = {
             store.selectTheme(it)
             showThemes = false
         })
@@ -86,7 +87,8 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ThemePicker(state: AppearanceState, onDismiss: () -> Unit, onSelect: (ThemeDefinition) -> Unit) {
+private fun ThemePicker(state: AppearanceState, onAddTheme: (() -> Unit)?,
+    onDismiss: () -> Unit, onSelect: (ThemeDefinition) -> Unit) {
     val selectedTheme = resolveAppTheme(state.theme)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
@@ -114,6 +116,12 @@ private fun ThemePicker(state: AppearanceState, onDismiss: () -> Unit, onSelect:
                         }
                     }
                 }
+                if (onAddTheme != null) item {
+                    SettingsNavigationRow(stringResource(R.string.theme_add), null, Icons.Outlined.Add) {
+                        onDismiss()
+                        onAddTheme()
+                    }
+                }
             }
         }
     }
@@ -137,16 +145,21 @@ private fun ThemeOption(theme: ThemeDefinition, active: Boolean, onClick: () -> 
             }
             if (theme.id == MaterialYou.id) SettingsSubtitle(stringResource(R.string.appearance_wallpaper_colors_summary),
                 color = theme.colors.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(theme.colors.primary, theme.colors.secondary, theme.colors.tertiary,
-                    theme.reading, theme.featured, theme.personalization, theme.success, theme.colors.error,
-                    theme.colors.background, theme.colors.surface, theme.colors.surfaceContainerHigh, theme.colors.onSurface)
-                    .distinct().dropLast(if (theme.id == CatppuccinFrappe.id) 1 else 0).forEach { color ->
-                    Box(Modifier.weight(1f, fill = false).widthIn(max = 24.dp).aspectRatio(1f)
-                        .clip(MaterialTheme.shapes.small).background(color)
-                        .border(1.dp, theme.colors.outlineVariant, MaterialTheme.shapes.small))
-                }
-            }
+            ThemeSwatches(theme)
+        }
+    }
+}
+
+@Composable
+internal fun ThemeSwatches(theme: ThemeDefinition) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(theme.colors.primary, theme.colors.secondary, theme.colors.tertiary,
+            theme.reading, theme.featured, theme.personalization, theme.success, theme.colors.error,
+            theme.colors.background, theme.colors.surface, theme.colors.surfaceContainerHigh, theme.colors.onSurface)
+            .distinct().dropLast(if (theme.id == CatppuccinFrappe.id) 1 else 0).forEach { color ->
+            Box(Modifier.weight(1f, fill = false).widthIn(max = 24.dp).aspectRatio(1f)
+                .clip(MaterialTheme.shapes.small).background(color)
+                .border(1.dp, theme.colors.outlineVariant, MaterialTheme.shapes.small))
         }
     }
 }
