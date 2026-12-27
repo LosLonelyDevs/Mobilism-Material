@@ -32,14 +32,17 @@ internal class FeatureGateCache(
             ?: FeatureGateValues.Defaults
     }
 
-    @Synchronized fun needsInstallCheck(): Boolean =
-        identity != null && clientVersion.isNotEmpty() && !record.has("attempt") && now() >= record.optLong("retryAt")
+    private fun due(time: Long): Boolean =
+        time >= record.optLong("retryAt") &&
+            (!record.has("attempt") || time - record.optLong("attempt") !in 0 until DAY_MS)
+
+    @Synchronized fun needsDailyCheck(): Boolean =
+        identity != null && (clientVersion.isNotEmpty() || record.has("attempt")) && due(now())
 
     @Synchronized fun beginIfDue(): GateRequest? {
         val subject = identity ?: return null
         val time = now()
-        if (time < record.optLong("retryAt")) return null
-        if (record.has("attempt") && time - record.optLong("attempt") in 0 until DAY_MS) return null
+        if (!due(time)) return null
         record.put("attempt", time)
         write(subject.cacheKey, record.toString())
         return subject

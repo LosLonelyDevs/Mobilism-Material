@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,6 +12,7 @@ import org.mobilism.material.data.ConfigFetchException
 import kotlinx.coroutines.withContext
 import org.mobilism.material.BuildConfig
 import org.mobilism.material.data.ApiRequestLimits
+import org.mobilism.material.data.AuthState
 import org.mobilism.material.data.AppNotice
 import org.mobilism.material.data.RemoteAppConfig
 import org.mobilism.material.data.RemoteConfigClient
@@ -75,6 +77,12 @@ internal class RemoteControlStore(
     private fun currentConfig(): RemoteAppConfig {
         val age = fetchedAt?.let { now() - it }
         return if (age != null && age in 0 until maxConfigAgeMs) config else RemoteAppConfig()
+    }
+
+    // Read under the same lock as the update so a delayed worker cannot replay an old login.
+    fun syncAccount(auth: StateFlow<AuthState>) = synchronized(audienceLock) {
+        val current = auth.value
+        accountChanged((current as? AuthState.SignedIn)?.username, known = current != AuthState.Restoring)
     }
 
     fun accountChanged(username: String?, known: Boolean = true) = synchronized(audienceLock) {
@@ -146,9 +154,9 @@ internal class RemoteControlStore(
 
     suspend fun syncGates(version: Int) = lock.withLock {
         gates.observeVersion(version)
-        if (gates.needsInstallCheck()) {
-            // A real signal can do the install check. Auth restoration alone waits for the worker or UI.
-            if (version > 0) pollConfig(force = false, background = true)
+        if (gates.needsDailyCheck()) {
+            // Cold restoration waits for the worker or UI. A switch after polling can run immediately.
+            if (version > 0 || attemptedAt != null) pollConfig(force = false, background = true)
             return@withLock
         }
         val request = gates.beginSync() ?: return@withLock
@@ -180,8 +188,8 @@ internal class RemoteControlStore(
         val age = attemptedAt?.let { now() - it } ?: poll.lastAttempt.takeIf {
             it >= 0 && (background || force || !poll.succeeded)
         }?.let { wall - it }
-        if (gates.needsInstallCheck()) {
-            // Opening the app offline must not consume the worker's check.
+        if (gates.needsDailyCheck()) {
+            // The notice cooldown is shared, but each account has its own daily deadline.
             if (!hasNetwork()) return
         } else if (age != null && age in 0 until (if (force) 15_000L else poll.minutes * 60_000L)) return
         attemptedAt = now()

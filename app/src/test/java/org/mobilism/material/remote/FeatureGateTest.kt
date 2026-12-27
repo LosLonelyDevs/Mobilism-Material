@@ -1,10 +1,12 @@
 package org.mobilism.material.remote
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.mobilism.material.data.ApiRequestLimits
+import org.mobilism.material.data.AuthState
 import org.mobilism.material.data.FeatureGate
 import org.mobilism.material.data.GateRequest
 import org.mobilism.material.data.NoticeAudience
@@ -261,6 +263,73 @@ class FeatureGateTest {
         next.refresh()
         assertFalse(next.featureGates.value[snow])
         assertFalse(disk.toString().contains("alice", ignoreCase = true))
+    }
+
+    @Test fun delayedWorkerUsesCurrentLoginEvenAfterSwitchAndLogout() = runBlocking {
+        val auth = MutableStateFlow<AuthState>(AuthState.SignedIn("Alice"))
+        val disk = mutableMapOf<String, String>()
+        val alice = GateRequest(NoticeAudience.usernameHash("alice"))
+        val calls = mutableListOf<GateRequest?>()
+        val store = RemoteControlStore({ request ->
+            calls += request
+            RemoteAppConfig.parse("""{"schema":2,"gateValues":{"f1":${request == alice}}}""", true)
+        }, gates = FeatureGateCache(disk::get, { k, v -> disk[k] = v }, clientVersion = "1"))
+        store.syncAccount(auth)
+        store.refresh()
+        assertTrue(store.featureGates.value[snow])
+        val worker = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            store.syncAccount(auth)
+            store.refresh(background = true)
+        }
+        auth.value = AuthState.SignedIn("Bob")
+        store.syncAccount(auth)
+        store.syncGates(0)
+        assertEquals(GateRequest(NoticeAudience.usernameHash("bob")), calls.last())
+        worker.join()
+        assertFalse(store.featureGates.value[snow])
+        auth.value = AuthState.SignedOut
+        store.syncAccount(auth)
+        store.syncGates(0)
+        assertFalse(store.featureGates.value[snow])
+        assertEquals(GateRequest(null), calls.last())
+        auth.value = AuthState.SignedIn(" ALICE ")
+        store.syncAccount(auth)
+        store.syncGates(0)
+        assertTrue(store.featureGates.value[snow])
+        assertEquals(3, calls.size)
+    }
+
+    @Test fun anotherAccountsPollCannotDelayAnOverdueCheck() = runBlocking {
+        val disk = mutableMapOf<String, String>()
+        var time = 1_000L
+        var online = true
+        val calls = mutableListOf<GateRequest?>()
+        val store = RemoteControlStore({ request ->
+            calls += request
+            RemoteAppConfig.parse("""{"schema":2,"gateValues":{"f1":${calls.size == 1}}}""", true)
+                .copy(gateVersion = 1)
+        }, now = { time }, wallTime = { time }, hasNetwork = { online },
+            gates = FeatureGateCache(disk::get, { k, v -> disk[k] = v }, { time }, "1"))
+        store.accountChanged("Alice")
+        store.refresh()
+        time += day - 1
+        store.accountChanged("Bob")
+        store.refresh()
+        store.accountChanged("Alice")
+        store.syncGates(1)
+        assertEquals(2, calls.size)
+        assertTrue(store.featureGates.value[snow])
+        time++
+        online = false
+        store.refresh()
+        assertEquals(2, calls.size)
+        online = true
+        store.refresh(background = true)
+        store.syncGates(1)
+        store.refresh()
+        assertEquals(3, calls.size)
+        assertEquals(GateRequest(NoticeAudience.usernameHash("alice")), calls.last())
+        assertFalse(store.featureGates.value[snow])
     }
 
     @Test fun lateResponsesCannotLeakToANewAccountOrGuest() {
