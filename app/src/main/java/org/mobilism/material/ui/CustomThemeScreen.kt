@@ -1,16 +1,23 @@
 package org.mobilism.material.ui
 
+import android.content.ClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -18,18 +25,29 @@ import kotlinx.coroutines.launch
 import org.mobilism.material.R
 import org.mobilism.material.designsystem.AppIconButton
 import org.mobilism.material.designsystem.ThemeCatalog
+import org.mobilism.material.designsystem.ThemeDefinition
+import org.mobilism.material.settings.OpenVsx
 import org.mobilism.material.settings.AppearanceState
 import org.mobilism.material.settings.AppearanceStore
 import org.mobilism.material.settings.ThemeFileError
 import org.mobilism.material.settings.themeNameTaken
 
+private val paletteSaver = listSaver<List<ThemeDefinition>, String>(
+    save = { themes -> themes.map(ThemeCatalog::toJson) },
+    restore = { saved -> saved.map(ThemeCatalog::parse) },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var json by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    var url by rememberSaveable { mutableStateOf("") }
+    var variants by rememberSaveable(stateSaver = paletteSaver) { mutableStateOf(emptyList<ThemeDefinition>()) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
-    val draft = remember(json) { json?.let(ThemeCatalog::parse) }
+    val draft = variants.getOrNull(selected)
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
 
@@ -52,13 +70,18 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runAction(R.string.theme_invalid) {
-            json = null
-            val theme = store.readTheme(uri)
-            json = ThemeCatalog.toJson(theme)
-            name = theme.name
+    fun load(error: Int, read: suspend () -> List<ThemeDefinition>) {
+        runAction(error) {
+            variants = emptyList()
+            selected = 0
+            val themes = read()
+            variants = themes
+            name = themes.first().name
         }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) load(R.string.theme_invalid) { store.readThemes(uri) }
     }
     val download = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runAction(R.string.theme_export_error) {
@@ -73,7 +96,43 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
     }) { insets ->
         SettingsList(Modifier.padding(insets).imePadding()) {
             item {
-                OutlinedButton(onClick = { picker.launch(arrayOf("application/json", "text/json", "text/plain")) },
+                Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(url, {
+                        if (it.length <= 2048) {
+                            url = it
+                            variants = emptyList()
+                            message = null
+                        }
+                    }, label = { Text(stringResource(R.string.theme_url)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = {
+                            if (!openWeb(context, OpenVsx.themesPage)) message = R.string.updates_no_browser
+                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text(stringResource(R.string.theme_browse))
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                        }
+                        Button(onClick = {
+                            focus.clearFocus()
+                            if (url.isBlank()) {
+                                val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                                val link = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
+                                if (link.length <= 2048 && runCatching { OpenVsx.metadataUrl(link) }.isSuccess) {
+                                    url = link
+                                    variants = emptyList()
+                                    message = null
+                                } else message = R.string.theme_url_invalid
+                            } else load(R.string.theme_download_failed) { store.downloadThemes(url) }
+                        }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text(stringResource(if (url.isBlank()) R.string.theme_paste else R.string.theme_load))
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) },
                     enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Icon(Icons.Outlined.FileUpload, null)
                     Spacer(Modifier.width(8.dp))
@@ -84,6 +143,24 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
             if (draft != null) item {
                 val duplicate = themeNameTaken(name, state.customThemes)
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (variants.size > 1) {
+                        var expanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(expanded, { expanded = it }) {
+                            OutlinedTextField(draft.name, {}, readOnly = true,
+                                label = { Text(stringResource(R.string.theme_variant)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable))
+                            ExposedDropdownMenu(expanded, { expanded = false }) {
+                                variants.forEachIndexed { index, theme ->
+                                    DropdownMenuItem(text = { Text(theme.name) }, onClick = {
+                                        selected = index
+                                        name = theme.name
+                                        expanded = false
+                                    })
+                                }
+                            }
+                        }
+                    }
                     Surface(shape = MaterialTheme.shapes.large, color = draft.colors.surface) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(name.trim(), color = draft.colors.onSurface, style = MaterialTheme.typography.titleMedium)

@@ -5,14 +5,13 @@ import android.net.Uri
 import android.graphics.Typeface
 import android.provider.OpenableColumns
 import android.util.AtomicFile
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.Normalizer
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.mobilism.material.designsystem.MaterialYou
-import org.mobilism.material.designsystem.TokyoNight
+import org.mobilism.material.designsystem.VsCodeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -289,24 +288,18 @@ class AppearanceStore(private val context: Context) {
     }
 
     internal suspend fun exportTemplate(uri: Uri) = withContext(Dispatchers.IO) {
-        val template = TokyoNight.copy(id = UUID.randomUUID().toString())
         val output = checkNotNull(context.contentResolver.openOutputStream(uri, "wt"))
-        output.bufferedWriter().use { it.write(ThemeCatalog.toJson(template)) }
+        output.bufferedWriter().use { it.write(VsCodeTheme.template()) }
     }
 
-    internal suspend fun readTheme(uri: Uri) = withContext(Dispatchers.IO) {
-        val json = context.contentResolver.openInputStream(uri)?.use { stream ->
-            val buffer = ByteArray(4096)
-            val bytes = ByteArrayOutputStream()
-            while (true) {
-                val read = stream.read(buffer)
-                if (read == -1) break
-                if (bytes.size() + read > 64 * 1024) throw ThemeFileError(R.string.appearance_theme_size_error)
-                bytes.write(buffer, 0, read)
-            }
-            bytes.toByteArray().toString(Charsets.UTF_8)
-        } ?: throw ThemeFileError(R.string.appearance_theme_open_error)
-        ThemeCatalog.parse(json)
+    internal suspend fun readThemes(uri: Uri) = withContext(Dispatchers.IO) {
+        val data = context.contentResolver.openInputStream(uri)?.use { ThemeImport.bytes(it, ThemeImport.maxPackage) }
+            ?: throw ThemeFileError(R.string.appearance_theme_open_error)
+        ThemeImport.parse(data, context.getString(R.string.theme_untitled))
+    }
+
+    internal suspend fun downloadThemes(url: String) = withContext(Dispatchers.IO) {
+        ThemeImport.parse(OpenVsx.download(url), context.getString(R.string.theme_untitled))
     }
 
     internal suspend fun addTheme(draft: ThemeDefinition, name: String) = withContext(Dispatchers.IO) {

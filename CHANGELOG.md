@@ -4,7 +4,7 @@
 
 - Discover apps now shows versions and category chips.
 - Fixed stale feature settings after switching accounts.
-- Enable custom themes in Developer options to import JSON or download a Tokyo Night template.
+- Enable custom themes in Developer options to import Open VSX links, VSIX files or VS Code JSON.
 - Fixed colored backgrounds behind transparent avatars.
 
 ## 0.1.31

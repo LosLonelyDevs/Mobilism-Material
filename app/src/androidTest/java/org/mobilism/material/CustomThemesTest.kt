@@ -64,7 +64,7 @@ class CustomThemesTest {
         val uri = Uri.fromFile(File(context.filesDir, "example.json"))
         try {
             store.exportTemplate(uri)
-            val draft = store.readTheme(uri)
+            val draft = store.readThemes(uri).single()
             assertEquals(TokyoNight.name, draft.name)
             assertEquals(TokyoNight.colors.primary, draft.colors.primary)
             assertTrue(runCatching { store.addTheme(draft, draft.name) }.isFailure)
