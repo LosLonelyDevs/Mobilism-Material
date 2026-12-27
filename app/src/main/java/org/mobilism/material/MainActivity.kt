@@ -92,8 +92,8 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.setForeground(this@MainActivity, true)
                 try {
-                    val auth = app.repository.auth.first { it != AuthState.Restoring }
-                    app.remoteControl.accountChanged((auth as? AuthState.SignedIn)?.username)
+                    app.repository.auth.first { it != AuthState.Restoring }
+                    app.remoteControl.syncAccount(app.repository.auth)
                     app.remoteControl.foreground()
                     while (true) {
                         app.remoteControl.refresh()

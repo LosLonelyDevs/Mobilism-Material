@@ -170,7 +170,7 @@ class HomeTest {
         val keyPrefix = java.util.UUID.randomUUID().toString()
         fun imageUrl(id: Long) = "https://images.mobilism.org/?dm=$keyPrefix-$id"
         val broken = imageUrl(499)
-        val hero = base.latest.items.first().copy(id = 500, title = "Daily Notes v1", thumbnail = broken, images = emptyList(),
+        val hero = base.latest.items.first().copy(id = 500, title = "Daily Notes v1.2", categoryName = "Productivity", thumbnail = broken, images = emptyList(),
             contentHtml = """<img src="${imageUrl(500)}">""")
         val music = List(7) { index ->
             val id = 600L + index
@@ -213,6 +213,9 @@ class HomeTest {
                 }
             }
             assertPixels("home-hero-artwork-500", 0xff285e55.toInt())
+            val discover = hasAnyAncestor(hasTestTag("home-hero"))
+            compose.onNode(discover and hasText("v1.2"), useUnmergedTree = true).assertIsDisplayed()
+            compose.onNode(discover and hasText("Productivity"), useUnmergedTree = true).assertIsDisplayed()
             assertPixels("home-category-artwork-600", 0xff3b467d.toInt())
             compose.onNodeWithText("Popular apps in Music & Audio").assertIsDisplayed()
             val selected = requireNotNull(DailyHomeStore(prefs, key).read(state.day))

@@ -1,6 +1,8 @@
 package org.mobilism.material
 
 import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
@@ -8,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -56,6 +60,43 @@ class CustomThemesTest {
         assertFalse(DeveloperPreferencesStore(context).state.value.customThemes)
     }
 
+    @Test fun savedExtensionKeepsItsLogoAfterRestart() = runBlocking {
+        val context = isolatedContext()
+        context.filesDir.deleteRecursively()
+        context.filesDir.mkdirs()
+        val archive = File(context.filesDir, "color.vsix")
+        try {
+            ZipOutputStream(archive.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("extension/package.json"))
+                zip.write("""{"icon":"logo.png","contributes":{"themes":[{"label":"Ink","path":"ink.json"}]}}""".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("extension/ink.json"))
+                zip.write("""{"colors":{"editor.background":"#111"}}""".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("extension/logo.png"))
+                val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(android.graphics.Color.BLUE)
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, zip)
+                bitmap.recycle()
+                zip.closeEntry()
+            }
+            val store = AppearanceStore(context)
+            val pack = store.readThemes(Uri.fromFile(archive))
+            store.addTheme(pack.themes.single(), "Ink", pack.logo)
+            archive.delete()
+            val restored = AppearanceStore(context)
+            restored.load()
+            val state = restored.state.value
+            val image = BitmapFactory.decodeFile(state.themeLogos.getValue(state.themeId).path)
+            assertEquals(128, image.width)
+            assertEquals(android.graphics.Color.BLUE, image.getPixel(0, 0))
+            image.recycle()
+        } finally {
+            context.filesDir.deleteRecursively()
+            context.getSharedPreferences("material-appearance", 0).edit().clear().commit()
+        }
+    }
+
     @Test fun renamedTemplatePersistsAndDuplicateCannotReplaceIt() = runBlocking {
         val context = isolatedContext()
         context.filesDir.deleteRecursively()
@@ -64,7 +105,7 @@ class CustomThemesTest {
         val uri = Uri.fromFile(File(context.filesDir, "example.json"))
         try {
             store.exportTemplate(uri)
-            val draft = store.readTheme(uri)
+            val draft = store.readThemes(uri).themes.single()
             assertEquals(TokyoNight.name, draft.name)
             assertEquals(TokyoNight.colors.primary, draft.colors.primary)
             assertTrue(runCatching { store.addTheme(draft, draft.name) }.isFailure)

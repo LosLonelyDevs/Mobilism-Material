@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Enable custom themes in Developer options to import JSON or download a Tokyo Night template.
+- Discover apps now shows versions and category chips.
+- Fixed stale feature settings after switching accounts.
+- Custom themes support Open VSX, Visual Studio Marketplace, VSIX files, VS Code JSON and extension logos.
 - Fixed colored backgrounds behind transparent avatars.
 
 ## 0.1.31

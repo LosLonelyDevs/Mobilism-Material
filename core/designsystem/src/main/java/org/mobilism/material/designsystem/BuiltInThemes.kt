@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
 // Semantic colors come from the supplied palette files. Containers keep each palette's accents.
-private fun paletteTheme(
+internal fun paletteTheme(
     id: String, name: String, dark: Boolean, originalPoster: Color,
     background: Color, surface: Color, surfaceAlt: Color, text: Color, subtext: Color, outline: Color,
     primary: Color, onPrimary: Color, success: Color, onSuccess: Color,

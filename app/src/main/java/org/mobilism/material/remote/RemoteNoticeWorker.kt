@@ -35,8 +35,7 @@ class RemoteNoticeWorker(context: Context, parameters: WorkerParameters) : Corou
     override suspend fun doWork(): Result = try {
         val app = applicationContext as MobilismApplication
         if (app.repository.auth.value == AuthState.Restoring) app.repository.restoreSession()
-        val auth = app.repository.auth.value
-        app.remoteControl.accountChanged((auth as? AuthState.SignedIn)?.username, known = auth != AuthState.Restoring)
+        app.remoteControl.syncAccount(app.repository.auth)
         app.remoteControl.refresh(background = true)
         Result.success()
     } catch (cancelled: CancellationException) { throw cancelled }

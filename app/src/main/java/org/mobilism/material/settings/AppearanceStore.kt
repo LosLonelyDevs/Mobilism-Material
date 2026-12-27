@@ -2,17 +2,19 @@ package org.mobilism.material.settings
 
 import android.content.Context
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import java.io.ByteArrayOutputStream
 import android.provider.OpenableColumns
 import android.util.AtomicFile
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.Normalizer
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.mobilism.material.designsystem.MaterialYou
-import org.mobilism.material.designsystem.TokyoNight
+import org.mobilism.material.designsystem.VsCodeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +46,7 @@ data class AppearanceState(
     val font: AppFont = AppFont.Geist,
     val reduceMotion: Boolean = false,
     val customThemes: List<ThemeDefinition> = emptyList(),
+    val themeLogos: Map<String, File> = emptyMap(),
     val customFontFile: File? = null,
     val customFontName: String? = null,
     val compactFeed: Boolean = false,
@@ -118,6 +121,10 @@ class AppearanceStore(private val context: Context) {
         return themes
     }
 
+    private fun savedLogos(themes: List<ThemeDefinition>) = themes.associate { theme ->
+        theme.id to File(directory, "${theme.id}.png")
+    }.filterValues { it.isFile }
+
     suspend fun load() = withContext(Dispatchers.IO) {
         themeLock.withLock { loadAppearance() }
     }
@@ -138,6 +145,7 @@ class AppearanceStore(private val context: Context) {
             snow = it.snow,
             font = if (selected.font == AppFont.Custom && customFont == null) AppFont.Geist else selected.font,
             customThemes = themes,
+            themeLogos = savedLogos(themes),
             customFontFile = customFont,
             customFontName = preferences.getString("font-name", null).takeIf { customFont != null },
         ) }
@@ -289,31 +297,47 @@ class AppearanceStore(private val context: Context) {
     }
 
     internal suspend fun exportTemplate(uri: Uri) = withContext(Dispatchers.IO) {
-        val template = TokyoNight.copy(id = UUID.randomUUID().toString())
         val output = checkNotNull(context.contentResolver.openOutputStream(uri, "wt"))
-        output.bufferedWriter().use { it.write(ThemeCatalog.toJson(template)) }
+        output.bufferedWriter().use { it.write(VsCodeTheme.template()) }
     }
 
-    internal suspend fun readTheme(uri: Uri) = withContext(Dispatchers.IO) {
-        val json = context.contentResolver.openInputStream(uri)?.use { stream ->
-            val buffer = ByteArray(4096)
-            val bytes = ByteArrayOutputStream()
-            while (true) {
-                val read = stream.read(buffer)
-                if (read == -1) break
-                if (bytes.size() + read > 64 * 1024) throw ThemeFileError(R.string.appearance_theme_size_error)
-                bytes.write(buffer, 0, read)
-            }
-            bytes.toByteArray().toString(Charsets.UTF_8)
-        } ?: throw ThemeFileError(R.string.appearance_theme_open_error)
-        ThemeCatalog.parse(json)
+    internal suspend fun readThemes(uri: Uri) = withContext(Dispatchers.IO) {
+        val data = context.contentResolver.openInputStream(uri)?.use { ThemeImport.bytes(it, ThemeImport.maxPackage) }
+            ?: throw ThemeFileError(R.string.appearance_theme_open_error)
+        importPackage(data)
     }
 
-    internal suspend fun addTheme(draft: ThemeDefinition, name: String) = withContext(Dispatchers.IO) {
-        themeLock.withLock { saveTheme(draft, name.trim()) }
+    internal suspend fun downloadThemes(url: String) = withContext(Dispatchers.IO) {
+        importPackage(ThemeRegistry.download(url))
     }
 
-    private fun saveTheme(draft: ThemeDefinition, name: String) {
+    private fun importPackage(data: ByteArray): ImportedThemes {
+        val pack = ThemeImport.parse(data, context.getString(R.string.theme_untitled))
+        val logo = pack.logo?.let { runCatching { thumbnail(it) }.getOrNull() }
+        return ImportedThemes(pack.themes, logo)
+    }
+
+    private fun thumbnail(bytes: ByteArray): ByteArray? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        if (options.outWidth !in 1..4096 || options.outHeight !in 1..4096) return null
+        options.inJustDecodeBounds = false
+        options.inSampleSize = 1
+        while (maxOf(options.outWidth, options.outHeight) > 128 * options.inSampleSize) {
+            options.inSampleSize *= 2
+        }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+        return try {
+            val output = ByteArrayOutputStream()
+            if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) output.toByteArray() else null
+        } finally { bitmap.recycle() }
+    }
+
+    internal suspend fun addTheme(draft: ThemeDefinition, name: String, logo: ByteArray? = null) = withContext(Dispatchers.IO) {
+        themeLock.withLock { saveTheme(draft, name.trim(), logo) }
+    }
+
+    private fun saveTheme(draft: ThemeDefinition, name: String, logo: ByteArray?) {
         val existing = savedThemes()
         if (themeNameTaken(name, existing)) throw ThemeFileError(R.string.theme_duplicate)
         // Reusing a template must never overwrite another palette.
@@ -330,7 +354,13 @@ class AppearanceStore(private val context: Context) {
             file.failWrite(output)
             throw error
         }
-        mutableState.update { it.copy(customThemes = existing + theme) }
+        if (logo != null) {
+            val image = File(directory, "$id.png")
+            runCatching { image.writeBytes(logo) }.onFailure { image.delete() }
+        }
+        val themes = existing + theme
+        val logos = savedLogos(themes)
+        mutableState.update { it.copy(customThemes = themes, themeLogos = logos) }
         selectTheme(theme)
     }
 }
