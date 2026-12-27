@@ -309,18 +309,33 @@ private fun HomeHero(releases: List<Release>, section: ContentSection, onRelease
                             images.firstOrNull { it != images.lastOrNull() } ?: release.homeArtwork?.takeIf { it != images.lastOrNull() })
                     }
                 }
-                Column(Modifier.fillMaxHeight().fillMaxWidth(0.59f).padding(20.dp)
-                    .graphicsLayer { translationX = -distance() * 16.dp.toPx() }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(section.style().icon, null, Modifier.size(28.dp), tint = tone.second)
-                    Spacer(Modifier.weight(1f))
-                    Text(title.name, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis, color = tone.second)
-                    if (section == ContentSection.Apps) {
-                        val resources = LocalResources.current
-                        val detail = listOfNotNull(release.categoryName?.let { resources.forumCategoryName(release.categoryId, it) },
-                            title.version?.let { stringResource(R.string.follow_version, it) })
-                            .joinToString(" · ")
-                        if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.labelLarge, color = tone.second,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val isApp = section == ContentSection.Apps
+                Column(Modifier.fillMaxHeight().fillMaxWidth(0.59f).padding(if (isApp) 16.dp else 20.dp)
+                    .graphicsLayer { translationX = -distance() * 16.dp.toPx() },
+                    verticalArrangement = Arrangement.spacedBy(if (isApp) 6.dp else 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(section.style().icon, null, Modifier.size(28.dp), tint = tone.second)
+                        if (isApp) title.version?.let { version ->
+                            Text(stringResource(R.string.follow_version, version),
+                                Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (!isApp) Spacer(Modifier.weight(1f))
+                    Box(if (isApp) Modifier.weight(1f) else Modifier, contentAlignment = Alignment.BottomStart) {
+                        Text(title.name, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 3,
+                            overflow = TextOverflow.Ellipsis, color = tone.second)
+                    }
+                    if (isApp) {
+                        release.categoryName?.takeIf { it.isNotBlank() }?.let { category ->
+                            Text(LocalResources.current.forumCategoryName(release.categoryId, category),
+                                Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     } else if (section == ContentSection.Books && title.subtitle.isNotBlank()) Text(title.subtitle,
                         style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = tone.second)
                     else UsernameLink(release.author, style = MaterialTheme.typography.labelMedium, maxLines = 2, color = tone.second)

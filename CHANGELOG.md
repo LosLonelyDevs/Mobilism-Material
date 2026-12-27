@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Discover apps now shows versions and category chips.
 - Fixed stale feature settings after switching accounts.
 - Enable custom themes in Developer options to import JSON or download a Tokyo Night template.
 - Fixed colored backgrounds behind transparent avatars.
