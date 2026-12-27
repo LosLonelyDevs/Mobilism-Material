@@ -62,7 +62,7 @@ fun AppearanceScreen(state: AppearanceState, store: AppearanceStore, onTabs: () 
         SettingsList(Modifier.padding(insets)) {
             item { SettingsSectionLabel(stringResource(R.string.appearance_theme)) }
             item {
-                ThemeOption(resolveAppTheme(state.theme), false, { showThemes = true }, Modifier.fillMaxWidth(), chooser = true)
+                ThemeOption(resolveAppTheme(state.theme), false, { showThemes = true }, Modifier.fillMaxWidth(), chooser = true, logo = state.themeLogos[state.theme.id])
             }
             item { SettingsNavigationRow(stringResource(R.string.appearance_tabs), null, Icons.Outlined.ViewWeek, onTabs) }
             item { SettingsSectionLabel(stringResource(R.string.appearance_releases)) }
@@ -111,7 +111,8 @@ private fun ThemePicker(state: AppearanceState, onAddTheme: (() -> Unit)?,
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             org.mobilism.material.data.Alphabetical.sorted(ThemeCatalog.forMode(dark, state.customThemes)) { it.name }.forEach { theme ->
-                                ThemeOption(theme, state.theme.id == theme.id, { onSelect(theme) }, Modifier.fillMaxWidth())
+                                ThemeOption(theme, state.theme.id == theme.id, { onSelect(theme) }, Modifier.fillMaxWidth(),
+                                    logo = state.themeLogos[theme.id])
                             }
                         }
                     }
@@ -128,7 +129,8 @@ private fun ThemePicker(state: AppearanceState, onAddTheme: (() -> Unit)?,
 }
 
 @Composable
-private fun ThemeOption(theme: ThemeDefinition, active: Boolean, onClick: () -> Unit, modifier: Modifier, chooser: Boolean = false) {
+private fun ThemeOption(theme: ThemeDefinition, active: Boolean, onClick: () -> Unit, modifier: Modifier,
+    chooser: Boolean = false, logo: java.io.File? = null) {
     val description = if (chooser) stringResource(R.string.appearance_choose_theme) else theme.name
     ExpressiveCard(onClick, modifier.semantics {
         contentDescription = description
@@ -138,6 +140,7 @@ private fun ThemeOption(theme: ThemeDefinition, active: Boolean, onClick: () -> 
         border = BorderStroke(if (active) 2.dp else 1.dp, if (active) theme.colors.primary else theme.colors.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (logo != null) ThemeLogo(logo)
                 Text(theme.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (chooser) Icon(Icons.Outlined.ExpandMore, null, Modifier.size(24.dp), tint = theme.colors.primary)
                 else if (active) Icon(Icons.Outlined.Check, stringResource(R.string.state_selected), Modifier.size(24.dp), tint = theme.colors.primary)
@@ -148,6 +151,12 @@ private fun ThemeOption(theme: ThemeDefinition, active: Boolean, onClick: () -> 
             ThemeSwatches(theme)
         }
     }
+}
+
+@Composable
+internal fun ThemeLogo(model: Any) {
+    coil3.compose.AsyncImage(model, contentDescription = null,
+        modifier = Modifier.padding(end = 10.dp).size(32.dp).clip(MaterialTheme.shapes.small))
 }
 
 @Composable

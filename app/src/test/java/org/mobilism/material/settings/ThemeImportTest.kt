@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -12,7 +13,7 @@ import org.mobilism.material.designsystem.TokyoNight
 import org.mobilism.material.designsystem.VsCodeTheme
 
 class ThemeImportTest {
-    private fun read(json: String) = ThemeImport.parse(json.toByteArray(), "Unnamed").single()
+    private fun read(json: String) = ThemeImport.parse(json.toByteArray(), "Unnamed").themes.single()
 
     @Test fun templateUsesVsCodeKeysAndPreservesTokyoNightAccents() {
         val json = VsCodeTheme.template()
@@ -73,7 +74,9 @@ class ThemeImportTest {
 
     @Test fun registryPageResolvesPackageAndImportsOnlyDeclaredVariants() {
         val zip = archive(
-            "package.json" to """{"contributes":{"themes":[
+            "images/logo.png" to "manifest logo",
+            "images/unrelated.png" to "unrelated",
+            "package.json" to """{"icon":"./images/logo.png","contributes":{"themes":[
                 {"label":"%night.label%","path":"./themes/night.json","uiTheme":"vs-dark"},
                 {"label":"Day","path":"./themes/day.json","uiTheme":"vs"}
             ]}}""",
@@ -85,16 +88,16 @@ class ThemeImportTest {
             "main.js" to "irrelevant",
         )
         val calls = mutableListOf<String>()
-        val data = OpenVsx.download(" https://open-vsx.org/extension/Publisher/theme/?tab=overview ") { url, _ ->
+        val data = ThemeRegistry.download(" https://open-vsx.org/extension/Publisher/theme/?tab=overview ") { url, _ ->
             calls += url.toString()
             if (calls.size == 1) """{"files":{"download":"https://open-vsx.org/api/Publisher/theme/1.0/file/theme.vsix"}}""".toByteArray()
             else zip
         }
         assertEquals("https://open-vsx.org/api/Publisher/theme/latest", calls.first())
-        assertEquals("https://open-vsx.org/api/Publisher/theme/1.0",
-            OpenVsx.metadataUrl("https://open-vsx.org/extension/Publisher/theme/1.0").toString())
         assertEquals(2, calls.size)
-        val themes = ThemeImport.parse(data, "Untitled")
+        val pack = ThemeImport.parse(data, "Untitled")
+        assertArrayEquals("manifest logo".toByteArray(), pack.logo)
+        val themes = pack.themes
         assertEquals(listOf("Midnight", "Day"), themes.map { it.name })
         assertTrue(themes.first().isDark)
         assertEquals(Color.Black, themes.first().colors.background)
@@ -102,21 +105,59 @@ class ThemeImportTest {
         assertFalse(themes.last().isDark)
     }
 
+    @Test fun marketplaceAndMissingOpenVsxListingResolveTheSamePackage() {
+        val source = "https://marketplace.visualstudio.com/items?itemName=Publisher.my-theme&ref=ignored"
+        val target = "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/Publisher/vsextensions/my-theme"
+        val direct = mutableListOf<String>()
+        ThemeRegistry.download(source) { url, limit ->
+            direct += url.toString()
+            assertEquals(ThemeImport.maxPackage, limit)
+            byteArrayOf(1)
+        }
+        assertEquals(listOf("$target/latest/vspackage"), direct)
+        val fallback = mutableListOf<String>()
+        ThemeRegistry.download("https://open-vsx.org/extension/Publisher/my-theme/1.0") { url, _ ->
+            fallback += url.toString()
+            if (fallback.size == 1) null else byteArrayOf(1)
+        }
+        assertEquals(listOf("https://open-vsx.org/api/Publisher/my-theme/1.0", "$target/1.0/vspackage"), fallback)
+        assertFalse(ThemeRegistry.accepts("https://marketplace.visualstudio.com/items?itemName=bad"))
+        assertTrue(ThemeRegistry.trusted("https://publisher.gallerycdn.vsassets.io/file".toHttpUrl(), true))
+        assertFalse(ThemeRegistry.trusted("https://publisher.vsassets.io.example/file".toHttpUrl(), true))
+        assertFalse(ThemeRegistry.trusted("http://publisher.vsassets.io/file".toHttpUrl(), true))
+    }
+
+    @Test fun networkErrorsAndMissingPackageFilesNeverSwitchRegistries() {
+        val input = "https://open-vsx.org/extension/p/theme"
+        var calls = 0
+        assertThrows(java.io.IOException::class.java) {
+            ThemeRegistry.download(input) { _, _ -> calls++; throw java.io.IOException() }
+        }
+        assertEquals(1, calls)
+        calls = 0
+        assertThrows(ThemeFileError::class.java) {
+            ThemeRegistry.download(input) { _, _ ->
+                if (++calls == 1) """{"files":{"download":"https://open-vsx.org/file.vsix"}}""".toByteArray() else null
+            }
+        }
+        assertEquals(2, calls)
+    }
+
     @Test fun rejectsUntrustedLinksAndUnusablePackages() {
         for (url in listOf("https://open-vsx.org.example/extension/a/b", "https://example.com/extension/a/b",
             "http://open-vsx.org/extension/a/b", "https://open-vsx.org/api/a/b")) {
-            assertThrows(ThemeFileError::class.java) { OpenVsx.download(url) { _, _ -> throw AssertionError() } }
+            assertThrows(ThemeFileError::class.java) { ThemeRegistry.download(url) { _, _ -> throw AssertionError() } }
         }
         var requests = 0
         assertThrows(IllegalArgumentException::class.java) {
-            OpenVsx.download("https://open-vsx.org/extension/p/t") { _, _ ->
+            ThemeRegistry.download("https://open-vsx.org/extension/p/t") { _, _ ->
                 requests++
                 """{"files":{"download":"https://example.com/evil.vsix"}}""".toByteArray()
             }
         }
         assertEquals(1, requests)
         assertThrows(ThemeFileError::class.java) {
-            ThemeImport.parse(archive("package.json" to """{"main":"main.js"}"""), "Unnamed")
+            ThemeImport.parse(archive("package.json" to """{"contributes":{"iconThemes":[{"path":"./icons.json"}]}}"""), "Unnamed")
         }
         assertThrows(ThemeFileError::class.java) { ThemeImport.bytes(ByteArray(1025).inputStream(), 1024) }
     }

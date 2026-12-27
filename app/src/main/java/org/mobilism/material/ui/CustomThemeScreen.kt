@@ -26,7 +26,8 @@ import org.mobilism.material.R
 import org.mobilism.material.designsystem.AppIconButton
 import org.mobilism.material.designsystem.ThemeCatalog
 import org.mobilism.material.designsystem.ThemeDefinition
-import org.mobilism.material.settings.OpenVsx
+import org.mobilism.material.settings.ThemeRegistry
+import org.mobilism.material.settings.ImportedThemes
 import org.mobilism.material.settings.AppearanceState
 import org.mobilism.material.settings.AppearanceStore
 import org.mobilism.material.settings.ThemeFileError
@@ -45,6 +46,7 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
     val focus = LocalFocusManager.current
     var url by rememberSaveable { mutableStateOf("") }
     var variants by rememberSaveable(stateSaver = paletteSaver) { mutableStateOf(emptyList<ThemeDefinition>()) }
+    var logo by rememberSaveable { mutableStateOf<ByteArray?>(null) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
     val draft = variants.getOrNull(selected)
@@ -70,13 +72,14 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
         }
     }
 
-    fun load(error: Int, read: suspend () -> List<ThemeDefinition>) {
+    fun load(error: Int, read: suspend () -> ImportedThemes) {
         runAction(error) {
             variants = emptyList()
             selected = 0
-            val themes = read()
-            variants = themes
-            name = themes.first().name
+            val pack = read()
+            logo = pack.logo
+            variants = pack.themes
+            name = pack.themes.first().name
         }
     }
 
@@ -97,6 +100,18 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
         SettingsList(Modifier.padding(insets).imePadding()) {
             item {
                 Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((label, page) in listOf(R.string.theme_browse to ThemeRegistry.themesPage,
+                            R.string.theme_marketplace to ThemeRegistry.marketplacePage)) {
+                            FilledTonalButton(onClick = {
+                                if (!openWeb(context, page)) message = R.string.updates_no_browser
+                            }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text(stringResource(label))
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                            }
+                        }
+                    }
                     OutlinedTextField(url, {
                         if (it.length <= 2048) {
                             url = it
@@ -106,28 +121,19 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
                     }, label = { Text(stringResource(R.string.theme_url)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = {
-                            if (!openWeb(context, OpenVsx.themesPage)) message = R.string.updates_no_browser
-                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.theme_browse))
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
-                        }
-                        Button(onClick = {
-                            focus.clearFocus()
-                            if (url.isBlank()) {
-                                val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
-                                val link = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
-                                if (link.length <= 2048 && runCatching { OpenVsx.metadataUrl(link) }.isSuccess) {
-                                    url = link
-                                    variants = emptyList()
-                                    message = null
-                                } else message = R.string.theme_url_invalid
-                            } else load(R.string.theme_download_failed) { store.downloadThemes(url) }
-                        }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(if (url.isBlank()) R.string.theme_paste else R.string.theme_load))
-                        }
+                    Button(onClick = {
+                        focus.clearFocus()
+                        if (url.isBlank()) {
+                            val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                            val link = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
+                            if (link.length <= 2048 && ThemeRegistry.accepts(link)) {
+                                url = link
+                                variants = emptyList()
+                                message = null
+                            } else message = R.string.theme_url_invalid
+                        } else load(R.string.theme_download_failed) { store.downloadThemes(url) }
+                    }, enabled = !busy, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Text(stringResource(if (url.isBlank()) R.string.theme_paste else R.string.theme_load))
                     }
                 }
             }
@@ -163,7 +169,10 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
                     }
                     Surface(shape = MaterialTheme.shapes.large, color = draft.colors.surface) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(name.trim(), color = draft.colors.onSurface, style = MaterialTheme.typography.titleMedium)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                logo?.let { ThemeLogo(it) }
+                                Text(name.trim(), color = draft.colors.onSurface, style = MaterialTheme.typography.titleMedium)
+                            }
                             ThemeSwatches(draft)
                         }
                     }
@@ -173,7 +182,7 @@ internal fun CustomThemeScreen(state: AppearanceState, store: AppearanceStore, o
                         supportingText = if (duplicate) ({ Text(stringResource(R.string.theme_duplicate)) }) else null)
                     Button(onClick = {
                         runAction(R.string.theme_save_error) {
-                            store.addTheme(draft, name)
+                            store.addTheme(draft, name, logo)
                             onBack()
                         }
                     }, enabled = !busy && !duplicate && name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {

@@ -272,13 +272,14 @@
     <string name="theme_add">Add custom theme</string>
     <string name="theme_upload">Choose JSON or VSIX file</string>
     <string name="theme_browse">Open VSX</string>
+    <string name="theme_marketplace">Marketplace</string>
     <string name="theme_paste">Paste</string>
-    <string name="theme_url">Open VSX theme URL</string>
-    <string name="theme_url_invalid">Copy an Open VSX extension page link first.</string>
+    <string name="theme_url">Theme URL</string>
+    <string name="theme_url_invalid">Use an Open VSX or Visual Studio Marketplace extension link.</string>
     <string name="theme_load">Load theme</string>
     <string name="theme_variant">Color theme</string>
     <string name="theme_untitled">Imported theme</string>
-    <string name="theme_download_failed">Could not load this theme from Open VSX.</string>
+    <string name="theme_download_failed">Could not download this theme.</string>
     <string name="theme_no_palettes">This extension has no supported color themes.</string>
     <string name="theme_too_large">Theme too large. Choose JSON up to 2 MiB or VSIX up to 12 MiB.</string>
     <string name="theme_download">Download example template</string>

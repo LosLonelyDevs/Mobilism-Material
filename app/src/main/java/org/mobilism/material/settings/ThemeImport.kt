@@ -9,6 +9,8 @@ import org.mobilism.material.designsystem.ThemeCatalog
 import org.mobilism.material.designsystem.ThemeDefinition
 import org.mobilism.material.designsystem.VsCodeTheme
 
+internal class ImportedThemes(val themes: List<ThemeDefinition>, val logo: ByteArray? = null)
+
 internal object ThemeImport {
     const val maxPackage = 12 * 1024 * 1024
     const val maxJson = 2 * 1024 * 1024
@@ -66,16 +68,16 @@ internal object ThemeImport {
         return JSONObject(out.toString())
     }
 
-    fun parse(data: ByteArray, fallback: String): List<ThemeDefinition> {
+    fun parse(data: ByteArray, fallback: String): ImportedThemes {
         if (data.size > maxPackage) throw ThemeFileError(R.string.theme_too_large)
         if (data.size >= 2 && data[0] == 80.toByte() && data[1] == 75.toByte()) return archive(data)
         val root = document(data)
         if (root.has("schemaVersion")) {
             if (data.size > 64 * 1024) throw ThemeFileError(R.string.appearance_theme_size_error)
-            return listOf(ThemeCatalog.parse(root.toString()))
+            return ImportedThemes(listOf(ThemeCatalog.parse(root.toString())))
         }
         val name = (root.opt("name") as? String)?.takeIf { it.isNotBlank() } ?: fallback
-        return listOf(VsCodeTheme.fromColors(name, root.optString("type"), root.optJSONObject("colors") ?: root))
+        return ImportedThemes(listOf(VsCodeTheme.fromColors(name, root.optString("type"), root.optJSONObject("colors") ?: root)))
     }
 
     private fun resolve(parent: String, relative: String): String {
@@ -88,7 +90,7 @@ internal object ThemeImport {
         return path.joinToString("/")
     }
 
-    private fun archive(data: ByteArray): List<ThemeDefinition> {
+    private fun archive(data: ByteArray): ImportedThemes {
         val files = mutableMapOf<String, ByteArray>()
         // Consume even ignored entries against the expansion budget. Nothing is extracted to disk.
         ZipInputStream(data.inputStream()).use { zip ->
@@ -114,7 +116,8 @@ internal object ThemeImport {
         }
         val manifest = "extension/package.json"
         val labels = files["extension/package.nls.json"]?.let { runCatching { document(it) }.getOrNull() }
-        val themes = document(files.getValue(manifest)).optJSONObject("contributes")?.optJSONArray("themes")
+        val extension = document(files.getValue(manifest))
+        val themes = extension.optJSONObject("contributes")?.optJSONArray("themes")
             ?: throw ThemeFileError(R.string.theme_no_palettes)
         require(themes.length() in 1..64)
         val palettes = mutableMapOf<String, JSONObject>()
@@ -150,6 +153,19 @@ internal object ThemeImport {
             }
         }
         if (result.isEmpty()) throw ThemeFileError(R.string.theme_no_palettes)
-        return result
+        val logo = (extension.opt("icon") as? String)?.let { icon ->
+            runCatching { readLogo(data, resolve(manifest, icon)) }.getOrNull()
+        }
+        return ImportedThemes(result, logo)
+    }
+
+    // The archive was size-checked above. Reopen it to read only the declared extension logo.
+    private fun readLogo(data: ByteArray, path: String): ByteArray? {
+        ZipInputStream(data.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: return null
+                if (entry.name.removePrefix("./") == path) return bytes(zip, 1024 * 1024)
+            }
+        }
     }
 }

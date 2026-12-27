@@ -14,9 +14,11 @@ Use custom font stays last in the font menu. It accepts TTF, OTF, and TTC files 
 
 Turn on **Custom themes** in **Developer options**. It starts off. Open **Settings > Appearance > Theme** and choose **Add custom theme** at the end of the list.
 
-### Open VSX and VS Code
+### Open VSX and Visual Studio Marketplace
 
-Tap **Open VSX** to open the [Themes page](https://open-vsx.org/search?q=theme) in your browser. Copy an extension page URL, return to the app, tap **Paste**, then **Load theme**. The app requests the extension metadata and package from Open VSX. It reads color definitions without running extension code.
+Tap [Open VSX](https://open-vsx.org/search?q=theme) or [Marketplace](https://marketplace.visualstudio.com/search?target=VSCode&category=Themes) to browse themes in your browser. Copy the extension page URL, return to the app, tap **Paste**, then **Load theme**.
+
+Marketplace links download directly from Microsoft. If an Open VSX listing returns HTTP 404, the app tries the same publisher, extension and version on Visual Studio Marketplace. Other failures stay with the original registry. The app reads the color palettes and the extension’s bundled raster logo without executing extension code. Saved themes keep a local logo thumbnail.
 
 For local imports, tap **Choose JSON or VSIX file**. Select a VS Code color theme, a JSON object of workbench colors, or a VSIX package. If the package contains several themes, select one from **Color theme**. Check the preview, give it a unique name, and tap **Save and apply**. Turning off the experiment keeps saved themes available.
 
