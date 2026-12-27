@@ -270,13 +270,24 @@
     <string name="appearance_title">Megjelenés</string>
     <string name="dev_custom_themes">Egyéni témák</string>
     <string name="theme_add">Egyéni téma hozzáadása</string>
-    <string name="theme_upload">JSON-fájl kiválasztása</string>
+    <string name="theme_upload">Válasszon JSON- vagy VSIX-fájlt</string>
+    <string name="theme_browse">Open VSX</string>
+    <string name="theme_marketplace">Marketplace</string>
+    <string name="theme_paste">Beillesztés</string>
+    <string name="theme_url">Téma URL</string>
+    <string name="theme_url_invalid">Használjon Open VSX vagy Visual Studio Marketplace bővítményhivatkozást.</string>
+    <string name="theme_load">Téma betöltése</string>
+    <string name="theme_variant">Színtéma</string>
+    <string name="theme_untitled">Importált téma</string>
+    <string name="theme_download_failed">Nem sikerült letölteni ezt a témát.</string>
+    <string name="theme_no_palettes">Ez a bővítmény nem tartalmaz támogatott színtémákat.</string>
+    <string name="theme_too_large">A téma túl nagy. Válasszon legfeljebb 2 MiB méretű JSON- vagy legfeljebb 12 MiB méretű VSIX-fájlt.</string>
     <string name="theme_download">Példasablon letöltése</string>
-    <string name="theme_template_hint">Tokyo Night · JSON</string>
+    <string name="theme_template_hint">Tokyo Night · VS Code JSON</string>
     <string name="theme_template_saved">Sablon mentve</string>
     <string name="theme_name">Téma neve</string>
     <string name="theme_duplicate">Ez a név már foglalt. Válasszon másikat.</string>
-    <string name="theme_invalid">Érvénytelen téma. Ellenőrizze a JSON-t a sablon alapján.</string>
+    <string name="theme_invalid">Nem sikerült beolvasni ezt a témát. Válasszon egy színtéma JSON- vagy VSIX-fájlt.</string>
     <string name="theme_save_error">Nem sikerült menteni a témát.</string>
     <string name="theme_export_error">Nem sikerült menteni a sablont.</string>
     <string name="theme_apply">Mentés és alkalmazás</string>
@@ -287,7 +298,7 @@
     <string name="accessibility_text_size">Szövegméret</string>
     <string name="accessibility_haptics">Tapintásos visszajelzés</string>
     <string name="haptics_off">Ki</string>
-    <string name="haptics_light">Gyenge</string>
+    <string name="haptics_light">Világos</string>
     <string name="haptics_standard">Normál</string>
     <string name="haptics_strong">Erős</string>
     <string name="appearance_motion">Mozgás</string>
@@ -308,7 +319,7 @@
     <string name="appearance_choose_theme">Téma kiválasztása</string>
     <string name="appearance_close_themes">Témák bezárása</string>
     <string name="appearance_dark_themes">Sötét</string>
-    <string name="appearance_light_themes">Világos</string>
+    <string name="appearance_light_themes">Gyenge</string>
     <string name="appearance_wallpaper_colors_summary">Háttérkép színeinek használata és a rendszertéma követése.</string>
 
     <string name="appearance_typeface">Betűkép</string>
